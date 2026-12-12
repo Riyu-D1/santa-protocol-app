@@ -12,6 +12,7 @@ import type {
 } from "../../types";
 import { checkOutbound, type GuardianContext } from "../../guardian";
 import { hashText, redactText } from "../privacy";
+import { filterSuppressed } from "../../trust";
 
 export { sendSystemText, type SystemTextDependencies, type SystemTextMessage } from "./system";
 
@@ -196,10 +197,25 @@ export async function send(intent: OutboundIntent, deps: OutboundDependencies = 
   const now = deps.now?.() ?? new Date();
   const guardian = deps.guardian ?? checkOutbound;
   const originalText = textFromParts(intent.parts);
-  const [{ chatKind, recipients }, context] = await Promise.all([
+  const [{ chatKind, recipients: rawRecipients }, context] = await Promise.all([
     resolveChat(intent.gameId, intent.chatId, db),
     guardianContextFor(intent.gameId, db)
   ]);
+
+  // Trust enforcement: never message a suppressed (opted-out) number in a DM.
+  // Group delivery is provider-side fanout, so group enforcement relies on the
+  // sender being marked LEFT on opt-out; DM enforcement is exact.
+  const recipients = await filterSuppressed(rawRecipients, db);
+  if (chatKind === "dm" && rawRecipients.length === 1 && recipients.length === 0) {
+    const suppressionVerdict: GuardianResult = {
+      verdict: "block",
+      ruleId: "T1",
+      reason: "Recipient is on the suppression list (opted out)"
+    };
+    await recordGuardianEvent(intent, suppressionVerdict, originalText, db);
+    await recordBlockedMessage(intent, originalText, db);
+    return { status: "blocked" };
+  }
 
   let verdict: GuardianResult;
   if (recipients.length === 0 || (chatKind === "dm" && recipients.length !== 1)) {

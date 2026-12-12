@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { closeDuePolls, recoverOpenGames } from "@/lib/agents/conductor";
 import { flushOutbox } from "@/lib/linq/outbound";
+import { purgeExpiredPersonalData } from "@/lib/trust";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,10 +13,14 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: false, error: "unauthorised" }, { status: 401 });
   }
 
-  const [closedPolls, recoveredOpenGames, outbox] = await Promise.all([
+  const [closedPolls, recoveredOpenGames, outbox, purge] = await Promise.all([
     closeDuePolls(),
     recoverOpenGames(),
-    flushOutbox({ limit: 30 })
+    flushOutbox({ limit: 30 }),
+    purgeExpiredPersonalData().catch((error) => {
+      console.error("[trust] purge sweep failed", { error: error instanceof Error ? error.name : "unknown" });
+      return null;
+    })
   ]);
-  return NextResponse.json({ ok: true, closedPolls, recoveredOpenGames, outbox });
+  return NextResponse.json({ ok: true, closedPolls, recoveredOpenGames, outbox, purge });
 }

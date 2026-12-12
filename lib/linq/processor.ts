@@ -19,6 +19,7 @@ import {
 import { redactText } from "./privacy";
 import { deliverIntents } from "./deliver-intents";
 import { trackShipmasUser } from "./track";
+import { checkRateLimit, handleTrustKeyword, moderateText, rateLimitedText } from "../trust";
 
 export interface ProcessWebhookDependencies {
   db?: DatabaseClient;
@@ -367,6 +368,34 @@ async function processInboundMessage(event: NormalisedMessageEvent, deps: Proces
     fireAndForgetTrack(event.senderHandle, deps);
   }
 
+  // Trust keywords (STOP/START/HELP/DELETE ME) run before any game logic and
+  // apply globally, whether or not the sender is in a game.
+  const trustSendText = async (input: { chatId: string; text: string }) => {
+    const message = {
+      chatId: input.chatId,
+      text: input.text,
+      idempotencyKey: systemReplyIdempotencyKey(event, `trust:${input.text.slice(0, 12)}`)
+    };
+    if (deps.systemTextSend) return deps.systemTextSend(message);
+    const linq = deps.linq?.sendMessage ? (deps.linq as Pick<LinqClient, "sendMessage">) : undefined;
+    return sendSystemText(message, { linq });
+  };
+  const trustPlayer = existingContext?.player ?? groupPlayer ?? null;
+  const consumed = await handleTrustKeyword(event, {
+    db,
+    sendText: trustSendText,
+    markLeft: trustPlayer ? async () => {
+      await players.update(trustPlayer.id, { state: "LEFT" }, db);
+    } : undefined
+  });
+  if (consumed) return;
+
+  const rate = await checkRateLimit(event.senderHandle, db);
+  if (!rate.allowed) {
+    await trustSendText({ chatId: event.chatId, text: rateLimitedText });
+    return;
+  }
+
   if (join?.bare === true && !event.isGroup) {
     if (existingContext) await handleBareJoinReminder(event, existingContext, deps);
     else await handleZeroSignupJoin(event, deps);
@@ -388,6 +417,17 @@ async function processInboundMessage(event: NormalisedMessageEvent, deps: Proces
       return;
     }
     await logInbound(game, player, event, db);
+    const moderation = moderateText(event.text);
+    if (!moderation.ok) {
+      console.warn("[trust] group message blocked by moderation", { gameId: game.id, reason: moderation.reason });
+      if (player.dm_chat_id) {
+        await trustSendText({
+          chatId: player.dm_chat_id,
+          text: "Sorry, that message can't be relayed to the group."
+        });
+      }
+      return;
+    }
     await invokeConductor(
       {
         type: "group.message",
