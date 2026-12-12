@@ -17,14 +17,19 @@ import {
 
 export type { BotAgent, BotState } from "./config";
 
+export type ElfBotState = BotState | "return";
+
 type ThreeGroupProps = ThreeElements["group"];
 
 export interface ElfBotProps extends ThreeGroupProps {
   agent: BotAgent;
-  state?: BotState;
+  state?: ElfBotState;
   heading?: number;
   carryGift?: boolean;
   phase?: number;
+  stateRef?: { current: ElfBotState };
+  carryingRef?: { current: boolean };
+  speedRef?: { current: number };
 }
 
 const SOCKET_POSITION = [0, -0.42, 0.025] as const;
@@ -121,6 +126,9 @@ export function ElfBot({
   heading = 0,
   carryGift = false,
   phase = 0,
+  stateRef,
+  carryingRef,
+  speedRef,
   ...groupProps
 }: ElfBotProps): ReactElement {
   const config = BOT_AGENT_CONFIG[agent];
@@ -144,8 +152,9 @@ export function ElfBot({
   const poseReadyRef = useRef(false);
   const celebrateSpinRef = useRef(0);
   const coinSpinRef = useRef(0);
+  const walkPhaseRef = useRef(phase);
 
-  const showGift = carryGift || state === "handoff";
+  const initialShowGift = carryGift || state === "handoff" || (agent === "santa" && state === "work");
 
   useFrame((frame, rawDelta) => {
     const delta = Math.min(rawDelta, 0.1);
@@ -164,9 +173,17 @@ export function ElfBot({
     const firstPose = !poseReadyRef.current;
     const snap = reducedMotion || firstPose;
     const lambda = 11;
+    const activeState = stateRef?.current ?? state;
+    const visualState = activeState === "return" ? "walk" : activeState;
+    const carrying = carryingRef?.current ?? carryGift;
+    const showGift = carrying || activeState === "handoff" || (agent === "santa" && visualState === "work");
+    const walkSpeed = visualState === "walk" ? Math.max(speedRef?.current ?? 1.35, 0.2) : 0;
+    if (!reducedMotion && visualState === "walk") {
+      walkPhaseRef.current += delta * (3.1 + walkSpeed * 2.7);
+    }
     const time = frame.clock.elapsedTime + phase;
     const poseTime = reducedMotion ? 0.85 + phase * 0.12 : time;
-    const stride = Math.sin(poseTime * 5.8);
+    const stride = Math.sin(reducedMotion ? 1.1 + phase * 0.2 : walkPhaseRef.current);
     const slow = Math.sin(poseTime * 1.8);
 
     let bobY = 0;
@@ -194,13 +211,13 @@ export function ElfBot({
     let accessoryPositionY = mount.position[1];
     let accessoryScale = mount.scale;
 
-    if (state === "idle") {
+    if (visualState === "idle") {
       bobY = slow * 0.018;
       bobRotZ = Math.sin(poseTime * 1.15) * 0.008;
       scaleY = 1 + slow * 0.006;
       leftArmX = Math.sin(poseTime * 1.35) * 0.025;
       rightArmX = -Math.sin(poseTime * 1.35) * 0.025;
-    } else if (state === "walk") {
+    } else if (visualState === "walk") {
       bobY = Math.abs(stride) * 0.04;
       bobRotX = 0.035;
       bobRotZ = stride * 0.018;
@@ -213,7 +230,7 @@ export function ElfBot({
       rightArmX = stride * 0.48;
       leftArmZ = -0.13;
       rightArmZ = 0.13;
-    } else if (state === "work") {
+    } else if (visualState === "work") {
       bobY = Math.sin(poseTime * 2.1) * 0.012;
       headX = 0.025;
 
@@ -261,7 +278,7 @@ export function ElfBot({
         leftArmX = 0.12;
         headX = 0.06;
       }
-    } else if (state === "handoff") {
+    } else if (visualState === "handoff") {
       bobY = 0.012;
       bobRotX = 0.025;
       headX = -0.075;
@@ -272,7 +289,7 @@ export function ElfBot({
       leftArmZ = -0.13;
       socketY = SOCKET_EXTENDED_POSITION[1];
       socketZ = SOCKET_EXTENDED_POSITION[2];
-    } else if (state === "celebrate") {
+    } else if (visualState === "celebrate") {
       const jumpWave = reducedMotion ? 0.55 : Math.abs(Math.sin(time * 3.4));
       bobY = Math.pow(jumpWave, 1.25) * 0.25;
       scaleY = 0.975 + jumpWave * 0.05;
@@ -285,20 +302,20 @@ export function ElfBot({
       rightLegZ = 0.11;
     }
 
-    if (state === "celebrate") {
+    if (visualState === "celebrate") {
       celebrateSpinRef.current = reducedMotion ? 0.65 : wrapAngle(celebrateSpinRef.current + delta * 4.8);
     } else {
       celebrateSpinRef.current = reducedMotion ? 0 : dampAngle(celebrateSpinRef.current, 0, 5, delta);
     }
 
-    if (agent === "treasurer" && state === "work") {
+    if (agent === "treasurer" && visualState === "work") {
       coinSpinRef.current = reducedMotion ? 0.85 : wrapAngle(coinSpinRef.current + delta * 5.6);
     } else {
       coinSpinRef.current = reducedMotion ? 0 : dampAngle(coinSpinRef.current, 0, 4.5, delta);
     }
     if (agent === "treasurer") accessoryY += coinSpinRef.current;
 
-    const orientationTarget = (state === "walk" ? heading : 0) + celebrateSpinRef.current;
+    const orientationTarget = (visualState === "walk" ? heading : 0) + celebrateSpinRef.current;
     if (snap) {
       orientation.rotation.y = orientationTarget;
       motion.position.y = bobY;
@@ -347,7 +364,8 @@ export function ElfBot({
 
     const gift = giftRef.current;
     if (gift) {
-      const giftTurn = state === "handoff" ? 0.2 + Math.sin(poseTime * 2.4) * 0.07 : 0.2;
+      gift.visible = showGift;
+      const giftTurn = visualState === "handoff" ? 0.2 + Math.sin(poseTime * 2.4) * 0.07 : 0.2;
       gift.rotation.y = snap ? giftTurn : dampAngle(gift.rotation.y, giftTurn, 8, delta);
     }
 
@@ -412,16 +430,15 @@ export function ElfBot({
             <mesh name="rightArmCapsule" geometry={BOT_GEOMETRY.arm} material={BOT_MATERIALS.shell} position={[0, -0.19, 0]} />
             <group ref={rightHandSocketRef} name="rightHandSocket" position={SOCKET_POSITION}>
               {mount.parent === "rightHandSocket" ? accessoryMesh : null}
-              {showGift ? (
-                <mesh
-                  ref={giftRef}
-                  name="gift"
-                  geometry={BOT_GEOMETRY.gift}
-                  material={BOT_MATERIALS.accessory}
-                  position={[-0.025, -0.025, 0.035]}
-                  rotation={[0.12, 0.2, -0.08]}
-                />
-              ) : null}
+              <mesh
+                ref={giftRef}
+                name="gift"
+                geometry={BOT_GEOMETRY.gift}
+                material={BOT_MATERIALS.accessory}
+                position={[-0.025, -0.025, 0.035]}
+                rotation={[0.12, 0.2, -0.08]}
+                visible={initialShowGift}
+              />
             </group>
           </group>
         </group>
