@@ -1,7 +1,7 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef } from "react";
-import { Billboard, Line, useTexture } from "@react-three/drei";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Line } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { EffectComposer, Bloom, ToneMapping } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
@@ -10,12 +10,24 @@ import {
   BufferGeometry,
   DoubleSide,
   MathUtils,
-  SRGBColorSpace,
   type Group,
   type Mesh,
   type MeshStandardMaterial
 } from "three";
 import { WORKSHOP_AGENTS, type WorkshopAgentId, type WorkshopEvent } from "../../_lib/workshop";
+import { ElfBot, type BotState } from "./bots";
+
+const CAMERA_POSITION: [number, number, number] = [0, 0.5, 5.5];
+const BOT_POSITION: [number, number, number] = [0, -0.72, -0.06];
+const BOT_SCALE = 0.7;
+
+const BOT_PHASES: Record<WorkshopAgentId, number> = {
+  santa: 0,
+  interviewer: 0.8,
+  giftscout: 1.6,
+  matchmaker: 2.4,
+  treasurer: 3.2
+};
 
 const POSITIONS: Record<WorkshopAgentId, [number, number, number]> = {
   santa: [-2.35, 0.2, 0.35],
@@ -26,6 +38,39 @@ const POSITIONS: Record<WorkshopAgentId, [number, number, number]> = {
 };
 
 const FLAKES = 70;
+const HANDOFF_STATE_MS = 320;
+
+function headingTowardCamera(position: [number, number, number]): number {
+  const botZ = position[2] + BOT_POSITION[2];
+  return Math.atan2(CAMERA_POSITION[0] - position[0], CAMERA_POSITION[2] - botZ);
+}
+
+function botStateFor(
+  id: WorkshopAgentId,
+  active: WorkshopEvent | null,
+  handoff: { from: WorkshopAgentId; to: WorkshopAgentId } | null
+): BotState {
+  if (handoff?.from === id || handoff?.to === id) return "handoff";
+  if (active?.agent === id) return "work";
+  return "idle";
+}
+
+function useBriefHandoff(
+  handoff: { from: WorkshopAgentId; to: WorkshopAgentId } | null,
+  active: WorkshopEvent | null
+): { from: WorkshopAgentId; to: WorkshopAgentId } | null {
+  const key = handoff && active ? `${active.id}:${handoff.from}:${handoff.to}` : null;
+  const [expiredKey, setExpiredKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!key) return;
+    const timer = window.setTimeout(() => setExpiredKey(key), HANDOFF_STATE_MS);
+    return () => window.clearTimeout(timer);
+  }, [key]);
+
+  if (!handoff || !key || expiredKey === key) return null;
+  return handoff;
+}
 
 function Room() {
   return (
@@ -84,18 +129,14 @@ function Snow() {
 
 function Station({
   id,
-  active
+  active,
+  state
 }: {
   id: WorkshopAgentId;
   active: boolean;
+  state: BotState;
 }) {
   const agent = WORKSHOP_AGENTS.find((item) => item.id === id) ?? WORKSHOP_AGENTS[0];
-  const texture = useTexture(agent.avatar, (loaded) => {
-    const map = Array.isArray(loaded) ? loaded[0] : loaded;
-    if (!map) return;
-    map.colorSpace = SRGBColorSpace;
-    map.needsUpdate = true;
-  });
   const lamp = useRef<MeshStandardMaterial>(null);
   const position = POSITIONS[id];
 
@@ -109,13 +150,16 @@ function Station({
 
   return (
     <group position={position}>
-      <Billboard>
-        <mesh position={[0, 0.2, 0]}>
-          <planeGeometry args={[0.76, 0.96]} />
-          <meshBasicMaterial map={texture} toneMapped={false} />
-        </mesh>
-      </Billboard>
-      <mesh position={[0, -0.5, 0.04]}>
+      <ElfBot
+        agent={id}
+        state={state}
+        carryGift={state === "handoff"}
+        phase={BOT_PHASES[id]}
+        position={BOT_POSITION}
+        rotation={[0, headingTowardCamera(position), 0]}
+        scale={BOT_SCALE}
+      />
+      <mesh position={[0, -0.5, 0.26]}>
         <sphereGeometry args={[0.055, 16, 16]} />
         <meshStandardMaterial ref={lamp} color="#111111" emissive={agent.color} emissiveIntensity={0.35} />
       </mesh>
@@ -232,13 +276,19 @@ function Scene({
   playerCount: number;
 }) {
   const motes = Math.min(playerCount, 8);
+  const briefHandoff = useBriefHandoff(handoff, active);
   return (
     <>
       <Room />
       <Snow />
       <Suspense fallback={null}>
         {WORKSHOP_AGENTS.map((agent) => (
-          <Station key={agent.id} id={agent.id} active={active?.agent === agent.id} />
+          <Station
+            key={agent.id}
+            id={agent.id}
+            active={active?.agent === agent.id}
+            state={botStateFor(agent.id, active, briefHandoff)}
+          />
         ))}
       </Suspense>
       <ScanBeam on={active?.kind === "search"} />
@@ -267,7 +317,7 @@ export default function WorkshopScene(props: {
 }) {
   return (
     <Canvas
-      camera={{ position: [0, 0.5, 5.5], fov: 38 }}
+      camera={{ position: CAMERA_POSITION, fov: 38 }}
       dpr={[1, 1.25]}
       frameloop="always"
       gl={{ antialias: false, alpha: false, powerPreference: "default" }}
