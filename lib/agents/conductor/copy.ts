@@ -25,7 +25,6 @@ export const copy = {
   guardianBlock: "Nice try. I can't say who has whom.",
   santaTease: "The secrets are polished and ready, my friends. Hold tight. 🎅",
   santaGroupReveal: "Ho ho ho. The truth is out: every gift has found its maker. 🎅",
-  shareHook: (url: string) => `Fancy running one for your own merry lot? Start yours here: ${url} 🎁`,
   santaRevealDm: (receiverName: string) => `Your person was ${receiverName} all along, and I'm so pleased. 🎅`
 } as const;
 
@@ -47,6 +46,5 @@ export const fixedCopyValues = [
   copy.guardianBlock,
   copy.santaTease,
   copy.santaGroupReveal,
-  copy.shareHook("https://example.com/?ref=0123456789abcdef0123456789abcdef"),
   copy.santaRevealDm("Alex")
 ] as const;

@@ -88,20 +88,4 @@ export async function reveal(gameId: string, deps: SantaDependencies = {}): Prom
 
   await games.update(gameId, { state: "REVEALED" }, db);
 
-  const baseUrl = (deps.appUrl ?? process.env.NEXT_PUBLIC_APP_URL ?? "").trim();
-  if (!baseUrl) return;
-  const shareUrl = `${baseUrl.replace(/\/$/, "")}/?ref=${encodeURIComponent(game.ref_code)}`;
-  for (const player of byId.values()) {
-    if (!player.dm_chat_id) continue;
-    await send(
-      {
-        gameId,
-        chatId: player.dm_chat_id,
-        parts: [{ type: "text", value: copy.shareHook(shareUrl) }],
-        idempotencyKey: `game:${gameId}:santa:share:${player.id}`,
-        agent: "santa"
-      },
-      { db }
-    );
-  }
 }

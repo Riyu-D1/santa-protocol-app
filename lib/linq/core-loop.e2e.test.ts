@@ -507,16 +507,6 @@ describe("[MOCK] temporary end-to-end W1 loop", () => {
     expect(teaseIndex).toBeGreaterThanOrEqual(0);
     expect(revealDmIndexes.every((index) => index >= 0)).toBe(true);
     expect(confettiIndex).toBeGreaterThan(Math.max(...revealDmIndexes));
-    const shareIndexes = joinedPlayers.map((player) => keys.indexOf(`game:${game.id}:santa:share:${player.id}`));
-    expect(shareIndexes.every((index) => index > confettiIndex)).toBe(true);
-    const confettiIntent = attemptedIntents[confettiIndex];
-    expect(confettiIntent.effect).toEqual({ name: "confetti", type: "screen" });
-    const shareUrl = `https://example.com/?ref=${encodeURIComponent(game.ref_code)}`;
-    for (const player of joinedPlayers) {
-      const shareIntent = attemptedIntents[keys.indexOf(`game:${game.id}:santa:share:${player.id}`)];
-      expect(shareIntent.chatId).toBe(player.dm_chat_id);
-      expect(textFromIntent(shareIntent)).toContain(shareUrl);
-    }
     expect(sent.some((row) => row.chatId === "group-e2e" && row.message.effect?.name === "confetti")).toBe(true);
 
     const outboxRows = db.rows("outbox");

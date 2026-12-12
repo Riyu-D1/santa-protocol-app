@@ -6,7 +6,7 @@ import { copy } from "../conductor/copy";
 import { reveal } from "./index";
 
 describe("[MOCK] Santa reveal ordering", () => {
-  it("teases, reveals to each giver in DM, then sends group confetti and share DMs", async () => {
+  it("teases, reveals to each giver in DM, then sends group confetti", async () => {
     const db = new MockMemoryDatabaseClient();
     const game = await games.create(
       {
@@ -54,7 +54,7 @@ describe("[MOCK] Santa reveal ordering", () => {
 
     await reveal(game.id, { db, send, appUrl: "https://santa.example.test" });
 
-    expect(sent).toHaveLength(8);
+    expect(sent).toHaveLength(5);
     expect(sent[0]).toMatchObject({ chatId: "group-chat-1", agent: "santa" });
     expect(sent[0].parts).toEqual([{ type: "text", value: copy.santaTease }]);
     expect(sent.slice(1, 4).every((intent) => String(intent.chatId).startsWith("dm-"))).toBe(true);
@@ -63,7 +63,6 @@ describe("[MOCK] Santa reveal ordering", () => {
       effect: { name: "confetti", type: "screen" },
       agent: "santa"
     });
-    expect(sent.slice(5).every((intent) => String(intent.parts?.[0]?.value).includes("/?ref=0123456789abcdef"))).toBe(true);
     expect(db.rows("games")[0].state).toBe("REVEALED");
     expect(db.rows("players").every((player) => player.state === "REVEALED")).toBe(true);
   });
