@@ -106,6 +106,22 @@ describe("[MOCK] zero-signup inbound JOIN", () => {
     expect(conductorEvents).toEqual([{ type: "player.joined", game_id: game.id, player_id: roster[0].id }]);
   });
 
+  it("creates a live OPEN game and host for a bare START exactly like bare JOIN", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { deps, conductorEvents } = mockProcessorDeps(db);
+
+    await processWebhookPayload(
+      inboundPayload({ eventId: "evt-zero-start", messageId: "msg-zero-start", text: "START" }),
+      deps
+    );
+
+    const game = await onlyZeroSignupGame(db);
+    const roster = await players.listByGame(game.id, db);
+    expect(roster).toHaveLength(1);
+    expect(game.organiser_player_id).toBe(roster[0].id);
+    expect(conductorEvents).toEqual([{ type: "player.joined", game_id: game.id, player_id: roster[0].id }]);
+  });
+
   it("creates the same zero-signup game for any other first DM text", async () => {
     const db = new MockMemoryDatabaseClient();
     const { deps, outboundSend, conductorEvents } = mockProcessorDeps(db);

@@ -20,6 +20,8 @@ export function buildSmsHref(number: string): string {
   return `sms:${number}&body=JOIN`;
 }
 
+export const START_SMS_HREF = "sms:+14157990293?&body=START";
+
 export function maskPhone(e164: string): string {
   const digits = e164.replace(/\D/g, "");
   const last3 = digits.slice(-3);

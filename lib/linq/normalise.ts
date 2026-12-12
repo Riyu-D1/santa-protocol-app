@@ -69,7 +69,7 @@ function mediaKind(mime: string): string {
 }
 
 export function parseJoinText(text: string): JoinCommand | null {
-  if (/^\s*join\s*$/i.test(text)) return { code: null, bare: true };
+  if (/^\s*(?:join|start)\s*$/i.test(text)) return { code: null, bare: true };
   const match = /^\s*join\s+([a-z0-9-]+)(?:\s+([a-z0-9_-]+))?\s*$/i.exec(text);
   if (!match) return null;
   return {

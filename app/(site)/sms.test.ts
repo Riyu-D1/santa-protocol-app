@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSmsHref, maskPhone, readGameCode, readJoinNumber } from "./sms";
+import { buildSmsHref, maskPhone, readGameCode, readJoinNumber, START_SMS_HREF } from "./sms";
 
 describe("sms link", () => {
   it("accepts an E.164 join number and rejects anything else", () => {
@@ -17,6 +17,10 @@ describe("sms link", () => {
     expect(href).toBe("sms:+15551230000&body=JOIN");
     expect(href).not.toContain("?");
     expect(href.endsWith("&body=JOIN")).toBe(true);
+  });
+
+  it("exposes the exact one-tap START href for the demo line", () => {
+    expect(START_SMS_HREF).toBe("sms:+14157990293?&body=START");
   });
 
   it("still validates game codes for open games", () => {
