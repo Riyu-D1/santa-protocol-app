@@ -26,7 +26,7 @@ export async function reprocessStaleWebhookEvents(deps: ReaperDependencies = {})
   for (const event of stale) {
     if (!event.payload_json) continue;
     try {
-      await processWebhookPayload(event.payload_json, deps);
+      await processWebhookPayload(event.payload_json, { ...deps, isReplay: true });
       await webhookEvents.markProcessed(event.event_id, deps.db);
       reprocessed += 1;
     } catch (error) {
