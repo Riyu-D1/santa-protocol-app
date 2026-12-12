@@ -15,6 +15,9 @@ Shared UUID-table helpers exported from `lib/db/` have `create`, `createMany`, `
 - `webhookEvents.claim()` inserts the webhook event first and returns `duplicate` when either `event_id` or `message_id` has already been claimed.
 - `outbox.enqueue()` enforces unique `idempotency_key` and returns the existing row for repeats.
 - `vercel.json` already schedules `/api/cron/tick` every 15 minutes with a Hobby-compatible Vercel schedule; the route itself belongs to W1.
+- Referral JOIN format for W5: when the landing page has `?ref=<ref_code>`, prefill the SMS body as `JOIN <CODE> <ref_code>`. W1 parses that optional second token and stores `referred_by_game_id` when both games are valid.
+- Linq OpenAPI verification: the server root is `https://api.linqapp.com/api/partner` and paths include `/v3`; W1 normalises a configured base either with or without the trailing `/v3` to avoid `/v3/v3` calls.
+- W1 integration after W3/W4 merged: Conductor/Processor construct the real Interviewer with a `deliver` callback that passes each returned intent to `outbound.send()` once, and call Treasurer with the current database client, outbound sender and Conductor notifier. `POST /api/demo/advance` is now mounted, superseding the earlier W5 stub note. `lib/ai.reply` is present, so Conductor generated replies use it; the W1 mock fallback only remains for a `NotImplemented` stub during isolated development.
 
 ## W2
 
