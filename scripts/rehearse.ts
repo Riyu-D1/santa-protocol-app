@@ -7,7 +7,7 @@
  * bodies, or assignment pairs are printed.
  *
  * Usage:
- *   pnpm rehearse -- --url http://localhost:3000 [--keep]
+ *   pnpm rehearse [--url http://localhost:3000] [--keep]
  */
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -68,6 +68,7 @@ const REQUIRED_ENV_NAMES = [
 type RequiredEnvName = (typeof REQUIRED_ENV_NAMES)[number];
 type RequiredEnv = Record<RequiredEnvName, string>;
 type SupabaseServiceClient = SupabaseClient;
+const gameIdRowSchema = z.object({ id: z.string() }).strict();
 
 const GAME_STATE_ORDER: readonly GameState[] = [
   "DRAFT",
@@ -529,7 +530,7 @@ async function setupPreflight(context: RehearsalContext): Promise<string> {
         authorization: `Bearer ${env.ADMIN_TOKEN}`,
         "content-type": "application/json"
       },
-      body: JSON.stringify({ name: `MOCK Rehearsal ${context.runId}` })
+      body: JSON.stringify({ name: rehearsalGameName(context.runId) })
     },
     "demo start"
   );
@@ -639,6 +640,10 @@ async function postPollVoteWebhook(
 
 function fakeDmChatId(context: RehearsalContext, index: number): string {
   return `${context.runId}-dm-${index}`;
+}
+
+function rehearsalGameName(runId: string): string {
+  return `MOCK Rehearsal ${runId}`;
 }
 
 async function hostJoinBeat(context: RehearsalContext): Promise<string> {
@@ -1052,59 +1057,79 @@ async function guardianAuditBeat(context: RehearsalContext): Promise<string> {
   return `${guardianRows.length} guardian rows; no blocked rows; outbound evidence for expected agents`;
 }
 
+async function findRehearsalGameIds(context: RehearsalContext): Promise<{ ids: string[]; lookupFailed: boolean }> {
+  const ids = new Set<string>();
+  if (context.gameId) ids.add(context.gameId);
+  if (!context.supabase) return { ids: [...ids], lookupFailed: false };
+
+  try {
+    const { data, error } = await context.supabase
+      .from("games")
+      .select("id")
+      .eq("name", rehearsalGameName(context.runId));
+    if (error) return { ids: [...ids], lookupFailed: true };
+    for (const row of parseRows(gameIdRowSchema, data, "games")) ids.add(row.id);
+    return { ids: [...ids], lookupFailed: false };
+  } catch {
+    return { ids: [...ids], lookupFailed: true };
+  }
+}
+
 async function cleanupRehearsal(context: RehearsalContext): Promise<string[]> {
   if (!context.supabase) return [];
-  const failures: string[] = [];
-  const gameId = context.gameId;
+  const failures = new Set<string>();
   const client = context.supabase;
+  const lookup = await findRehearsalGameIds(context);
+  if (lookup.lookupFailed) failures.add("games");
 
-  async function deleteByGame(table: string): Promise<void> {
-    if (!gameId) return;
+  async function deleteByGame(table: string, gameId: string): Promise<void> {
     try {
       const { error } = await client.from(table).delete().eq("game_id", gameId);
-      if (error) failures.push(table);
+      if (error) failures.add(table);
     } catch {
-      failures.push(table);
+      failures.add(table);
     }
   }
 
   // Children that reference players come first; players and then the game come last.
-  for (const table of [
-    "gift_ideas",
-    "payments",
-    "assignments",
-    "exclusions",
-    "wishes",
-    "agentcards",
-    "agent_runs",
-    "guardian_events",
-    "messages",
-    "polls",
-    "outbox",
-    "players"
-  ] as const) {
-    await deleteByGame(table);
+  for (const gameId of lookup.ids) {
+    for (const table of [
+      "gift_ideas",
+      "payments",
+      "assignments",
+      "exclusions",
+      "wishes",
+      "agentcards",
+      "agent_runs",
+      "guardian_events",
+      "messages",
+      "polls",
+      "outbox",
+      "players"
+    ] as const) {
+      await deleteByGame(table, gameId);
+    }
   }
 
   const eventIds = [...context.trackedEventIds];
   if (eventIds.length > 0) {
     try {
       const { error } = await client.from("webhook_events").delete().in("event_id", eventIds);
-      if (error) failures.push("webhook_events");
+      if (error) failures.add("webhook_events");
     } catch {
-      failures.push("webhook_events");
+      failures.add("webhook_events");
     }
   }
 
-  if (gameId) {
+  if (lookup.ids.length > 0) {
     try {
-      const { error } = await client.from("games").delete().eq("id", gameId);
-      if (error) failures.push("games");
+      const { error } = await client.from("games").delete().in("id", lookup.ids);
+      if (error) failures.add("games");
     } catch {
-      failures.push("games");
+      failures.add("games");
     }
   }
-  return failures;
+  return [...failures];
 }
 
 const BEAT_ORDER: Array<{ beat: string; agents: string }> = [
