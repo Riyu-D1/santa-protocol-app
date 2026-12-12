@@ -1,0 +1,23 @@
+{
+  "label": "MOCK",
+  "sessionId": "sess_mock_giftscout",
+  "screenshotPath": "/home/tenki/giftscout-proof.png",
+  "opened": [
+    "https://www.johnlewis.com/search?search-term=Wool%20walking%20socks",
+    "https://www.johnlewis.com/search?search-term=Board%20game"
+  ],
+  "listings": [
+    {
+      "query": "Wool walking socks",
+      "url": "https://www.johnlewis.com/wool-walking-socks/p123",
+      "priceMinor": 1200,
+      "currency": "gbp"
+    },
+    {
+      "query": "Board game",
+      "url": "https://www.johnlewis.com/board-game/p999",
+      "priceMinor": 4500,
+      "currency": "gbp"
+    }
+  ]
+}

@@ -21,6 +21,12 @@ Shared UUID-table helpers exported from `lib/db/` have `create`, `createMany`, `
 ## W3
 
 - Interviewer, Gift Scout and AI signatures are stubbed against the shared types. Wish rows are represented by `WishProfile` in `lib/types/`.
+- Gift Scout `suggest(gameId, giverId)` and `findRealListings` now live in `lib/agents/giftscout/` (Luxor under `lib/agents/giftscout/luxor/`). Message copy is `formatGiftIdeasMessage`. This window did not edit `lib/ai/` or `lib/agents/interviewer/`.
+- There is still no giver-only assignments helper. Gift Scout calls `assignments.listByGame` and keeps only that giver's `receiver_id`. It does not log pairs. W0: please add `assignments.receiverForGiver(gameId, giverId)` that returns only the receiver id.
+- `lib/ai` still has no `structured()` helper. Gift Scout uses a labelled adapter in `lib/agents/giftscout/structured.ts` (OpenAI JSON, one retry). With no `OPENAI_API_KEY` or `OPENAI_MODEL`, ideas are MOCK (`is_mock=true`, `url=null`).
+- `LUXOR_API_KEY` is in `.env.example` but not in `lib/config/env.ts` (W0). Gift Scout reads `process.env.LUXOR_API_KEY` itself. Please add it to the env schema and accept the `lx_` prefix.
+- `@luxorai/sandbox` is not in `package.json` (root config is W0). Luxor loads it dynamically and, if the module is missing, returns the plain ideas with `url` null. Please add the dependency so the smoke script can open a real sandbox.
+- README should name `lib/agents/giftscout/luxor/` as the Luxor proof path. W0 owns `README.md`, so this note is the pointer.
 
 ## W4
 
