@@ -13,7 +13,7 @@ describe("gift idea message format", () => {
 
     expect(message).toBe(
       [
-        "Three ideas under the budget. Text STOP if you want to leave.",
+        "Three ideas under the budget, and jolly good ones. Text STOP if you want to leave.",
         "1. Wool walking socks, £12.00",
         "2. Pocket sketchbook, £8.50",
         "3. Espresso cups, £15.00"
@@ -54,7 +54,9 @@ describe("gift idea message format", () => {
 
   it("still offers STOP when nothing fitted", () => {
     const message = formatGiftIdeasMessage([]);
-    expect(message).toBe("Nothing fitted the budget. Text STOP if you want to leave.");
+    expect(message).toBe(
+      "Nothing fitted the budget, I'm afraid. Text STOP if you want to leave."
+    );
     expect(sentenceCount(message)).toBe(2);
   });
 });

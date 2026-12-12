@@ -71,7 +71,7 @@ test("live page renders with the MOCK feed", async ({ page }, testInfo) => {
   await page.goto("/live/MOCK");
   await expect(page.getByRole("region", { name: "Agent activity" })).toBeVisible();
   await expect(page.getByText("MOCK North Pole desk")).toBeVisible();
-  await expect(page.getByText("Budget poll is up. I'll close it at 9pm.")).toBeVisible();
+  await expect(page.getByText("Pick a budget cap, my friends. I'll close it at 9pm.")).toBeVisible();
   await expect(page.locator("body")).toContainText("+44 •••• •• 111");
   await expect(page.locator("body")).not.toContainText("+447700900111");
   await expect(page.locator("body")).not.toContainText("+447700900222");

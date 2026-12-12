@@ -3,14 +3,14 @@ import { formatMinor } from "./amounts";
 export function potRequestText(amountMinor: number, currency: string, demo: boolean): string {
   const share = formatMinor(amountMinor, currency);
   if (demo) {
-    return `MOCK: your share is ${share} and no money moves. Text STOP to leave.`;
+    return `MOCK: your share is ${share}, and no money moves, my dear. Text STOP to leave.`;
   }
-  return `Your share is ${share}. Tap the card to pay, or text STOP to leave.`;
+  return `Ho ho ho, your share is ${share}. Tap the card to pay, or text STOP to leave.`;
 }
 
 export function potReminderText(demo: boolean): string {
-  if (demo) return "MOCK: your share is still unpaid and no money moves. Text STOP to leave.";
-  return "A gentle reminder: your share is still unpaid. Text STOP to leave.";
+  if (demo) return "MOCK: your share is still unpaid and no money moves, my dear. Text STOP to leave.";
+  return "A gentle reminder: your share is still unpaid, my dear. Text STOP to leave.";
 }
 
 export function sentenceCount(text: string): number {
