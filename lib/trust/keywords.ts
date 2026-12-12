@@ -28,3 +28,7 @@ export function classifyTrustKeyword(text: string): TrustKeyword | null {
 export function isOptOutKeyword(text: string): boolean {
   return classifyTrustKeyword(text) === "stop";
 }
+
+/** Final-spec name for the same classifier (the engine intercepts these before routing). */
+export const classifyPrivacyKeyword = classifyTrustKeyword;
+export type PrivacyKeyword = TrustKeyword;

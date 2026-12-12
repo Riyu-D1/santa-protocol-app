@@ -483,12 +483,12 @@ describe("[MOCK] POST /api/linq/webhook processing", () => {
 
     expect(result.status).toBe(200);
     expect(systemTextSend).toHaveBeenCalledTimes(1);
-    expect(systemTextSend.mock.calls[0][0].text).toMatch(/DELETE ME/);
+    expect(systemTextSend.mock.calls[0][0].text).toMatch(/STOP to opt out/);
     expect(conductor).not.toHaveBeenCalled();
     expect(db.rows("players")).toHaveLength(0);
   });
 
-  it("DELETE ME erases the player's personal data and suppresses the number", async () => {
+  it("DELETE ME erases a player who has left and suppresses the number", async () => {
     const db = new MockMemoryDatabaseClient();
     const game = await games.create({ code: "TEST", name: "MOCK webhook game", state: "OPEN" }, db);
     const player = await players.create(
@@ -497,7 +497,8 @@ describe("[MOCK] POST /api/linq/webhook processing", () => {
         handle: "+15550000001",
         display_name: "Mock Player",
         dm_chat_id: "dm-chat-1",
-        state: "CONSENTED",
+        // Spec 2.2: DELETE ME only proceeds once the player has LEFT.
+        state: "LEFT",
         joined_via: "manual"
       },
       db
@@ -527,8 +528,8 @@ describe("[MOCK] POST /api/linq/webhook processing", () => {
     expect(String(erased?.handle)).toMatch(/^deleted:/);
     expect(erased?.display_name).toBe("Deleted user");
     expect(erased?.dm_chat_id).toBeNull();
-    expect(db.rows("suppression_list")).toHaveLength(1);
-    expect(JSON.stringify(db.rows("suppression_list"))).not.toContain("5550000001");
+    expect(db.rows("opt_outs")).toHaveLength(1);
+    expect(JSON.stringify(db.rows("opt_outs"))).not.toContain("5550000001");
     expect(db.rows("deletion_requests")).toHaveLength(1);
   });
 

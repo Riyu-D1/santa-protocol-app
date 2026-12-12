@@ -29,7 +29,7 @@ describe("suppression list", () => {
     expect(await isSuppressed(phone, db)).toBe(false);
     await addSuppression(phone, "keyword_stop", db);
     expect(await isSuppressed(phone, db)).toBe(true);
-    const rows = db.tables.get("suppression_list") ?? [];
+    const rows = db.tables.get("opt_outs") ?? [];
     expect(rows).toHaveLength(1);
     expect(rows[0].handle_hash).toBe(hashPhone(phone));
     expect(JSON.stringify(rows)).not.toContain("5550101234");
@@ -39,7 +39,7 @@ describe("suppression list", () => {
     expect(await isSuppressed(phone, db)).toBe(false);
     await addSuppression(phone, "keyword_stop", db);
     expect(await isSuppressed(phone, db)).toBe(true);
-    expect(db.tables.get("suppression_list")).toHaveLength(1);
+    expect(db.tables.get("opt_outs")).toHaveLength(1);
   });
 });
 
@@ -161,17 +161,24 @@ describe("handleTrustKeyword", () => {
   it("HELP sends help and nothing else", async () => {
     const { db, sent, deps } = setup();
     await handleTrustKeyword({ chatId: "chat-1", senderHandle: phone, text: "help" }, deps);
-    expect(sent[0].text).toMatch(/DELETE ME/);
+    expect(sent[0].text).toMatch(/STOP to opt out/);
     expect(await isSuppressed(phone, db)).toBe(false);
   });
 
-  it("DELETE ME erases personal data after confirming", async () => {
+  it("DELETE ME is refused mid-game, then erases after the player has left", async () => {
     const { db, sent, deps } = setup();
     const consumed = await handleTrustKeyword({ chatId: "chat-1", senderHandle: phone, text: "delete me" }, deps);
     expect(consumed).toBe(true);
+    // Spec 2.2: refuse while mid-game until they LEAVE.
+    expect(sent[0].text).toMatch(/LEAVE first/i);
+    expect((db.tables.get("players") ?? [])[0].handle).toBe(phone);
+
+    const rows = db.tables.get("players") ?? [];
+    rows[0].state = "LEFT";
+    sent.length = 0;
+    await handleTrustKeyword({ chatId: "chat-1", senderHandle: phone, text: "delete me" }, deps);
     expect(sent[0].text).toMatch(/erased/i);
-    const player = (db.tables.get("players") ?? [])[0];
-    expect(player.handle).toMatch(/^deleted:/);
+    expect(rows[0].handle).toMatch(/^deleted:/);
     expect(await isSuppressed(phone, db)).toBe(true);
   });
 
