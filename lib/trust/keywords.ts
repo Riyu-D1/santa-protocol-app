@@ -1,6 +1,6 @@
 export type TrustKeyword = "stop" | "start" | "help" | "delete_me";
 
-const stopKeywords = new Set(["stop", "stopall", "unsubscribe", "cancel", "end", "quit"]);
+const stopKeywords = new Set(["stop", "stopall", "unsubscribe", "end", "quit"]);
 const startKeywords = new Set(["start", "unstop", "resubscribe", "subscribe"]);
 
 function normalise(text: string): string {
@@ -12,8 +12,10 @@ function normalise(text: string): string {
  * only (plus trailing punctuation) so host commands like "cancel game" or prose
  * containing the word "stop" are never swallowed.
  *
- * Note: CANCEL is reserved as an opt-out keyword per US carrier rules, so the
- * host game-cancellation command must be something else (e.g. "CANCEL GAME").
+ * Note: bare CANCEL is deliberately NOT an opt-out keyword here: the final
+ * public-launch spec reserves host-only "CANCEL" + "YES" as a game command
+ * owned by the conversation engine. Global opt-out keywords are STOP,
+ * STOPALL, UNSUBSCRIBE, END, QUIT.
  */
 export function classifyTrustKeyword(text: string): TrustKeyword | null {
   const normalised = normalise(text);

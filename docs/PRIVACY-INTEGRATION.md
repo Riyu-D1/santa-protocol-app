@@ -43,12 +43,14 @@ or the privacy migration `20261214000000_privacy_compliance.sql`.
 `helpText()` already contains programme name, "Msg&data rates may apply",
 "Reply STOP to opt out" and the contact email. Reply with it as-is.
 
-## Conversation routing note for WS-C (CANCEL ambiguity)
+## Conversation routing note for WS-C (CANCEL is a game command)
 
-`CANCEL` is classified as a **stop synonym** (CTIA baseline), never as game
-cancellation — in a person-facing phone-numbered chat there is no subscription
-to cancel, so cancelling the *game* is the host's job via the UI. If WS-C adds
-an in-game "cancel my participation" phrase, use a distinct word (LEAVE).
+Bare `CANCEL` is **not** an opt-out keyword: the final spec reserves the
+host-only `CANCEL` + `YES` confirmation flow as a game command owned by the
+conversation engine (WS-C). The trust layer must not consume it. Global
+opt-out keywords are exactly STOP, STOPALL, UNSUBSCRIBE, END, QUIT. Since
+`CANCEL` is no longer intercepted before game logic, ordering is unchanged
+for the remaining trust keywords.
 
 ## Retention job (spec 2.7) — WS-B/job runner
 
