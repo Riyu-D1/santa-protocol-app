@@ -20,6 +20,18 @@ function safeEqual(left: string, right: string): boolean {
   return timingSafeEqual(a, b);
 }
 
+
+/** Payment routes are experimental and disappear entirely unless explicitly enabled. */
+export function paymentFeatureGate(): NextResponse | null {
+  let enabled = false;
+  try {
+    enabled = loadEnv().FEATURE_POT_PAYMENTS;
+  } catch {
+    enabled = false;
+  }
+  return enabled ? null : NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
+}
+
 /** Admin or cron gate. Returns a response when the caller must stop. */
 export function adminGate(request: Request): NextResponse | null {
   let adminToken: string | undefined;

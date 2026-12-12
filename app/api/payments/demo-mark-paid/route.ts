@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { loadEnv } from "@/lib/config/env";
 import { markDemoPaid } from "@/lib/agents/treasurer";
-import { adminGate, treasurerErrorResponse } from "../http";
+import { adminGate, paymentFeatureGate, treasurerErrorResponse } from "../http";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -12,6 +12,9 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const featureOff = paymentFeatureGate();
+  if (featureOff) return featureOff;
+
   const denied = adminGate(request);
   if (denied) return denied;
 
