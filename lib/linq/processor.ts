@@ -6,7 +6,7 @@ import type { Game, InternalEvent, Player } from "../types";
 import { copy } from "../agents/conductor/copy";
 import type { AiReplyResult, ConductorAiTelemetry } from "../agents/conductor/ai-reply";
 import { send, sendSystemText } from "./outbound";
-import { createLinqClient, type LinqClient } from "./client";
+import type { LinqClient } from "./client";
 import { isSeededOrMockPlayer, findGameByGroupChatId, findPlayerContextByChat, findPlayerInGame } from "./lookup";
 import {
   isStopOrLeaveText,
@@ -14,11 +14,13 @@ import {
   parseJoinText,
   type NormalisedMessageEvent,
   type NormalisedPollVoteEvent,
-  type NormalisedPaymentEvent
+  type NormalisedPaymentEvent,
+  type NormalisedWebhookEvent
 } from "./normalise";
 import { redactText } from "./privacy";
 import { deliverIntents } from "./deliver-intents";
 import { trackShipmasUser } from "./track";
+import { fanoutPrefix, getMessagingProvider, type MessagingProvider } from "../messaging";
 
 export interface ProcessWebhookDependencies {
   db?: DatabaseClient;
@@ -32,6 +34,7 @@ export interface ProcessWebhookDependencies {
   appUrl?: string | null;
   onAiTelemetry?: (telemetry: ConductorAiTelemetry) => void;
   linq?: Partial<Pick<LinqClient, "getPoll" | "sendMessage">>;
+  messagingProvider?: Pick<MessagingProvider, "capabilities"> & Partial<Pick<MessagingProvider, "getPoll">>;
   reply?: (input: {
     system: string;
     messages: Array<{ role: "user" | "assistant" | "system"; content: string }>;
@@ -388,6 +391,20 @@ async function processInboundMessage(event: NormalisedMessageEvent, deps: Proces
       return;
     }
     await logInbound(game, player, event, db);
+    const messagingProvider = deps.messagingProvider ?? getMessagingProvider();
+    if (messagingProvider.capabilities.fanoutGroups && !messagingProvider.capabilities.nativeGroups && event.text.trim()) {
+      await (deps.outboundSend ?? send)(
+        {
+          gameId: game.id,
+          chatId: event.chatId,
+          parts: [{ type: "text", value: `${fanoutPrefix(game.code, player.display_name)}${event.text}` }],
+          idempotencyKey: `game:${game.id}:fanout-relay:${inboundMessageKey(event)}`,
+          agent: "system",
+          senderPlayerId: player.id
+        },
+        { db }
+      );
+    }
     await invokeConductor(
       {
         type: "group.message",
@@ -445,9 +462,12 @@ async function processPollVote(event: NormalisedPollVoteEvent, deps: ProcessWebh
 
   let exactTally: Array<{ option_id: string; votes: number }> | null = null;
   try {
+    const messagingProvider = deps.messagingProvider ?? getMessagingProvider();
     exactTally = deps.linq?.getPoll
       ? await deps.linq.getPoll(event.pollMessageId)
-      : await createLinqClient().getPoll(event.pollMessageId);
+      : messagingProvider.getPoll
+        ? await messagingProvider.getPoll(event.pollMessageId)
+        : null;
   } catch {
     exactTally = null;
   }
@@ -493,8 +513,8 @@ export interface ProcessWebhookResult {
   ai: ConductorAiTelemetry[];
 }
 
-export async function processWebhookPayload(
-  payload: unknown,
+export async function processNormalizedInboundEvent(
+  normalised: NormalisedWebhookEvent,
   deps: ProcessWebhookDependencies = {}
 ): Promise<ProcessWebhookResult> {
   const ai: ConductorAiTelemetry[] = [];
@@ -505,9 +525,15 @@ export async function processWebhookPayload(
       deps.onAiTelemetry?.(telemetry);
     }
   };
-  const normalised = normaliseWebhookPayload(payload);
   if (normalised.kind === "message") await processInboundMessage(normalised, childDeps);
   if (normalised.kind === "poll.vote") await processPollVote(normalised, childDeps);
   if (normalised.kind === "payment") await processPayment(normalised, childDeps);
   return { ai };
+}
+
+export async function processWebhookPayload(
+  payload: unknown,
+  deps: ProcessWebhookDependencies = {}
+): Promise<ProcessWebhookResult> {
+  return processNormalizedInboundEvent(normaliseWebhookPayload(payload), deps);
 }

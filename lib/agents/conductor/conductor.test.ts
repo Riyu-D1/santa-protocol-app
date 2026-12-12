@@ -97,7 +97,12 @@ describe("[MOCK] Conductor state machine", () => {
       copy.groupOpening,
       { db }
     );
-    expect(createPoll).toHaveBeenCalledWith("group-chat-1", copy.pollIntro, ["$10", "$20", "$30"], { skipQuestion: true });
+    expect(createPoll).toHaveBeenCalledWith(
+      "group-chat-1",
+      copy.pollIntro,
+      ["$10", "$20", "$30"],
+      expect.objectContaining({ skipQuestion: true })
+    );
     expect(outboundSend).toHaveBeenCalledTimes(1);
     expect(outboundSend.mock.calls[0][0].chatId).toBe("group-chat-1");
     expect(db.rows("games")[0]).toMatchObject({ state: "POLLING", group_chat_id: "group-chat-1" });
@@ -630,7 +635,12 @@ describe("[MOCK] Conductor instant budget poll", () => {
 
       expect(recovered).toBe(1);
       expect(createGameChat).toHaveBeenCalledTimes(1);
-      expect(createPoll).toHaveBeenCalledWith("group-chat-1", copy.pollIntro, ["$10", "$20", "$30"], { skipQuestion: true });
+      expect(createPoll).toHaveBeenCalledWith(
+      "group-chat-1",
+      copy.pollIntro,
+      ["$10", "$20", "$30"],
+      expect.objectContaining({ skipQuestion: true })
+    );
       expect(db.rows("games")[0]).toMatchObject({
         state: "POLLING",
         group_chat_id: "group-chat-1",

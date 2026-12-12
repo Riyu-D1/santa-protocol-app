@@ -1,14 +1,15 @@
-import { createLinqClient, type LinqClient } from "../client";
+import type { LinqClient } from "../client";
 import { assignments, games, guardianEvents, messages, players, type DatabaseClient } from "../../db";
 import type { GuardianInput, GuardianResult } from "../../types";
 import { checkOutbound, type GuardianContext } from "../../guardian";
-import { requireEnv } from "../../config/env";
+import { getMessagingProvider, type MessagingProvider } from "../../messaging";
 import { hashText, redactText } from "../privacy";
 import { recordWorkshopEvent } from "../../workshop/record";
 
 export interface CreateGameChatDependencies {
   db?: DatabaseClient;
   linq?: Pick<LinqClient, "createChat" | "updateChat">;
+  messaging?: Pick<MessagingProvider, "createGroup">;
   guardian?: (input: GuardianInput, context: GuardianContext) => GuardianResult;
   fromNumber?: string;
 }
@@ -88,24 +89,39 @@ export async function createGameChat(
   if (verdict.verdict === "block") throw new Error(`Guardian blocked group opening: ${verdict.ruleId}`);
 
   const text = verdict.verdict === "rewrite" && verdict.safeText ? verdict.safeText : openingText;
-  const env = deps.fromNumber ? { LINQ_FROM_NUMBER: deps.fromNumber } : requireEnv(["LINQ_FROM_NUMBER"]);
-  const linq = deps.linq ?? createLinqClient();
-  const result = await linq.createChat({
-    from: env.LINQ_FROM_NUMBER,
-    to: selected.map((player) => player.handle),
-    message: {
-      parts: [{ type: "text", value: text }],
-      idempotency_key: `game:${gameId}:conductor:group-open`
-    }
+  const messaging = deps.messaging ?? (deps.linq
+    ? {
+        async createGroup(input) {
+          const from = deps.fromNumber ?? process.env.LINQ_FROM_NUMBER;
+          if (!from) throw new Error("Missing required environment variables: LINQ_FROM_NUMBER");
+          const created = await deps.linq!.createChat({
+            from,
+            to: input.recipients.map((recipient) => recipient.handle),
+            message: {
+              parts: [{ type: "text", value: input.openingText }],
+              idempotency_key: input.idempotencyKey
+            }
+          });
+          if (!created.chatId) throw new Error("Linq did not return a group chat id");
+          await deps.linq!.updateChat(created.chatId, { display_name: `Santa Protocol ${input.code}` });
+          return { groupId: created.chatId, messageId: created.messageId, fanout: false };
+        }
+      }
+    : getMessagingProvider());
+  const result = await messaging.createGroup({
+    gameId,
+    code: game.code,
+    recipients: selected.map((player) => ({ handle: player.handle, displayName: player.display_name })),
+    openingText: text,
+    idempotencyKey: `game:${gameId}:conductor:group-open`
   });
 
-  if (!result.chatId) throw new Error("Linq did not return a group chat id");
-  await games.update(gameId, { group_chat_id: result.chatId }, db);
-  await linq.updateChat(result.chatId, { display_name: `Santa Protocol ${game.code}` });
+  if (!result.groupId) throw new Error("Messaging provider did not return a group chat id");
+  await games.update(gameId, { group_chat_id: result.groupId }, db);
   await messages.create(
     {
       game_id: gameId,
-      chat_id: result.chatId,
+      chat_id: result.groupId,
       direction: "out",
       linq_message_id: result.messageId ?? null,
       kind: "text",
@@ -125,5 +141,5 @@ export async function createGameChat(
       client: db
     });
   }
-  return result.chatId;
+  return result.groupId;
 }

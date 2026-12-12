@@ -118,7 +118,12 @@ async function startPollingIfReady(game: Game, deps: ConductorDependencies): Pro
       },
       { db: deps.db }
     );
-    const poll = await (deps.createPoll ?? createPoll)(chatId, copy.pollIntro, budgetOptions, { skipQuestion: true });
+    const poll = await (deps.createPoll ?? createPoll)(chatId, copy.pollIntro, budgetOptions, {
+      skipQuestion: true,
+      gameId: game.id,
+      code: game.code,
+      recipients: joined.map((player) => ({ handle: player.handle, displayName: player.display_name }))
+    });
     pollMessageId = poll.messageId;
     const closesAt = new Date(now.getTime() + 10 * 60 * 1000).toISOString();
 
