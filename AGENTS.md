@@ -1,29 +1,47 @@
 # AGENTS.md
 
-This repository is now maintained as a normal single-team product codebase, not as hackathon workstreams.
+Guidance for coding agents working in this repository.
 
 ## Ground rules
 
-- Never commit secrets or real environment values. Read secrets only from environment variables and keep `.env*` gitignored.
-- Never invent metrics, users, testimonials, screenshots of real traffic, or test results. Data shown in the product comes from the database at request time or is clearly labelled `MOCK`/`DEMO`.
-- Keep the visual identity in `app/globals.css`: light paper/snow, ink text, Santa red as the single accent, Doto/Geist/Geist Mono, and the Elf Workshop with its reduced-motion/2D fallback.
-- Do not add telemetry, analytics, tracking pixels, or third-party calls that send user data anywhere other than the configured messaging provider, configured AI provider, and the app's own database.
-- Do not change `main` from automation. Feature work belongs on reviewed branches.
+- Never commit secrets, tokens, phone numbers used for real testing, or production credentials.
+- Never run migrations or destructive scripts against production. Use local fakes or a scratch database.
+- Never send real SMS/RCS/iMessage traffic from tests. Use the fake provider or recorded fixtures.
+- Keep user-facing claims honest: label demo or mock data clearly and never invent metrics or testimonials.
+- Do not add analytics, tracking pixels, or third-party telemetry.
 
-## Development
+## Architecture boundaries
 
-- Install with `pnpm install --frozen-lockfile`.
-- Run `pnpm lint`, `pnpm typecheck`, and `pnpm test` before opening a pull request.
-- Run the wider gates (`pnpm build`, `pnpm test:e2e`, `pnpm rehearse`, or `pnpm verify` when present) for user-facing, provider, job, or migration changes.
+- Core conversation/domain code must not import concrete messaging adapters. Use the provider-neutral `lib/messaging` interface.
+- Messaging providers are configured with `MESSAGING_PROVIDER` and implement the same capability-reporting interface.
+- Plain-text messaging is the portable baseline; provider-native groups, polls, effects, or cards are progressive enhancements only.
+- The canonical lifecycle is `OPEN -> DRAWN -> FINISHED`, plus `CANCELLED`.
+- Payments/pots and budget voting are experimental and must stay behind their feature flags unless deliberately reintroduced with product review.
 
-## Architecture map
+## Privacy and safety
 
-- Product behavior and commands: `docs/PRODUCT.md` and `docs/COMMANDS.md`.
-- System/job architecture: `docs/ARCHITECTURE.md`.
-- Messaging provider setup: `docs/PROVIDERS.md`.
-- Database migration safety: `docs/MIGRATION-PLAN.md`.
-- User-facing texting copy should live in one copy module and follow the concise British English style in `docs/PRODUCT.md`.
+- Public web routes must not expose phone numbers, participant UUIDs, private message text, AI descriptions, wish-list details, or assignments.
+- STOP/START/HELP/DELETE ME behaviour is contractual. Treat compliance code as safety-critical.
+- Redact handles and secrets in logs. Do not log message bodies in production paths.
+- Outbound communication must pass through the Guardian.
 
-## Adding a messaging provider
+## Required checks
 
-Implement the provider interface in `lib/messaging/`, add webhook verification and normalization tests with recorded fixtures, document required environment variables in `docs/PROVIDERS.md` and `.env.example`, and never send real messages from tests.
+Before handing off changes, run the narrowest relevant checks first, then as much of the repository verification as the change justifies:
+
+```sh
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm test:e2e
+pnpm rehearse
+```
+
+`pnpm verify` is the aggregate release gate. Document any check you could not run and why.
+
+## Branching
+
+- Do not change `main` while the hackathon judging freeze is in effect.
+- Product rewrite work lands on `public-v1` through short-lived reviewed branches.
+- Keep pull requests small and focused; update `docs/DECISIONS.md` for durable product or architecture decisions.
