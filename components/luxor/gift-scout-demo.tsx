@@ -87,7 +87,7 @@ export function GiftScoutDemo({ dotoClassName, monoClassName }: GiftScoutDemoPro
             Input
           </span>
         </div>
-        <p className="mt-2 text-sm leading-6 text-neutral-600">
+        <p className="mt-2 text-base leading-7 text-neutral-600 sm:text-sm sm:leading-6">
           The server writes this as JSON data inside the sandbox. It is never interpolated into a shell command.
         </p>
 
@@ -156,10 +156,10 @@ export function GiftScoutDemo({ dotoClassName, monoClassName }: GiftScoutDemoPro
             {running ? "Running in sandbox…" : "Run in Luxor sandbox"}
           </button>
           {!inputValid ? (
-            <p className="text-sm leading-5 text-neutral-600">Use a wish up to 300 characters and a budget from 1 to 500.</p>
+            <p className="text-base leading-6 text-neutral-600 sm:text-sm sm:leading-5">Use a wish up to 300 characters and a budget from 1 to 500.</p>
           ) : null}
           {requestError ? (
-            <p role="alert" className="rounded-lg border border-red-signal/40 bg-red-signal/5 px-3 py-2 text-sm leading-5 text-red-deep">
+            <p role="alert" className="rounded-lg border border-red-signal/40 bg-red-signal/5 px-3 py-2 text-base leading-6 text-red-deep sm:text-sm sm:leading-5">
               {requestError}
             </p>
           ) : null}
@@ -205,7 +205,7 @@ export function GiftScoutDemo({ dotoClassName, monoClassName }: GiftScoutDemoPro
               result.steps.map((step, index) => (
                 <li key={step.name} className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
                       <span className={`${dotoClassName} w-8 text-sm text-white/45`}>
                         {String(index + 1).padStart(2, "0")}
                       </span>
@@ -214,7 +214,7 @@ export function GiftScoutDemo({ dotoClassName, monoClassName }: GiftScoutDemoPro
                         {step.command ? <p className={`${monoClassName} truncate text-xs text-white/45`}>{step.command}</p> : null}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="ml-auto flex shrink-0 items-center gap-2">
                       <span className={`${monoClassName} text-xs tabular-nums text-white/50`}>{step.durationMs} ms</span>
                       <span className={`${monoClassName} rounded-full border px-2 py-0.5 text-[10px] ${statusClass(step)}`}>
                         {statusLabel(step)}
@@ -278,7 +278,7 @@ export function GiftScoutDemo({ dotoClassName, monoClassName }: GiftScoutDemoPro
                       {formatPrice(listing.price, listing.currency)}
                     </p>
                     <p className="mt-2 text-xs uppercase tracking-[0.14em] text-neutral-500">{listing.merchant}</p>
-                    <p className="mt-3 flex-1 text-sm leading-6 text-neutral-600">{listing.reason}</p>
+                    <p className="mt-3 flex-1 text-base leading-7 text-neutral-600 sm:text-sm sm:leading-6">{listing.reason}</p>
                     <div className={`${monoClassName} mt-4 break-all text-xs leading-5 text-neutral-500`}>{listing.url}</div>
                   </article>
                 ))}
@@ -288,11 +288,11 @@ export function GiftScoutDemo({ dotoClassName, monoClassName }: GiftScoutDemoPro
               ) : null}
               <div className="mt-5 rounded-xl border border-line bg-paper p-4">
                 <p className={`${dotoClassName} text-xs uppercase text-neutral-500`}>Agent explanation</p>
-                <p className="mt-2 text-sm leading-6 text-ink">{result.explanation}</p>
+                <p className="mt-2 text-base leading-7 text-ink sm:text-sm sm:leading-6">{result.explanation}</p>
               </div>
             </>
           ) : (
-            <div className="mt-5 rounded-xl border border-dashed border-line bg-paper p-6 text-sm leading-6 text-neutral-600">
+            <div className="mt-5 rounded-xl border border-dashed border-line bg-paper p-6 text-base leading-7 text-neutral-600 sm:text-sm sm:leading-6">
               No run yet. Press the red button once; the result will show whether Luxor really created a sandbox or whether the
               deterministic offline fixture answered instead.
             </div>

@@ -20,7 +20,7 @@ export default function LuxorPage() {
         backgroundSize: "16px 16px"
       }}
     >
-      <div className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12 lg:px-10">
+      <div className="mx-auto max-w-[1120px] px-5 py-8 sm:px-8 sm:py-12 lg:px-10">
         <header className="mb-8 border-b border-line pb-6 sm:mb-10">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
