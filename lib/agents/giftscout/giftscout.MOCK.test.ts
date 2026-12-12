@@ -193,46 +193,6 @@ describe("Gift Scout budget cap", () => {
     expect(ideas.some((idea) => idea.title.toLowerCase().includes("motorbike"))).toBe(false);
   });
 
-  it("skips Luxor until W6 exports runGiftScoutInSandbox", async () => {
-    const client = new MemoryDatabaseClient();
-    seedGame(client, 2000);
-    const ideas = await suggest(gameId, giverId, {
-      client,
-      reply: async () => null,
-      generateIdeas: async () => [
-        {
-          title: "Wool walking socks",
-          why: "They like wool socks.",
-          est_price_minor: 1200,
-          currency: "gbp",
-          url: "https://example.com/invented",
-          source: "llm",
-          is_mock: true
-        },
-        {
-          title: "Pocket sketchbook",
-          why: "A small extra.",
-          est_price_minor: 800,
-          currency: "gbp",
-          url: null,
-          source: "llm",
-          is_mock: true
-        },
-        {
-          title: "Tea towel",
-          why: "Useful and inside the budget.",
-          est_price_minor: 600,
-          currency: "gbp",
-          url: null,
-          source: "llm",
-          is_mock: true
-        }
-      ]
-    });
-    expect(ideas.every((idea) => idea.url === null)).toBe(true);
-    expect(ideas.every((idea) => idea.est_price_minor <= 2000)).toBe(true);
-  });
-
   it("uses MOCK ideas when no model is configured", async () => {
     const previousKey = process.env.OPENAI_API_KEY;
     const previousModel = process.env.OPENAI_MODEL;

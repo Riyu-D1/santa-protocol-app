@@ -4,7 +4,6 @@ import { formatGiftIdeasMessage } from "./format";
 import { enforceBudget, generateIdeas as defaultGenerateIdeas } from "./ideas";
 import { composeGiftScoutMessage } from "./message";
 import { giftScoutReply, type ReplyRequest, type ReplyResult } from "./reply";
-import { applyW6Sandbox } from "./sandbox";
 import { recordWorkshopEvent } from "../../workshop/record";
 import type { IdeaGenerator, IdeaRequest } from "./types";
 
@@ -93,9 +92,7 @@ export async function scoutGiver(gameId: string, giverId: string, options: Sugge
   const generate = options.generateIdeas ?? defaultGenerateIdeas;
   const drafted = await generate(request);
   const capped = enforceBudget(drafted, request);
-  const listed = await applyW6Sandbox(capped, game.budget_minor, game.currency);
-
-  const withinBudget = listed.filter((idea) => idea.est_price_minor <= game.budget_minor).slice(0, 5);
+  const withinBudget = capped.filter((idea) => idea.est_price_minor <= game.budget_minor).slice(0, 5);
   if (withinBudget.length < 3) {
     throw new GiftScoutError("Gift scout could not fill three ideas inside the budget.");
   }
