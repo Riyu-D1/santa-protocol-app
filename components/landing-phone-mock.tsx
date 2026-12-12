@@ -37,41 +37,49 @@ export function LandingPhoneMock() {
   const reduce = useReducedMotion();
 
   return (
-    <figure className="mx-auto w-full max-w-[300px]">
-      <div
-        className="landing-phone"
-        role="img"
-        aria-label="Illustration. MOCK thread: you text JOIN, the Conductor welcomes you with game code MOCK, friends join, the group chat opens, Gift Scout sends ideas, then Santa reveals. No pairs are shown."
-      >
-        <div className="landing-phone-screen flex flex-col">
-          <div className="flex items-center justify-between border-b border-line px-4 py-3">
-            <span className="font-doto text-sm font-medium leading-none">Santa</span>
-            <span className="rounded-full border border-line px-2 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.05em] text-grey">
-              Mock
-            </span>
-          </div>
-          <div className="flex flex-1 flex-col justify-end gap-2 px-3 py-4">
-            {beats.map((beat, index) => (
-              <motion.div
-                key={beat.id}
-                className="landing-beat"
-                data-testid={beat.id === "reveal" ? "thread-reveal" : undefined}
-                initial={reduce ? false : { opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={
-                  reduce
-                    ? { duration: 0 }
-                    : { delay: 0.2 + index * 0.48, duration: 0.4, ease }
-                }
-              >
-                <Beat beat={beat} />
-              </motion.div>
-            ))}
+    <div className="mx-auto w-full max-w-[320px] rounded-card border border-line bg-snow p-3">
+      {/* Lights. Three static bulbs above the phone. */}
+      <div className="mb-3 flex items-center justify-center gap-3" aria-hidden="true">
+        <span className="size-2 rounded-full bg-red-signal" />
+        <span className="size-2 rounded-full bg-snow" />
+        <span className="size-2 rounded-full bg-red-signal" />
+      </div>
+      <figure className="mx-auto w-full max-w-[300px]">
+        <div
+          className="landing-phone"
+          role="img"
+          aria-label="Illustration. MOCK thread: you text JOIN, the Conductor welcomes you with game code MOCK, friends join, the group chat opens, Gift Scout sends ideas, then Santa reveals. No pairs are shown."
+        >
+          <div className="landing-phone-screen flex flex-col">
+            <div className="flex items-center justify-between border-b border-line px-4 py-3">
+              <span className="font-doto text-sm font-medium leading-none">Santa</span>
+              <span className="rounded-full border border-line px-2 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.05em] text-grey">
+                Mock
+              </span>
+            </div>
+            <div className="flex flex-1 flex-col justify-end gap-2 px-3 py-4">
+              {beats.map((beat, index) => (
+                <motion.div
+                  key={beat.id}
+                  className="landing-beat"
+                  data-testid={beat.id === "reveal" ? "thread-reveal" : undefined}
+                  initial={reduce ? false : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={
+                    reduce
+                      ? { duration: 0 }
+                      : { delay: 0.2 + index * 0.48, duration: 0.4, ease }
+                  }
+                >
+                  <Beat beat={beat} />
+                </motion.div>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
-      <figcaption className="mt-3 text-center text-sm leading-5 text-grey">Illustration</figcaption>
-    </figure>
+        <figcaption className="mt-3 text-center text-sm leading-5 text-grey">Illustration</figcaption>
+      </figure>
+    </div>
   );
 }
 

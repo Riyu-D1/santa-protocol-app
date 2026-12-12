@@ -3,10 +3,27 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { InviteGame } from "./invite-data";
 
+const bulbTones = ["bg-red-signal", "bg-snow", "bg-ink"] as const;
+
+function BulbRow() {
+  return (
+    <div aria-hidden="true" className="relative mb-8 flex h-2 items-center justify-between">
+      <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-ink" />
+      {bulbTones.concat(bulbTones, bulbTones).map((tone, index) => (
+        <span
+          key={`${tone}-${index}`}
+          className={`relative size-2 shrink-0 rounded-full ${tone} ${tone === "bg-snow" ? "ring-1 ring-ink" : ""}`}
+        />
+      ))}
+    </div>
+  );
+}
+
 function Shell({ children }: { children: ReactNode }) {
   return (
-    <main className="dot-grid min-h-dvh bg-snow text-ink">
+    <main className="dot-grid min-h-dvh overflow-x-hidden bg-paper text-ink">
       <div className="mx-auto flex min-h-dvh max-w-page flex-col px-5 py-6 md:px-10">
+        <BulbRow />
         <header className="flex items-center gap-3" aria-label="Santa Protocol">
           <span className="size-2 rounded-full bg-red-signal" aria-hidden="true" />
           <p className="font-doto text-sm font-medium uppercase leading-none tracking-normal">Santa Protocol</p>

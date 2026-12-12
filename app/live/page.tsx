@@ -20,6 +20,7 @@ export default async function LiveIndexPage() {
         </div>
       </header>
       <p>Public read-only view. Phone numbers stay masked. Pairs stay hidden until reveal.</p>
+      <p>It sits in the front room and only shows what the database has.</p>
       <LiveNebiusBadge replies={[]} />
       <div className={styles.stack}>
         <section className={styles.card}>

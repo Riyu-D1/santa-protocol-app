@@ -102,3 +102,18 @@ test("admin demo controls work in DEMO_MODE", async ({ page }, testInfo) => {
   await expect(page.getByRole("button", { name: "Start demo game" })).toBeEnabled();
   expect(problems).toEqual([]);
 });
+
+test("dashboard shows database counts", async ({ page }, testInfo) => {
+  const problems = watchProblems(page);
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Games", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Players", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Referrals", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Live view" })).toHaveAttribute("href", "/live");
+  await expect(page.locator("body")).toContainText("0");
+  await expect(page.getByText("Database unavailable. Count is 0.")).toBeVisible();
+  await noteLayout(page, testInfo, "dashboard");
+  await saveShot(page, testInfo, "dashboard");
+  expect(problems).toEqual([]);
+});

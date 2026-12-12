@@ -5,15 +5,15 @@
 :root {
   --red: #c8102e;
   --red-deep: #8e0b20;
-  --snow: #ffffff;
-  --paper: #f4f2ef;
-  --ink: #111111;
+  --snow: #fff8f1;
+  --paper: #f6eadb;
+  --ink: #1c140f;
   --night: #0a0a0a;
   --night-card: #161616;
   --night-line: #2a2a2a;
-  --grey: #6b6b6b;
+  --grey: #5c5148;
   --grey-light: #a3a3a3;
-  --line: #e4e1dd;
+  --line: #e4d3c0;
   --ok: #1f7a4d;
   color-scheme: light;
 }
@@ -43,7 +43,7 @@ body {
 }
 
 .dot-grid {
-  background-image: radial-gradient(circle, rgb(17 17 17 / 0.16) 1px, transparent 1px);
+  background-image: radial-gradient(circle, rgb(28 20 15 / 0.16) 1px, transparent 1px);
   background-size: 16px 16px;
 }
 
@@ -88,7 +88,7 @@ body {
   border-radius: 36px;
   background: var(--ink);
   padding: 10px;
-  box-shadow: 0 24px 40px rgb(17 17 17 / 0.08);
+  box-shadow: 0 24px 40px rgb(28 20 15 / 0.08);
 }
 
 .landing-phone-screen {
@@ -105,11 +105,65 @@ body {
   pointer-events: none;
 }
 
+.landing-lights {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
+  padding: 12px 20px 0;
+  pointer-events: none;
+}
+
+.landing-lights-wire {
+  position: absolute;
+  z-index: 0;
+  top: 18px;
+  right: calc(20px + 4px);
+  left: calc(20px + 4px);
+  height: 1px;
+  background: var(--ink);
+  transform: translateY(-50%);
+}
+
+.landing-bulb {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 999px;
+  background: #c8102e;
+  opacity: 1;
+}
+
+.landing-bulb[data-tone="cream"] {
+  background: #fff8f1;
+  border: 1px solid var(--ink);
+}
+
+.landing-bulb[data-tone="ink"] {
+  background: #1c140f;
+}
+
+.landing-side-table {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 360px;
+  margin-inline: auto;
+}
+
 .landing-flake {
   position: absolute;
   top: -8px;
   border-radius: 999px;
-  background: rgb(17 17 17 / 0.55);
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(28 20 15 / 0.28);
   animation-name: landing-snow;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
@@ -159,6 +213,38 @@ body {
   }
 }
 
+@keyframes landing-bulb {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (min-width: 768px) {
+  .landing-lights {
+    padding-right: 40px;
+    padding-left: 40px;
+  }
+
+  .landing-lights-wire {
+    right: calc(40px + 4px);
+    left: calc(40px + 4px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing-bulb {
+    animation-name: landing-bulb;
+    animation-duration: 2.8s;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+  }
+}
+
 .landing-enter {
   animation: landing-enter 400ms cubic-bezier(0.2, 0, 0, 1) both;
 }
@@ -194,8 +280,13 @@ body {
 
   .landing-enter,
   .landing-bubble,
-  .landing-flake {
+  .landing-flake,
+  .landing-bulb {
     animation: none;
+  }
+
+  .landing-bulb {
+    opacity: 1;
   }
 
   .landing-snow {

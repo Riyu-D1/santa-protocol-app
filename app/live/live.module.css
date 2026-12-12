@@ -1,14 +1,14 @@
 .shell {
   --red: #c8102e;
   --red-deep: #8e0b20;
-  --snow: #ffffff;
-  --paper: #f4f2ef;
-  --ink: #111111;
-  --night: #0a0a0a;
-  --night-card: #161616;
-  --night-line: #2a2a2a;
+  --snow: #f6efe6;
+  --paper: #f6eadb;
+  --ink: #1c140f;
+  --night: #1c1410;
+  --night-card: #2a211b;
+  --night-line: #4a3b32;
   --grey: #6b6b6b;
-  --grey-light: #a3a3a3;
+  --grey-light: #d2c3b4;
   --line: #e4e1dd;
   --ok: #1f7a4d;
   --font-sans: var(--font-geist), "Geist", sans-serif;
@@ -26,6 +26,35 @@
 .shell :focus-visible {
   outline: 2px solid var(--snow);
   outline-offset: 2px;
+}
+
+.lights {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 16px 20px 0;
+  border-top: 1px solid var(--night-line);
+}
+
+.bulb {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #f6efe6;
+  animation: twinkle 2.8s ease-in-out infinite;
+}
+
+.bulbRed {
+  background: #c8102e;
+}
+
+.bulb:nth-child(3n) {
+  animation-delay: 0.4s;
+}
+
+.bulb:nth-child(3n + 1) {
+  animation-delay: 0.8s;
 }
 
 .wrap {
@@ -543,6 +572,10 @@
   to { transform: rotateY(180deg); }
 }
 
+@keyframes twinkle {
+  50% { opacity: 0.45; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .arrived,
   .pairIn,
@@ -562,5 +595,10 @@
   .button:active,
   .linkButton:active {
     scale: 1;
+  }
+
+  .bulb {
+    animation: none;
+    opacity: 1;
   }
 }

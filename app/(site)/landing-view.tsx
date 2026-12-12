@@ -11,6 +11,13 @@ export type LandingViewProps = {
   referralName: string | null;
 };
 
+const bulbTones = ["red", "cream", "ink"] as const;
+
+const bulbs = Array.from({ length: 13 }, (_, index) => ({
+  tone: bulbTones[index % 3],
+  delay: `${(index % 3) * 0.9}s`
+}));
+
 const flakes = [
   { left: "4%", delay: "-1.2s", duration: "13s", size: 4 },
   { left: "12%", delay: "-6s", duration: "16s", size: 3 },
@@ -42,7 +49,18 @@ export function LandingView({ smsHref, qrDataUrl, maskedNumber, referralName }: 
         Skip to content
       </a>
       <main id="content">
-        <section className="dot-grid relative min-h-dvh overflow-hidden" aria-labelledby="wordmark">
+        <section className="dot-grid relative min-h-dvh overflow-hidden bg-paper" aria-labelledby="wordmark">
+          <div className="landing-lights" aria-hidden="true">
+            <span className="landing-lights-wire" />
+            {bulbs.map((bulb, index) => (
+              <span
+                key={index}
+                className="landing-bulb"
+                data-tone={bulb.tone}
+                style={{ animationDelay: bulb.delay }}
+              />
+            ))}
+          </div>
           <div className="landing-snow" aria-hidden="true">
             {flakes.map((flake) => (
               <span
@@ -58,7 +76,7 @@ export function LandingView({ smsHref, qrDataUrl, maskedNumber, referralName }: 
               />
             ))}
           </div>
-          <div className="relative z-[1] mx-auto grid max-w-page items-center gap-12 px-5 py-12 md:px-10 md:py-16 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-16 lg:py-20">
+          <div className="relative z-[1] mx-auto grid max-w-page items-center gap-12 px-5 py-12 md:px-10 md:py-16 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-16 lg:py-20">
             <div className="landing-enter">
               <h1
                 id="wordmark"
@@ -74,6 +92,9 @@ export function LandingView({ smsHref, qrDataUrl, maskedNumber, referralName }: 
               <p className="mt-6 max-w-xl text-pretty text-lg leading-7 text-ink md:text-xl">
                 Secret Santa run entirely by AI elves over iMessage.
               </p>
+              <p className="mt-3 max-w-xl text-pretty text-base leading-6 text-grey">
+                Come in. The draw stays in the house, and the elves do the running about.
+              </p>
               <LandingJoin
                 smsHref={smsHref}
                 qrDataUrl={qrDataUrl}
@@ -81,15 +102,18 @@ export function LandingView({ smsHref, qrDataUrl, maskedNumber, referralName }: 
                 referralName={referralName}
               />
             </div>
-            <LandingPhoneMock />
+            <div className="landing-side-table">
+              <LandingPhoneMock />
+            </div>
           </div>
         </section>
 
-        <section className="bg-paper" aria-labelledby="elves-heading">
+        <section className="border-t border-line bg-snow" aria-labelledby="elves-heading">
           <div className="mx-auto max-w-page px-5 py-16 md:px-10 md:py-24">
             <h2 id="elves-heading" className="text-2xl font-medium tracking-[-0.02em] text-ink md:text-3xl">
               Meet the elves
             </h2>
+            <p className="mt-3 max-w-xl text-base leading-6 text-grey">Five of them live here. Each has one job.</p>
             <ul className="mt-10 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
               {elves.map((elf) => (
                 <li
@@ -97,14 +121,16 @@ export function LandingView({ smsHref, qrDataUrl, maskedNumber, referralName }: 
                   className="elf-card overflow-hidden rounded-card border border-line bg-snow"
                   style={{ borderTopColor: elf.accent }}
                 >
-                  <Image
-                    src={elf.image}
-                    alt=""
-                    width={640}
-                    height={640}
-                    sizes="(min-width: 1280px) 200px, (min-width: 640px) 45vw, 100vw"
-                    className="aspect-square w-full object-cover"
-                  />
+                  <div className="bg-paper p-3">
+                    <Image
+                      src={elf.image}
+                      alt=""
+                      width={640}
+                      height={640}
+                      sizes="(min-width: 1280px) 200px, (min-width: 640px) 45vw, 100vw"
+                      className="aspect-square w-full object-cover"
+                    />
+                  </div>
                   <div className="p-4">
                     <h3 className="font-mono text-sm font-medium uppercase tracking-[0.05em]">{elf.name}</h3>
                     <p className="mt-3 text-base leading-6 text-grey">{elf.job}</p>
@@ -120,6 +146,7 @@ export function LandingView({ smsHref, qrDataUrl, maskedNumber, referralName }: 
             <h2 id="how-heading" className="text-2xl font-medium tracking-[-0.02em] text-ink md:text-3xl">
               How it works
             </h2>
+            <p className="mt-3 max-w-xl text-base leading-6 text-grey">Three steps, then you can sit down.</p>
             <ol className="mt-10 grid gap-10 md:grid-cols-3 md:gap-8">
               {steps.map((step) => (
                 <li key={step.numeral}>
@@ -162,6 +189,12 @@ export function LandingView({ smsHref, qrDataUrl, maskedNumber, referralName }: 
               ))}
             </ul>
           </div>
+        </section>
+
+        <section className="border-t border-line bg-snow" aria-label="Invitation">
+          <p className="mx-auto max-w-page px-5 py-10 text-lg leading-7 text-ink md:px-10 md:py-12">
+            The door is open. Text JOIN when you are ready.
+          </p>
         </section>
       </main>
       <footer className="border-t border-line bg-snow">

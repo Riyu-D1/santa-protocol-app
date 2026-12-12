@@ -17,8 +17,8 @@ export const steps = [
 ] as const;
 
 /**
- * Portrait hairlines echo each elf's hat. Page chrome stays on the token palette:
- * red is still only the signal and the primary button.
+ * Portrait hairlines stay on the token palette.
+ * Santa keeps the red signal. Every other elf is ink.
  */
 export const elves = [
   {
@@ -31,24 +31,24 @@ export const elves = [
     name: "Interviewer",
     job: "Asks what would make you smile, in private.",
     image: "/agents/interviewer.jpg",
-    accent: "#1b7a45"
+    accent: "#1c140f"
   },
   {
     name: "Gift Scout",
     job: "Finds ideas that fit the budget.",
     image: "/agents/giftscout.jpg",
-    accent: "#14998f"
+    accent: "#1c140f"
   },
   {
     name: "Matchmaker",
     job: "Draws the names. Nobody sees the pairs.",
     image: "/agents/matchmaker.jpg",
-    accent: "#6a3d9a"
+    accent: "#1c140f"
   },
   {
     name: "Treasurer",
     job: "Collects each share. One reminder at most.",
     image: "/agents/treasurer.jpg",
-    accent: "#a6843c"
+    accent: "#1c140f"
   }
 ] as const;

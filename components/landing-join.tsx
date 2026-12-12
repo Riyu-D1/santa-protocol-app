@@ -7,7 +7,7 @@ type LandingJoinProps = {
 
 export function LandingJoin({ smsHref, qrDataUrl, maskedNumber, referralName }: LandingJoinProps) {
   return (
-    <div className="mt-8">
+    <div className="mt-8 rounded-card border border-line bg-snow p-4">
       {referralName ? (
         <p data-testid="referral-line" className="mb-4 max-w-xl text-base leading-6 text-ink">
           Started from {referralName}&apos;s group
@@ -61,7 +61,7 @@ function JoinDetail({ maskedNumber }: { maskedNumber: string | null }) {
 }
 
 function QrBlock({ smsHref, qrDataUrl }: { smsHref: string | null; qrDataUrl: string | null }) {
-  const frame = "flex size-36 items-center justify-center rounded-control border border-line bg-snow p-2";
+  const frame = "flex size-36 items-center justify-center rounded-card border border-line bg-snow p-2";
 
   if (smsHref && qrDataUrl) {
     return (
