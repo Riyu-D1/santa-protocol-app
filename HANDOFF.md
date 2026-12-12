@@ -35,6 +35,7 @@ Shared UUID-table helpers exported from `lib/db/` have `create`, `createMany`, `
 - `GET /api/join-info` returns `{ joinNumber, openGameCode, referral, mock, database }`. `?ref=` adds `referral: { gameName }` only. No player names, handles or pairs. Unknown ref or a database miss returns `referral: null` and the normal payload.
 - `GET /api/dashboard/state?game=<code>` and `GET /api/dashboard/stream?game=<code>` return the masked public view. Code `MOCK` is a labelled fixture when that code is not in the database (`?moment=block|paid|reveal`). Referrals on that view are still real database counts, or 0 when the database is unavailable.
 - Assignments are a count only until the game state is `REVEALED` or `CLOSED`.
+- Nebius badge: `components/nebius/` and `GET /api/ai/telemetry` are not on main yet (W3 owns both). `/live` renders `LiveNebiusBadge` in `app/live/_components/` instead. It polls `GET /api/ai/telemetry` and, until that route exists, shows a labelled MOCK feed derived from activity replies (`MOCK | — ms | — tok/s`). Switch this to `<NebiusModelBadge />` from `components/nebius/` when W3 lands. Do not hardcode a model id or a tok/s figure.
 
 ## Deployment
 

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { readDashboardIndex } from "@/app/api/dashboard/_lib/read-index";
 import { readReferrals } from "@/app/api/dashboard/_lib/read-live";
 import { CodeForm } from "./_components/CodeForm";
+import { LiveNebiusBadge } from "./_components/LiveNebiusBadge";
 import styles from "./live.module.css";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ export default async function LiveIndexPage() {
         </div>
       </header>
       <p>Public read-only view. Phone numbers stay masked. Pairs stay hidden until reveal.</p>
+      <LiveNebiusBadge replies={[]} />
       <div className={styles.stack}>
         <section className={styles.card}>
           <h2>Open a game</h2>

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { GuardianStrip } from "./GuardianStrip";
+import { LiveNebiusBadge } from "./LiveNebiusBadge";
 import { PaymentCard } from "./PaymentCard";
 import { RevealOverlay } from "./RevealOverlay";
 import { formatTime, padCount } from "../_lib/format";
@@ -67,6 +68,7 @@ export function LiveBoard({ initial, moment }: { initial: PublicLiveView; moment
       </header>
 
       <p className={styles.muted}>{view.game.name}</p>
+      <LiveNebiusBadge replies={view.feed.map((item) => ({ id: item.id, at: item.at }))} />
 
       <div className={styles.board}>
         <section className={`${styles.card} ${styles.rosterCol}`} aria-label="Agents">
@@ -100,7 +102,7 @@ export function LiveBoard({ initial, moment }: { initial: PublicLiveView; moment
             {view.feed.map((item) => (
               <li key={item.id} className={fresh.has(item.id) ? `${styles.feedRow} ${styles.arrived}` : styles.feedRow}>
                 <time className={`${styles.mono} ${styles.muted}`} dateTime={item.at}>
-                  {formatTime(item.at)}
+                  {formatTime(item.at, "UTC")} UTC
                 </time>
                 <span className={styles.mono}>{item.agent}</span>
                 <p>{item.action}</p>

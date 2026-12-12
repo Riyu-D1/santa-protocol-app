@@ -102,6 +102,30 @@
   gap: 8px;
 }
 
+.badge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 44px;
+  margin: 16px 0;
+  padding: 4px 12px;
+  border: 1px solid var(--night-line);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.badgeLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--grey-light);
+  font-family: var(--font-sans);
+  font-size: 16px;
+}
+
 .chip {
   display: inline-flex;
   align-items: center;
@@ -126,6 +150,10 @@
   flex-direction: column;
   gap: 16px;
 }
+
+.feedCol { order: 1; }
+.stateCol { order: 2; }
+.rosterCol { order: 3; }
 
 .card,
 .strip,
@@ -490,9 +518,9 @@
     align-items: start;
   }
 
-  .rosterCol { grid-column: 1; }
-  .feedCol { grid-column: 2; }
-  .stateCol { grid-column: 3; }
+  .rosterCol { order: 0; grid-column: 1; }
+  .feedCol { order: 0; grid-column: 2; }
+  .stateCol { order: 0; grid-column: 3; }
 
   .overlay {
     align-items: center;
