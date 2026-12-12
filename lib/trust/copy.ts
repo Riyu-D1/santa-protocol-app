@@ -1,7 +1,18 @@
 export const disclosureLine = "Santa Protocol: festive group organising by text. Msg frequency varies. Reply STOP to opt out, HELP for help.";
 
-export const helpText =
-  "Santa Protocol help: text JOIN plus the 4-letter code to join a friend's game, or JOIN alone to host your own. Commands: STOP to opt out, START to opt back in, DELETE ME to erase your data. Privacy and terms are linked from the Santa Protocol join page.";
+export function contactEmail(): string {
+  return process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || "[OPERATOR_CONTACT_EMAIL]";
+}
+
+/** Spec 2.7: programme name, msg&data rates, STOP instruction, contact email. */
+export function helpText(): string {
+  return `Santa Protocol: Secret Santa by text. Msg&data rates may apply. Reply STOP to opt out; questions to ${contactEmail()}.`;
+}
+
+export const deleteMeMustLeaveFirstText =
+  "You're still in a game, so I can't erase you just yet. Text LEAVE first, then DELETE ME again.";
+
+export const deleteMeFailedText = "Something went wrong erasing your data — please try DELETE ME again in a few minutes.";
 
 export const stoppedText = "You've been opted out and won't get any more messages from Santa Protocol. Reply START any time to opt back in.";
 
@@ -11,8 +22,10 @@ export const deletedText = "Done. Your personal data has been erased from Santa 
 
 export const rateLimitedText = "Slow down a moment — you're messaging faster than we can keep up. Try again in a minute.";
 
-export function helpTextFor(appUrl: string | null | undefined): string {
-  return helpText.replace("{appUrl}", appUrl && appUrl.length > 0 ? appUrl.replace(/\/$/, "") : "the Santa Protocol site");
+/** Legacy signature kept for existing callers; the spec HELP text carries no URL. */
+export function helpTextFor(appUrl?: string | null): string {
+  void appUrl;
+  return helpText();
 }
 
 /** Prepended to the very first direct message anyone receives from us. */

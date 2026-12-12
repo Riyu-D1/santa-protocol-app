@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHmac, randomBytes, scryptSync } from "node:crypto";
+import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:crypto";
 
 /**
  * Phone-at-rest protection.
@@ -39,37 +39,23 @@ export function phoneKeyIsDefault(): boolean {
   return !process.env.PHONE_ENC_KEY;
 }
 
-export function normalisePhone(phone: string): string {
-  const trimmed = phone.trim();
-  // iMessage senders can be email addresses, not just phone numbers. Digit
-  // extraction would collide them ("a@x.com" and "b@y.com" both losing every
-  // distinguishing character), so non-phone handles hash as their full
-  // lowercase form.
-  if (trimmed.includes("@")) return trimmed.toLowerCase();
-  const digits = trimmed.replace(/[^\d+]/g, "");
-  return digits.startsWith("+") ? `+${digits.slice(1).replace(/\+/g, "")}` : digits;
-}
+// Canonical normalisation and hashing live in handles.ts (final spec 2.7:
+// salted SHA-256, HANDLE_HASH_SALT). These aliases keep the original module's
+// API working for existing callers; both names refer to one consistent hash.
+export { normaliseHandle as normalisePhone, handleLast4 as last4 } from "./handles";
+import { handleHash, normaliseHandle as normalisePhoneCanonical } from "./handles";
 
-export function last4(phone: string): string {
-  const normalised = normalisePhone(phone);
-  if (normalised.includes("@")) {
-    const local = normalised.split("@")[0] ?? "";
-    return local.slice(-4) || "0000";
-  }
-  const digits = normalised.replace(/\D/g, "");
-  return digits.slice(-4) || "0000";
-}
-
+// Canonical hash: salted SHA-256 per final spec 2.7 (see handles.ts). The
+// second parameter is a salt override for tests, kept for API compatibility.
 export function hashPhone(phone: string, keyOverride?: string): string {
-  const key = keyMaterial(keyOverride ?? process.env.PHONE_HASH_KEY ?? process.env.PHONE_ENC_KEY, "phone-hash");
-  return createHmac("sha256", key).update(normalisePhone(phone)).digest("hex");
+  return handleHash(phone, keyOverride);
 }
 
 export function encryptPhone(phone: string, keyOverride?: string): string {
   const key = keyMaterial(keyOverride ?? process.env.PHONE_ENC_KEY, "phone-enc");
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key, iv);
-  const ciphertext = Buffer.concat([cipher.update(normalisePhone(phone), "utf8"), cipher.final()]);
+  const ciphertext = Buffer.concat([cipher.update(normalisePhoneCanonical(phone), "utf8"), cipher.final()]);
   const tag = cipher.getAuthTag();
   return `v1.${iv.toString("base64")}.${tag.toString("base64")}.${ciphertext.toString("base64")}`;
 }

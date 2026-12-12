@@ -1,5 +1,5 @@
 import type { DatabaseClient } from "../db/client";
-import { hashPhone } from "./phone-crypto";
+import { handleHash } from "./handles";
 
 export interface ModerationResult {
   ok: boolean;
@@ -55,22 +55,25 @@ export async function checkRateLimit(
   const limit = options.limit ?? defaultRateLimit.limit;
   const windowMs = options.windowMs ?? defaultRateLimit.windowMs;
   const now = options.now ?? new Date();
-  const handleHash = hashPhone(phone);
+  const hash = handleHash(phone);
   try {
     const client = await defaultClient(db);
     const since = new Date(now.getTime() - windowMs).toISOString();
     const rows = await client.selectMany("rate_limit_events", {
       filters: [
-        { column: "handle_hash", operator: "eq", value: handleHash },
+        { column: "handle_hash", operator: "eq", value: hash },
         { column: "created_at", operator: "gte", value: since }
       ],
       limit: limit + 1
     });
     if (rows.length >= limit) return { allowed: false, count: rows.length, limit };
-    await client.insert("rate_limit_events", { handle_hash: handleHash, created_at: now.toISOString() });
+    await client.insert("rate_limit_events", { handle_hash: hash, created_at: now.toISOString() });
     return { allowed: true, count: rows.length + 1, limit };
   } catch (error) {
     console.error("[trust] rate limit store error", { error: error instanceof Error ? error.name : "unknown" });
     return { allowed: true, count: 0, limit };
   }
 }
+
+/** Final-spec name alias: inbound abuse limiting (spec 2.7 integration notes). */
+export const checkInboundRateLimit = checkRateLimit;

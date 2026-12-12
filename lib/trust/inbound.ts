@@ -1,11 +1,13 @@
 import type { DatabaseClient } from "../db/client";
 import { classifyTrustKeyword } from "./keywords";
 import { addSuppression, removeSuppression } from "./suppression";
-import { erasePersonalDataByPhone } from "./delete";
-import { deletedText, helpTextFor, restartText, stoppedText } from "./copy";
+import { performDeleteMe } from "./erase";
+import { deletedText, deleteMeFailedText, deleteMeMustLeaveFirstText, helpTextFor, restartText, stoppedText } from "./copy";
 
 export interface TrustHandlerDependencies {
   db?: DatabaseClient;
+  /** Privacy RPC channel (injected in tests; defaults to the service client). */
+  rpc?: import("./rpc").PrivacyRpc;
   /** Sends a plain system text to a chat. Injected so tests never hit a provider. */
   sendText: (input: { chatId: string; text: string }) => Promise<unknown>;
   appUrl?: string | null;
@@ -67,15 +69,16 @@ export async function handleTrustKeyword(event: TrustEventLike, deps: TrustHandl
   // blocks the farewell — and a failed erasure never produces a false
   // confirmation.
   try {
-    await erasePersonalDataByPhone(event.senderHandle, deps.db);
+    const result = await performDeleteMe(event.senderHandle, { db: deps.db, rpc: deps.rpc });
+    if (result.outcome === "must_leave_first") {
+      await deps.sendText({ chatId: event.chatId, text: deleteMeMustLeaveFirstText });
+      return true;
+    }
     await deps.sendText({ chatId: event.chatId, text: deletedText });
   } catch (error) {
     console.error("[trust] delete-me erasure failed", { error: error instanceof Error ? error.name : "unknown" });
     try {
-      await deps.sendText({
-        chatId: event.chatId,
-        text: "Something went wrong erasing your data — please try DELETE ME again in a few minutes."
-      });
+      await deps.sendText({ chatId: event.chatId, text: deleteMeFailedText });
     } catch {
       // Nothing more we can do from here; the failure is logged above.
     }
