@@ -111,6 +111,29 @@ describe("[MOCK] Twilio messaging provider", () => {
     expect(body.get("Body")).toContain("Pick a budget.\n1. $10\n2. $20");
   });
 
+  it("converts payment cards and link parts into SMS-readable checkout text", async () => {
+    const fetchImpl = okFetch();
+    const provider = createTwilioMessagingProvider({ env, fetchImpl });
+
+    await provider.sendDirect({
+      gameId: "game-1",
+      to: "+15550000001",
+      parts: [],
+      experience: { name: "agentpay", action: "request_payment", params: { checkout_url: "https://pay.example.test/session" } },
+      idempotencyKey: "card-key"
+    });
+    await provider.sendDirect({
+      gameId: "game-1",
+      to: "+15550000001",
+      parts: [{ type: "link", value: "https://pay.example.test/fallback" }],
+      idempotencyKey: "link-key"
+    });
+
+    const bodies = formBodies(fetchImpl);
+    expect(bodies[0].get("Body")).toBe("Pay here: https://pay.example.test/session");
+    expect(bodies[1].get("Body")).toBe("https://pay.example.test/fallback");
+  });
+
   it("parses inbound SMS and MMS into the normalized shape", async () => {
     const provider = createTwilioMessagingProvider({ env, fetchImpl: okFetch() });
     const rawBody = new URLSearchParams({

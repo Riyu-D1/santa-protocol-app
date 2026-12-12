@@ -148,7 +148,7 @@ export interface MessagingProvider {
 
 export function textFromMessagingParts(parts: OutboundPart[]): string {
   return parts
-    .filter((part) => part.type === "text" && typeof part.value === "string")
+    .filter((part) => (part.type === "text" || part.type === "link") && typeof part.value === "string")
     .map((part) => part.value)
     .join("\n");
 }

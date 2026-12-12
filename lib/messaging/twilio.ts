@@ -106,7 +106,14 @@ export function createTwilioMessagingProvider(options: TwilioMessagingProviderOp
   }
 
   function flatten(input: MessagingSendInput): string {
-    return textFromMessagingParts(input.parts).trim();
+    const text = textFromMessagingParts(input.parts).trim();
+    if (text) return text;
+    const checkoutUrl = input.experience?.params.checkout_url;
+    if (input.experience?.action === "request_payment" && typeof checkoutUrl === "string") {
+      return `Pay here: ${checkoutUrl}`;
+    }
+    if (input.experience) throw new Error(`Twilio does not support ${input.experience.name} experience cards`);
+    return text;
   }
 
   async function fanout(input: {
