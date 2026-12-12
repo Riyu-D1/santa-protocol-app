@@ -19,7 +19,7 @@ All of these before 17:30:
 - [ ] Linq line is live and the webhook subscription is registered to the production URL.
 - [ ] 2/2/1 gate shows green: 2 notes given (>= 2 min each), 2 received, 1 change shipped and explained.
 - [ ] Visual QA done on `/`, `/live`, `/admin`: desktop + mobile screenshots checked against `DESIGN.md` (`skills/visual-qa.md`). (B)
-- [ ] Nebius proof: screenshot/log of a vision call, and the code path named in the README. (B)
+- [ ] Nebius proof: live `NebiusModelBadge` on `/live` (model id, latency ms, tok/s from real calls), sub-2s reply logs, `NEBIUS_MODEL_ID` + `api.tokenfactory.nebius.com/v1` visible in the public repo, real token usage in the Token Factory dashboard. (B)
 - [ ] Luxor proof: Gift Scout sandbox session id, shop URLs opened and an in-sandbox screenshot, code path named in the README. (B)
 - [ ] README for judges done (outline below). Repo public or access given, no secrets (run a secret scan first).
 - [ ] Backup demo video recorded (60-90 s).
@@ -56,7 +56,7 @@ If the gate isn't green by 16:15, it becomes the top priority; the 17:30 submit 
 3. The 7 agents in one table (what each does, which model/API).
 4. Architecture diagram (simple boxes): iMessage -> Linq -> webhook -> agents -> Guardian -> Linq.
 5. Linq features used (group chat, polls, effects, payment card, [voice if shipped]).
-6. Nebius usage (where, which model, screenshot).
+6. Nebius usage: every iMessage reply runs on an open model via Token Factory (model id, typical latency and tok/s from the badge), plus vision on photos.
 7. Luxor usage (Gift Scout runs a real browser in a Luxor sandbox to find real listings under budget).
 8. What shipped vs what is planned, honestly.
 9. Real usage: numbers straight from the dashboard, dated.
