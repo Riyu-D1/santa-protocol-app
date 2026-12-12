@@ -1,0 +1,399 @@
+import { describe, expect, it, vi } from "vitest";
+import { games, players, polls } from "../db";
+import type { InternalEvent, OutboundIntent } from "../types";
+import { signLinqWebhookBodyForTest } from "./signature";
+import { MockMemoryDatabaseClient } from "./testing/memory-db";
+import { handleLinqWebhook } from "./webhook";
+
+const keyBytes = Buffer.from("santa-protocol-webhook-test-key");
+const secret = `whsec_${keyBytes.toString("base64")}`;
+
+function inboundJoinPayload(eventId: string) {
+  return {
+    api_version: "v3",
+    webhook_version: "2026-02-03",
+    event_type: "message.received",
+    event_id: eventId,
+    created_at: new Date().toISOString(),
+    trace_id: "trace",
+    partner_id: "partner",
+    data: {
+      chat: { id: "dm-chat-1", is_group: false },
+      id: "linq-message-1",
+      direction: "inbound",
+      sender_handle: { handle: "+15550000001" },
+      parts: [{ type: "text", value: "JOIN TEST" }],
+      service: "iMessage"
+    }
+  };
+}
+
+function signedHeaders(rawBody: string, eventId: string, timestamp = Math.floor(Date.now() / 1000)): Headers {
+  return new Headers({
+    "webhook-id": eventId,
+    "webhook-timestamp": String(timestamp),
+    "webhook-signature": signLinqWebhookBodyForTest(rawBody, eventId, timestamp, secret)
+  });
+}
+
+describe("[MOCK] POST /api/linq/webhook processing", () => {
+  it("delivers the same webhook twice with one action, one reply and two 200 responses", async () => {
+    const db = new MockMemoryDatabaseClient();
+    await games.create({ code: "TEST", name: "MOCK webhook game", state: "OPEN" }, db);
+    const payload = inboundJoinPayload("evt-join-1");
+    const rawBody = JSON.stringify(payload);
+    const headers = signedHeaders(rawBody, "evt-join-1");
+    const outboundSend = vi.fn(async () => ({ status: "sent" as const, messageId: "outbound-1" }));
+    const conductorEvents: InternalEvent[] = [];
+    const track = vi.fn();
+
+    const deps = {
+      secret,
+      db,
+      processInline: true,
+      outboundSend,
+      track,
+      conductor: async (event: InternalEvent) => {
+        conductorEvents.push(event);
+      }
+    };
+    const first = await handleLinqWebhook(rawBody, headers, deps);
+    const second = await handleLinqWebhook(rawBody, headers, deps);
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(second.body).toMatchObject({ duplicate: true });
+    expect(await db.count("players")).toBe(1);
+    expect(await db.count("webhook_events")).toBe(1);
+    expect(outboundSend).toHaveBeenCalledTimes(1);
+    expect(conductorEvents).toEqual([
+      {
+        type: "player.joined",
+        game_id: expect.any(String),
+        player_id: expect.any(String)
+      }
+    ]);
+    expect(track).toHaveBeenCalledTimes(1);
+    expect(db.rows("webhook_events")[0]).toMatchObject({ status: "processed" });
+    expect(db.rows("messages")).toHaveLength(1);
+  });
+
+  it("dedupes a repeated Linq message id even when the webhook event id changes", async () => {
+    const db = new MockMemoryDatabaseClient();
+    await games.create({ code: "TEST", name: "MOCK webhook game", state: "OPEN" }, db);
+    const outboundSend = vi.fn(async () => ({ status: "sent" as const, messageId: "outbound-1" }));
+    const deps = {
+      secret,
+      db,
+      processInline: true,
+      outboundSend,
+      track: vi.fn(),
+      conductor: vi.fn(async () => undefined)
+    };
+
+    const firstPayload = inboundJoinPayload("evt-join-1");
+    const firstBody = JSON.stringify(firstPayload);
+    const secondPayload = inboundJoinPayload("evt-join-2");
+    const secondBody = JSON.stringify(secondPayload);
+
+    const first = await handleLinqWebhook(firstBody, signedHeaders(firstBody, "evt-join-1"), deps);
+    const second = await handleLinqWebhook(secondBody, signedHeaders(secondBody, "evt-join-2"), deps);
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(second.body).toMatchObject({ duplicate: true });
+    expect(await db.count("players")).toBe(1);
+    expect(outboundSend).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not track seeded or mock players", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create({ code: "TEST", name: "MOCK webhook game", state: "OPEN" }, db);
+    await players.create(
+      {
+        game_id: game.id,
+        handle: "+15550000001",
+        display_name: "MOCK Seed",
+        dm_chat_id: "dm-chat-1",
+        state: "CONSENTED",
+        is_outside_user: false,
+        joined_via: "manual"
+      },
+      db
+    );
+    const payload = inboundJoinPayload("evt-seeded-1");
+    payload.data.parts = [{ type: "text", value: "hello" }];
+    const rawBody = JSON.stringify(payload);
+    const track = vi.fn();
+
+    const result = await handleLinqWebhook(rawBody, signedHeaders(rawBody, "evt-seeded-1"), {
+      secret,
+      db,
+      processInline: true,
+      track,
+      conductor: vi.fn(async () => undefined),
+      outboundSend: vi.fn(async () => ({ status: "sent" as const }))
+    });
+
+    expect(result.status).toBe(200);
+    expect(track).not.toHaveBeenCalled();
+  });
+
+
+  it("does not track inbound messages when DEMO_MODE is enabled", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create({ code: "TEST", name: "Webhook game", state: "OPEN" }, db);
+    await players.create(
+      {
+        game_id: game.id,
+        handle: "+15550000001",
+        display_name: "Player One",
+        dm_chat_id: "dm-chat-1",
+        state: "CONSENTED",
+        joined_via: "manual"
+      },
+      db
+    );
+    const payload = inboundJoinPayload("evt-demo-track-1");
+    payload.data.parts = [{ type: "text", value: "hello" }];
+    const rawBody = JSON.stringify(payload);
+    const track = vi.fn();
+
+    const result = await handleLinqWebhook(rawBody, signedHeaders(rawBody, "evt-demo-track-1"), {
+      secret,
+      db,
+      processInline: true,
+      demoMode: true,
+      track,
+      conductor: vi.fn(async () => undefined),
+      outboundSend: vi.fn(async () => ({ status: "sent" as const }))
+    });
+
+    expect(result.status).toBe(200);
+    expect(track).not.toHaveBeenCalled();
+  });
+
+  it("records a valid referral code from JOIN on the new game", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const referrer = await games.create(
+      { code: "OLD", name: "MOCK referrer", state: "REVEALED", ref_code: "0123456789abcdef0123456789abcdef" },
+      db
+    );
+    const referred = await games.create({ code: "NEW", name: "MOCK referred", state: "OPEN" }, db);
+    const payload = inboundJoinPayload("evt-ref-join-1");
+    payload.data.parts = [{ type: "text", value: "JOIN NEW 0123456789abcdef0123456789abcdef" }];
+    const rawBody = JSON.stringify(payload);
+
+    const result = await handleLinqWebhook(rawBody, signedHeaders(rawBody, "evt-ref-join-1"), {
+      secret,
+      db,
+      processInline: true,
+      track: vi.fn(),
+      conductor: vi.fn(async () => undefined),
+      outboundSend: vi.fn(async () => ({ status: "sent" as const }))
+    });
+
+    expect(result.status).toBe(200);
+    expect(db.rows("games").find((row) => row.id === referred.id)?.referred_by_game_id).toBe(referrer.id);
+  });
+
+  it("forwards an interviewer wish update to the Conductor after the player DM", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create({ code: "TEST", name: "MOCK webhook game", state: "INTERVIEWING" }, db);
+    const player = await players.create(
+      {
+        game_id: game.id,
+        handle: "+15550000001",
+        display_name: "Mock Player",
+        dm_chat_id: "dm-chat-1",
+        state: "CONSENTED",
+        joined_via: "manual"
+      },
+      db
+    );
+    const payload = inboundJoinPayload("evt-dm-wish-1");
+    payload.data.parts = [{ type: "text", value: "I like books" }];
+    const rawBody = JSON.stringify(payload);
+    const conductorEvents: InternalEvent[] = [];
+    const now = new Date().toISOString();
+
+    const result = await handleLinqWebhook(rawBody, signedHeaders(rawBody, "evt-dm-wish-1"), {
+      secret,
+      db,
+      processInline: true,
+      track: vi.fn(),
+      interviewer: vi.fn(async () => ({
+        profile: {
+          id: "11111111-1111-4111-8111-111111111111",
+          game_id: game.id,
+          player_id: player.id,
+          likes: ["books"],
+          dislikes: [],
+          sizes_json: {},
+          notes: null,
+          source: "text" as const,
+          raw_ref: null,
+          vision_summary: null,
+          created_at: now,
+          updated_at: now
+        },
+        intents: []
+      })),
+      conductor: async (event: InternalEvent) => {
+        conductorEvents.push(event);
+      },
+      outboundSend: vi.fn(async () => ({ status: "sent" as const }))
+    });
+
+    expect(result.status).toBe(200);
+    expect(conductorEvents.map((event) => event.type)).toEqual(["player.dm", "wish.updated"]);
+  });
+
+  it("reads a poll vote once even when the vote webhook is delivered twice", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create(
+      { code: "TEST", name: "MOCK webhook game", state: "POLLING", group_chat_id: "group-chat-1" },
+      db
+    );
+    await players.create(
+      {
+        game_id: game.id,
+        handle: "+15550000001",
+        display_name: "Mock Player",
+        dm_chat_id: "dm-chat-1",
+        state: "CONSENTED",
+        joined_via: "manual"
+      },
+      db
+    );
+    const poll = await polls.create(
+      {
+        game_id: game.id,
+        purpose: "budget",
+        linq_message_id: "poll-message-1",
+        options_json: [
+          { option_id: "opt-10", text: "$10", votes: 0 },
+          { option_id: "opt-20", text: "$20", votes: 0 }
+        ],
+        closes_at: new Date(Date.now() + 60000).toISOString()
+      },
+      db
+    );
+    const payload = {
+      event_type: "poll.vote.added",
+      event_id: "evt-vote-1",
+      data: {
+        message_id: "poll-message-1",
+        option_id: "opt-20",
+        sender_handle: { handle: "+15550000001" },
+        chat: { id: "group-chat-1", is_group: true }
+      }
+    };
+    const rawBody = JSON.stringify(payload);
+    const conductorEvents: InternalEvent[] = [];
+    const deps = {
+      secret,
+      db,
+      processInline: true,
+      track: vi.fn(),
+      conductor: async (event: InternalEvent) => {
+        conductorEvents.push(event);
+      },
+      outboundSend: vi.fn(async () => ({ status: "sent" as const }))
+    };
+
+    const first = await handleLinqWebhook(rawBody, signedHeaders(rawBody, "evt-vote-1"), deps);
+    const second = await handleLinqWebhook(rawBody, signedHeaders(rawBody, "evt-vote-1"), deps);
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(db.rows("polls").find((row) => row.id === poll.id)?.options_json).toEqual([
+      { option_id: "opt-10", text: "$10", votes: 0 },
+      { option_id: "opt-20", text: "$20", votes: 1 }
+    ]);
+    expect(conductorEvents).toHaveLength(1);
+    expect(conductorEvents[0]).toMatchObject({ type: "poll.vote", option_id: "opt-20", op: "add" });
+  });
+
+  it("supports STOP by marking the player LEFT once and sending one farewell", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create({ code: "TEST", name: "MOCK webhook game", state: "OPEN" }, db);
+    const player = await players.create(
+      {
+        game_id: game.id,
+        handle: "+15550000001",
+        display_name: "Mock Player",
+        dm_chat_id: "dm-chat-1",
+        state: "CONSENTED",
+        joined_via: "manual"
+      },
+      db
+    );
+    const payload = inboundJoinPayload("evt-stop-1");
+    payload.data.parts = [{ type: "text", value: "STOP" }];
+    const rawBody = JSON.stringify(payload);
+    const outboundSend = vi.fn(async (_intent: OutboundIntent) => {
+      void _intent;
+      return { status: "sent" as const, messageId: "stop-out" };
+    });
+
+    const result = await handleLinqWebhook(rawBody, signedHeaders(rawBody, "evt-stop-1"), {
+      secret,
+      db,
+      processInline: true,
+      track: vi.fn(),
+      outboundSend,
+      conductor: vi.fn(async () => undefined)
+    });
+
+    expect(result.status).toBe(200);
+    expect(db.rows("players").find((row) => row.id === player.id)?.state).toBe("LEFT");
+    expect(outboundSend).toHaveBeenCalledTimes(1);
+    expect(String(outboundSend.mock.calls[0][0].parts[0].value)).toContain("No more Santa Protocol messages");
+  });
+
+
+  it("supports STOP in the group and sends the farewell in the existing DM", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create(
+      { code: "TEST", name: "MOCK webhook game", state: "OPEN", group_chat_id: "group-chat-1" },
+      db
+    );
+    const player = await players.create(
+      {
+        game_id: game.id,
+        handle: "+15550000001",
+        display_name: "Mock Player",
+        dm_chat_id: "dm-chat-1",
+        state: "CONSENTED",
+        joined_via: "manual"
+      },
+      db
+    );
+    const payload = inboundJoinPayload("evt-group-stop-1");
+    payload.data.chat = { id: "group-chat-1", is_group: true };
+    payload.data.parts = [{ type: "text", value: "LEAVE" }];
+    const rawBody = JSON.stringify(payload);
+    const outboundSend = vi.fn(async (_intent: OutboundIntent) => {
+      void _intent;
+      return { status: "sent" as const, messageId: "group-stop-out" };
+    });
+    const conductor = vi.fn(async () => undefined);
+
+    const result = await handleLinqWebhook(rawBody, signedHeaders(rawBody, "evt-group-stop-1"), {
+      secret,
+      db,
+      processInline: true,
+      track: vi.fn(),
+      outboundSend,
+      conductor
+    });
+
+    expect(result.status).toBe(200);
+    expect(db.rows("players").find((row) => row.id === player.id)?.state).toBe("LEFT");
+    expect(outboundSend).toHaveBeenCalledTimes(1);
+    expect(outboundSend.mock.calls[0][0].chatId).toBe("dm-chat-1");
+    expect(conductor).not.toHaveBeenCalled();
+  });
+
+});
