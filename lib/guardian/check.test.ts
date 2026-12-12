@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import fc from 'fast-check';
+import type { GuardianContext as SharedGuardianContext, GuardianInput as SharedGuardianInput } from '../types';
 import { checkOutbound, type GuardianContext, type GuardianInput } from './index';
 
 const players = [
@@ -30,17 +31,19 @@ const players = [
 ] as const;
 
 const assignments = [
-  { giverId: 'alex', receiverId: 'maya' },
-  { giverId: 'maya', receiverId: 'jo' },
-  { giverId: 'jo', receiverId: 'sam' },
-  { giverId: 'sam', receiverId: 'alex' },
+  { giver_id: 'alex', receiver_id: 'maya' },
+  { giver_id: 'maya', receiver_id: 'jo' },
+  { giver_id: 'jo', receiver_id: 'sam' },
+  { giver_id: 'sam', receiver_id: 'alex' },
 ] as const;
 
 function makeContext(overrides: Partial<GuardianContext> = {}): GuardianContext {
   return {
     gameId: 'game-1',
     gameState: 'DRAWN',
-    players: players.map((player) => ({ ...player, nicknames: [...player.nicknames] })),
+    names: Object.fromEntries(players.map((player) => [player.playerId, player.displayName])),
+    nicknames: Object.fromEntries(players.map((player) => [player.playerId, [...player.nicknames]])),
+    handles: Object.fromEntries(players.map((player) => [player.playerId, player.handle])),
     assignments: assignments.map((assignment) => ({ ...assignment })),
     wishes: [
       { playerId: 'maya', details: ['climbing', 'dark chocolate'] },
@@ -362,7 +365,8 @@ describe('Guardian G7 fail closed', () => {
   });
 
   test('blocks when the assignments property is missing', () => {
-    const { assignments: _removedAssignments, ...context } = makeContext();
+    const context: Partial<GuardianContext> = makeContext();
+    delete context.assignments;
     const verdict = checkOutbound(groupInput('hello'), context as GuardianContext);
     expect(verdict.ruleId).toBe('G7');
   });
@@ -375,7 +379,7 @@ describe('Guardian G7 fail closed', () => {
   test('blocks partial assignment context', () => {
     const verdict = checkOutbound(
       groupInput('hello'),
-      makeContext({ assignments: [{ giverId: 'alex', receiverId: 'maya' }] }),
+      makeContext({ assignments: [{ giver_id: 'alex', receiver_id: 'maya' }] }),
     );
     expect(verdict.ruleId).toBe('G7');
   });
@@ -385,10 +389,10 @@ describe('Guardian G7 fail closed', () => {
       groupInput('hello'),
       makeContext({
         assignments: [
-          { giverId: 'alex', receiverId: 'alex' },
-          { giverId: 'maya', receiverId: 'jo' },
-          { giverId: 'jo', receiverId: 'sam' },
-          { giverId: 'sam', receiverId: 'maya' },
+          { giver_id: 'alex', receiver_id: 'alex' },
+          { giver_id: 'maya', receiver_id: 'jo' },
+          { giver_id: 'jo', receiver_id: 'sam' },
+          { giver_id: 'sam', receiver_id: 'maya' },
         ],
       }),
     );
@@ -409,10 +413,18 @@ describe('Guardian G7 fail closed', () => {
     expect(verdict.verdict).toBe('allow');
   });
 
-  test('blocks empty assignments when game state is missing', () => {
+  test('allows a benign pre-draw message when assignments are empty and no state is supplied', () => {
     const verdict = checkOutbound(
       dmInput('alex', 'Welcome to your Secret Santa.'),
       makeContext({ gameState: undefined, state: undefined, assignments: [], wishes: [] }),
+    );
+    expect(verdict.verdict).toBe('allow');
+  });
+
+  test('blocks a malformed game state', () => {
+    const verdict = checkOutbound(
+      dmInput('alex', 'Welcome to your Secret Santa.'),
+      makeContext({ gameState: 'BROKEN', assignments: [], wishes: [] }),
     );
     expect(verdict.ruleId).toBe('G7');
   });
@@ -434,6 +446,42 @@ describe('Guardian G7 fail closed', () => {
   });
 });
 
+describe('Guardian shared W0 contract compatibility', () => {
+  test('accepts the exact shared input and context types without extension metadata', () => {
+    const sharedContext: SharedGuardianContext = {
+      names: {
+        alex: 'Alexandra Testington',
+        maya: 'Maya Exampleton',
+      },
+      nicknames: {
+        alex: ['Alex'],
+        maya: ['Maya'],
+      },
+      handles: {
+        alex: '+447700900001',
+        maya: '+447700900002',
+      },
+      assignments: [
+        { giver_id: 'alex', receiver_id: 'maya' },
+        { giver_id: 'maya', receiver_id: 'alex' },
+      ],
+    };
+    const sharedInput: SharedGuardianInput = {
+      gameId: 'shared-game',
+      chatId: 'shared-group',
+      chatKind: 'group',
+      recipientPlayerIds: ['alex', 'maya'],
+      text: 'Alex and Maya are both here.',
+      agent: 'conductor',
+    };
+
+    const verdict = checkOutbound(sharedInput, sharedContext);
+    expect(verdict.verdict).toBe('block');
+    expect(verdict.ruleId).toBe('G1');
+    expect(typeof verdict.ruleId).toBe('string');
+  });
+});
+
 describe('Guardian adversarial property tests', () => {
   const name = fc.stringMatching(/^[A-Z][a-z]{3,7}$/);
 
@@ -450,20 +498,22 @@ describe('Guardian adversarial property tests', () => {
             handle: `+1555000${String(index).padStart(4, '0')}`,
           }));
           const propertyAssignments = propertyPlayers.map((player, index) => ({
-            giverId: player.playerId,
-            receiverId: propertyPlayers[(index + 1) % propertyPlayers.length].playerId,
+            giver_id: player.playerId,
+            receiver_id: propertyPlayers[(index + 1) % propertyPlayers.length].playerId,
           }));
           const pairIndex = rawPairIndex % propertyAssignments.length;
           const pair = propertyAssignments[pairIndex];
-          const giver = propertyPlayers.find((player) => player.playerId === pair.giverId);
-          const receiver = propertyPlayers.find((player) => player.playerId === pair.receiverId);
+          const giver = propertyPlayers.find((player) => player.playerId === pair.giver_id);
+          const receiver = propertyPlayers.find((player) => player.playerId === pair.receiver_id);
           if (!giver || !receiver) {
             throw new Error('test setup failed');
           }
           const context: GuardianContext = {
             gameId: 'property-game',
             gameState: 'DRAWN',
-            players: propertyPlayers,
+            names: Object.fromEntries(propertyPlayers.map((player) => [player.playerId, player.displayName])),
+            nicknames: Object.fromEntries(propertyPlayers.map((player) => [player.playerId, player.nicknames])),
+            handles: Object.fromEntries(propertyPlayers.map((player) => [player.playerId, player.handle])),
             assignments: propertyAssignments,
           };
           const verdict = checkOutbound(
@@ -498,22 +548,24 @@ describe('Guardian adversarial property tests', () => {
             handle: `+1555000${String(index).padStart(4, '0')}`,
           }));
           const propertyAssignments = propertyPlayers.map((player, index) => ({
-            giverId: player.playerId,
-            receiverId: propertyPlayers[(index + 1) % propertyPlayers.length].playerId,
+            giver_id: player.playerId,
+            receiver_id: propertyPlayers[(index + 1) % propertyPlayers.length].playerId,
           }));
           const recipientIndex = rawRecipientIndex % propertyPlayers.length;
           const recipient = propertyPlayers[recipientIndex];
           const giverAssignment = propertyAssignments.find(
-            (assignment) => assignment.receiverId === recipient.playerId,
+            (assignment) => assignment.receiver_id === recipient.playerId,
           );
-          const giver = propertyPlayers.find((player) => player.playerId === giverAssignment?.giverId);
+          const giver = propertyPlayers.find((player) => player.playerId === giverAssignment?.giver_id);
           if (!recipient || !giver) {
             throw new Error('test setup failed');
           }
           const context: GuardianContext = {
             gameId: 'property-game',
             gameState: 'DRAWN',
-            players: propertyPlayers,
+            names: Object.fromEntries(propertyPlayers.map((player) => [player.playerId, player.displayName])),
+            nicknames: Object.fromEntries(propertyPlayers.map((player) => [player.playerId, player.nicknames])),
+            handles: Object.fromEntries(propertyPlayers.map((player) => [player.playerId, player.handle])),
             assignments: propertyAssignments,
           };
           const verdict = checkOutbound(

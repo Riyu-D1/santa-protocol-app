@@ -1,6 +1,6 @@
-export { checkOutbound } from './check';
-export { redact } from './redact';
-export { normaliseTerm, normaliseText } from './normalise';
+export { checkOutbound } from "./check";
+export { redact } from "./redact";
+export { normaliseTerm, normaliseText } from "./normalise";
 export type {
   ChatKind,
   GuardianAssignment,
@@ -11,5 +11,5 @@ export type {
   GuardianVerdict,
   GuardianVerdictKind,
   GuardianWish,
-  RedactionContext,
-} from './types';
+  RedactionContext
+} from "./types";

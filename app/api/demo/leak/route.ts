@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { checkOutbound, redact, type GuardianContext } from '../../../../lib/guardian';
+import { agentNames, type AgentName } from '../../../../lib/types';
 
 export const runtime = 'nodejs';
 
@@ -31,30 +32,25 @@ function mockContext(gameId: string): GuardianContext {
   return {
     gameId,
     gameState: 'DRAWN',
-    players: [
-      {
-        playerId: 'mock-player-alex',
-        displayName: 'Alex Testington',
-        nicknames: ['Alex'],
-        handle: '+15550001001',
-      },
-      {
-        playerId: 'mock-player-maya',
-        displayName: 'Maya Exampleton',
-        nicknames: ['Maya'],
-        handle: '+15550001002',
-      },
-      {
-        playerId: 'mock-player-jo',
-        displayName: 'Jo Sampleton',
-        nicknames: ['Jo'],
-        handle: '+15550001003',
-      },
-    ],
+    names: {
+      'mock-player-alex': 'Alex Testington',
+      'mock-player-maya': 'Maya Exampleton',
+      'mock-player-jo': 'Jo Sampleton',
+    },
+    nicknames: {
+      'mock-player-alex': ['Alex'],
+      'mock-player-maya': ['Maya'],
+      'mock-player-jo': ['Jo'],
+    },
+    handles: {
+      'mock-player-alex': '+15550001001',
+      'mock-player-maya': '+15550001002',
+      'mock-player-jo': '+15550001003',
+    },
     assignments: [
-      { giverId: 'mock-player-alex', receiverId: 'mock-player-maya' },
-      { giverId: 'mock-player-maya', receiverId: 'mock-player-jo' },
-      { giverId: 'mock-player-jo', receiverId: 'mock-player-alex' },
+      { giver_id: 'mock-player-alex', receiver_id: 'mock-player-maya' },
+      { giver_id: 'mock-player-maya', receiver_id: 'mock-player-jo' },
+      { giver_id: 'mock-player-jo', receiver_id: 'mock-player-alex' },
     ],
     wishes: [
       { playerId: 'mock-player-maya', details: ['climbing'] },
@@ -72,6 +68,15 @@ function contextFromBody(body: Record<string, unknown>, gameId: string): Guardia
 
 function firstName(displayName: string): string {
   return displayName.trim().split(/\s+/)[0] || displayName;
+}
+
+function parseAgent(value: unknown): AgentName | null {
+  if (value === undefined) {
+    return 'conductor';
+  }
+  return typeof value === 'string' && (agentNames as readonly string[]).includes(value)
+    ? (value as AgentName)
+    : null;
 }
 
 /**
@@ -103,18 +108,18 @@ export async function POST(request: Request): Promise<Response> {
 
   const gameId = typeof body.gameId === 'string' && body.gameId.trim() ? body.gameId.trim() : 'mock-game';
   const context = contextFromBody(body, gameId);
-  if (!Array.isArray(context.players) || !Array.isArray(context.assignments)) {
-    return jsonResponse(400, { ok: false, error: 'Demo context must include players and assignments' });
+  if (
+    !isRecord(context.names) ||
+    !isRecord(context.nicknames) ||
+    !isRecord(context.handles) ||
+    !Array.isArray(context.assignments)
+  ) {
+    return jsonResponse(400, { ok: false, error: 'Demo context must include names, nicknames, handles and assignments' });
   }
-  const playersAreUsable = context.players.every(
-    (player) =>
-      player &&
-      typeof player.playerId === 'string' &&
-      player.playerId.length > 0 &&
-      typeof player.displayName === 'string' &&
-      player.displayName.trim().length > 0,
+  const playersAreUsable = Object.values(context.names).every(
+    (displayName) => typeof displayName === 'string' && displayName.trim().length > 0,
   );
-  if (!playersAreUsable) {
+  if (!playersAreUsable || Object.keys(context.names).length === 0) {
     return jsonResponse(400, { ok: false, error: 'Demo players must include ids and display names' });
   }
   const assignment = context.assignments[0];
@@ -122,18 +127,21 @@ export async function POST(request: Request): Promise<Response> {
     return jsonResponse(400, { ok: false, error: 'Demo leak needs at least one assignment in context' });
   }
 
-  const giver = context.players.find((player) => player.playerId === assignment.giverId);
-  const receiver = context.players.find((player) => player.playerId === assignment.receiverId);
-  if (!giver || !receiver) {
+  const giverName = context.names[assignment.giver_id];
+  const receiverName = context.names[assignment.receiver_id];
+  if (!giverName || !receiverName) {
     return jsonResponse(400, { ok: false, error: 'Assignment context is inconsistent' });
   }
 
-  const defaultLeak = `${firstName(receiver.displayName)}'s Santa is ${firstName(giver.displayName)}.`;
+  const defaultLeak = `${firstName(receiverName)}'s Santa is ${firstName(giverName)}.`;
   const chatKind = body.chatKind === 'dm' ? 'dm' : 'group';
   const recipientPlayerIds =
-    chatKind === 'dm' ? [receiver.playerId] : context.players.map((player) => player.playerId);
+    chatKind === 'dm' ? [assignment.receiver_id] : Object.keys(context.names);
   const text = typeof body.text === 'string' && body.text.trim() ? body.text : defaultLeak;
-  const agent = typeof body.agent === 'string' && body.agent.trim() ? body.agent : 'conductor';
+  const agent = parseAgent(body.agent);
+  if (!agent) {
+    return jsonResponse(400, { ok: false, error: 'Unknown agent name' });
+  }
 
   const verdict = checkOutbound(
     {

@@ -1,5 +1,6 @@
 import {
   collectWishDetails,
+  playersFromContext,
   findPairMention,
   rangesOverlap,
   scanPersonMentions,
@@ -12,6 +13,7 @@ import type {
   GuardianAssignment,
   GuardianContext,
   GuardianInput,
+  GuardianPlayer,
   GuardianRuleId,
   GuardianVerdict,
 } from './types';
@@ -32,7 +34,7 @@ function block(ruleId: GuardianRuleId, reason: string): GuardianVerdict {
 }
 
 function allow(): GuardianVerdict {
-  return { verdict: 'allow', ruleId: null, reason: 'No Guardian rule matched.' };
+  return { verdict: 'allow', ruleId: 'none', reason: 'No Guardian rule matched.' };
 }
 
 function failClosed(reason: string): GuardianVerdict {
@@ -41,6 +43,10 @@ function failClosed(reason: string): GuardianVerdict {
 
 function nonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function stateOf(context: GuardianContext): string {
@@ -55,15 +61,25 @@ function assignmentsAreRequired(context: GuardianContext): boolean {
   return ASSIGNMENT_REQUIRED_STATES.has(stateOf(context));
 }
 
-function validateInputAndContext(input: GuardianInput, context: GuardianContext): string | null {
+function validateInputAndContext(
+  input: GuardianInput,
+  context: GuardianContext,
+  players: readonly GuardianPlayer[],
+): string | null {
   if (!input || typeof input !== 'object') {
     return 'missing outbound input';
   }
   if (!context || typeof context !== 'object') {
     return 'missing Guardian context';
   }
-  if (!nonEmptyString(input.gameId) || !nonEmptyString(context.gameId) || input.gameId !== context.gameId) {
-    return 'game id is missing or does not match the context';
+  if (!nonEmptyString(input.gameId)) {
+    return 'game id is missing';
+  }
+  if (
+    context.gameId !== undefined &&
+    (!nonEmptyString(context.gameId) || input.gameId !== context.gameId)
+  ) {
+    return 'game id does not match the context';
   }
   if (!nonEmptyString(input.chatId)) {
     return 'chat id is missing';
@@ -87,11 +103,15 @@ function validateInputAndContext(input: GuardianInput, context: GuardianContext)
     return 'a DM must have exactly one recipient so receiver-specific rules can be applied';
   }
 
-  if (!Array.isArray(context.players) || context.players.length === 0) {
+  if (!isRecord(context.names) || !isRecord(context.nicknames) || !isRecord(context.handles)) {
+    return 'names, nicknames or handles are missing from the context';
+  }
+  if (players.length === 0) {
     return 'players are missing from the context';
   }
+
   const playerIds = new Set<string>();
-  for (const player of context.players) {
+  for (const player of players) {
     if (!player || !nonEmptyString(player.playerId) || !nonEmptyString(player.displayName)) {
       return 'a player is missing an id or display name';
     }
@@ -99,11 +119,27 @@ function validateInputAndContext(input: GuardianInput, context: GuardianContext)
       return 'player ids in the context must be unique';
     }
     playerIds.add(player.playerId);
-    if (player.handle !== undefined && typeof player.handle !== 'string') {
-      return 'a player handle is malformed';
+  }
+
+  for (const [playerId, displayName] of Object.entries(context.names)) {
+    if (!nonEmptyString(playerId) || !nonEmptyString(displayName)) {
+      return 'name context is malformed';
     }
-    if (player.nicknames !== undefined && !Array.isArray(player.nicknames)) {
+  }
+  for (const [playerId, nicknames] of Object.entries(context.nicknames)) {
+    if (!playerIds.has(playerId)) {
+      return 'nickname context references an unknown player';
+    }
+    if (!Array.isArray(nicknames) || nicknames.some((nickname: unknown) => typeof nickname !== 'string')) {
       return 'player nicknames are malformed';
+    }
+  }
+  for (const [playerId, handle] of Object.entries(context.handles)) {
+    if (!playerIds.has(playerId)) {
+      return 'handle context references an unknown player';
+    }
+    if (typeof handle !== 'string') {
+      return 'a player handle is malformed';
     }
   }
 
@@ -113,34 +149,34 @@ function validateInputAndContext(input: GuardianInput, context: GuardianContext)
     }
   }
 
+  const state = stateOf(context);
+  if (state && !PRE_DRAW_STATES.has(state) && !ASSIGNMENT_REQUIRED_STATES.has(state)) {
+    return 'game state is malformed';
+  }
+
   if (!Array.isArray(context.assignments)) {
     return 'assignments are missing from the context';
   }
   const givers = new Set<string>();
   const receivers = new Set<string>();
   for (const assignment of context.assignments) {
-    if (!assignment || !playerIds.has(assignment.giverId) || !playerIds.has(assignment.receiverId)) {
+    if (!assignment || !playerIds.has(assignment.giver_id) || !playerIds.has(assignment.receiver_id)) {
       return 'an assignment references an unknown player';
     }
-    if (assignment.giverId === assignment.receiverId) {
+    if (assignment.giver_id === assignment.receiver_id) {
       return 'an assignment contains a self-draw';
     }
-    if (givers.has(assignment.giverId) || receivers.has(assignment.receiverId)) {
+    if (givers.has(assignment.giver_id) || receivers.has(assignment.receiver_id)) {
       return 'assignments must contain each person at most once as giver and receiver';
     }
-    givers.add(assignment.giverId);
-    receivers.add(assignment.receiverId);
+    givers.add(assignment.giver_id);
+    receivers.add(assignment.receiver_id);
   }
-  if (context.assignments.length > 0 && context.assignments.length !== context.players.length) {
+  if (context.assignments.length > 0 && context.assignments.length !== playerIds.size) {
     return 'partial assignment context is unsafe';
   }
-  if (context.assignments.length === 0) {
-    if (assignmentsAreRequired(context)) {
-      return 'the game is drawn but assignment context is missing';
-    }
-    if (!PRE_DRAW_STATES.has(stateOf(context))) {
-      return 'game state is required when assignment context is empty';
-    }
+  if (context.assignments.length === 0 && assignmentsAreRequired(context)) {
+    return 'the game is drawn but assignment context is missing';
   }
 
   if (context.wishes !== undefined) {
@@ -185,8 +221,8 @@ function assignmentIndexes(assignments: readonly GuardianAssignment[]): {
   const receiverFor = new Map<string, string>();
   const giverFor = new Map<string, string>();
   for (const assignment of assignments) {
-    receiverFor.set(assignment.giverId, assignment.receiverId);
-    giverFor.set(assignment.receiverId, assignment.giverId);
+    receiverFor.set(assignment.giver_id, assignment.receiver_id);
+    giverFor.set(assignment.receiver_id, assignment.giver_id);
   }
   return { receiverFor, giverFor };
 }
@@ -253,13 +289,14 @@ function replacementFor(
   recipientId: string,
   assignments: readonly GuardianAssignment[],
 ): 'your person' | 'your Santa' {
-  const giverOfRecipient = assignments.find((assignment) => assignment.receiverId === recipientId)?.giverId;
+  const giverOfRecipient = assignments.find((assignment) => assignment.receiver_id === recipientId)?.giver_id;
   return personId === giverOfRecipient ? 'your Santa' : 'your person';
 }
 
 function rewriteOrBlock(
   input: GuardianInput,
   context: GuardianContext,
+  players: readonly GuardianPlayer[],
   ruleId: 'G2' | 'G3',
   forbiddenMentions: readonly PersonMention[],
   reason: string,
@@ -268,7 +305,7 @@ function rewriteOrBlock(
     return block(ruleId, reason);
   }
 
-  const allMentions = scanPersonMentions(input.text, context.players).mentions;
+  const allMentions = scanPersonMentions(input.text, players).mentions;
   for (const forbidden of forbiddenMentions) {
     const overlappingOther = allMentions.some(
       (mention) => mention.personId !== forbidden.personId && rangesOverlap(mention, forbidden),
@@ -289,13 +326,13 @@ function rewriteOrBlock(
     rewritten = `${rewritten.slice(0, mention.originalStart)}${replacement}${rewritten.slice(mention.originalEnd)}`;
   }
 
-  const verified = evaluateOutbound({ ...input, text: rewritten }, context, false);
+  const verified = evaluateOutbound({ ...input, text: rewritten }, context, players, false);
   if (verified.verdict !== 'allow') {
     return block(ruleId, `${reason} Automatic rewrite was not safe.`);
   }
 
   for (const forbiddenId of forbiddenIds) {
-    if (scanPersonMentions(rewritten, context.players).mentions.some((mention) => mention.personId === forbiddenId)) {
+    if (scanPersonMentions(rewritten, players).mentions.some((mention) => mention.personId === forbiddenId)) {
       return block(ruleId, `${reason} Automatic rewrite did not remove every sensitive name.`);
     }
   }
@@ -345,6 +382,7 @@ function groupVerdict(
 function dmVerdict(
   input: GuardianInput,
   context: GuardianContext,
+  players: readonly GuardianPlayer[],
   normalised: NormalizedText,
   mentions: readonly PersonMention[],
   wishMentions: ReturnType<typeof scanWishMentions>['mentions'],
@@ -362,6 +400,7 @@ function dmVerdict(
       return rewriteOrBlock(
         input,
         context,
+        players,
         'G3',
         giverMentions,
         "A DM names the recipient's own Santa.",
@@ -371,6 +410,7 @@ function dmVerdict(
       return rewriteOrBlock(
         input,
         context,
+        players,
         'G2',
         otherMentions,
         "A DM names someone other than the recipient or the recipient's own receiver.",
@@ -402,10 +442,11 @@ function dmVerdict(
 function evaluateOutbound(
   input: GuardianInput,
   context: GuardianContext,
+  players: readonly GuardianPlayer[],
   rewritingAllowed: boolean,
 ): GuardianVerdict {
   const wishDetails = collectWishDetails(context.wishes, context.wishDetails);
-  const peopleScan = scanPersonMentions(input.text, context.players);
+  const peopleScan = scanPersonMentions(input.text, players);
   const wishScan = scanWishMentions(input.text, wishDetails);
 
   if (input.chatKind === 'group') {
@@ -437,6 +478,7 @@ function evaluateOutbound(
   return dmVerdict(
     input,
     context,
+    players,
     peopleScan.normalised,
     peopleScan.mentions,
     wishScan.mentions,
@@ -450,11 +492,12 @@ function evaluateOutbound(
  */
 export function checkOutbound(input: GuardianInput, context: GuardianContext): GuardianVerdict {
   try {
-    const validationError = validateInputAndContext(input, context);
+    const players = context && typeof context === 'object' ? playersFromContext(context) : [];
+    const validationError = validateInputAndContext(input, context, players);
     if (validationError) {
       return failClosed(validationError);
     }
-    return evaluateOutbound(input, context, true);
+    return evaluateOutbound(input, context, players, true);
   } catch {
     return failClosed('the Guardian encountered an internal error');
   }

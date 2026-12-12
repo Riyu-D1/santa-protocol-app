@@ -1,35 +1,16 @@
+import { NoValidDrawError, type DrawExclusion, type DrawResult } from "../../types";
+
+export { NoValidDrawError };
+export type { DrawExclusion, DrawPair, DrawResult } from "../../types";
+
 export type PlayerId = string;
 
-export type ExclusionPair =
-  | readonly [PlayerId, PlayerId]
-  | { readonly playerA: PlayerId; readonly playerB: PlayerId }
-  | { readonly player_a: PlayerId; readonly player_b: PlayerId };
-
-export interface DrawPair {
-  readonly giver: PlayerId;
-  readonly receiver: PlayerId;
-}
-
-export interface DrawResult {
-  readonly pairs: DrawPair[];
-  readonly seed: string;
-}
-
-export const NO_VALID_DRAW = 'NO_VALID_DRAW' as const;
-
-export class NoValidDrawError extends Error {
-  readonly code = NO_VALID_DRAW;
-
-  constructor(message: string) {
-    super(message);
-    this.name = 'NoValidDrawError';
-  }
-}
+export const NO_VALID_DRAW = "NO_VALID_DRAW" as const;
 
 type Rng = () => number;
 
-function fail(reason: string): never {
-  throw new NoValidDrawError(reason);
+function fail(): never {
+  throw new NoValidDrawError();
 }
 
 function hashSeed(seed: string): number {
@@ -61,7 +42,7 @@ function generatedSeed(): string {
   if (cryptoApi?.getRandomValues) {
     const values = new Uint32Array(2);
     cryptoApi.getRandomValues(values);
-    return `auto-${[...values].map((value) => value.toString(36)).join('')}`;
+    return `auto-${[...values].map((value) => value.toString(36)).join("")}`;
   }
   return `auto-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
@@ -75,14 +56,8 @@ function shuffled<T>(values: readonly T[], rng: Rng): T[] {
   return copy;
 }
 
-function normaliseExclusion(pair: ExclusionPair): readonly [PlayerId, PlayerId] {
-  if ('playerA' in pair) {
-    return [pair.playerA, pair.playerB] as const;
-  }
-  if ('player_a' in pair) {
-    return [pair.player_a, pair.player_b] as const;
-  }
-  return [pair[0], pair[1]] as const;
+function normaliseExclusion(pair: DrawExclusion): readonly [PlayerId, PlayerId] {
+  return [pair.player_a, pair.player_b] as const;
 }
 
 function exclusionKey(first: PlayerId, second: PlayerId): string {
@@ -92,32 +67,32 @@ function exclusionKey(first: PlayerId, second: PlayerId): string {
 
 function validatePlayers(players: readonly PlayerId[]): void {
   if (!Array.isArray(players) || players.length < 2 || players.length > 31) {
-    fail('A draw needs between 2 and 31 distinct players.');
+    fail();
   }
   const seen = new Set<PlayerId>();
   for (const player of players) {
-    if (typeof player !== 'string' || player.trim().length === 0) {
-      fail('Player ids must be non-empty strings.');
+    if (typeof player !== "string" || player.trim().length === 0) {
+      fail();
     }
     if (seen.has(player)) {
-      fail('Player ids must be distinct.');
+      fail();
     }
     seen.add(player);
   }
 }
 
 function buildExclusionSet(
-  exclusions: readonly ExclusionPair[],
-  playerSet: ReadonlySet<PlayerId>,
+  exclusions: readonly DrawExclusion[],
+  playerSet: ReadonlySet<PlayerId>
 ): ReadonlySet<string> {
   const blocked = new Set<string>();
   for (const exclusion of exclusions) {
     const [first, second] = normaliseExclusion(exclusion);
     if (!playerSet.has(first) || !playerSet.has(second)) {
-      fail('An exclusion references a player who is not in the draw.');
+      fail();
     }
     if (first === second) {
-      fail('A player cannot be excluded from themselves as a special rule; self-draws are always invalid.');
+      fail();
     }
     blocked.add(exclusionKey(first, second));
   }
@@ -127,7 +102,7 @@ function buildExclusionSet(
 function isBlocked(
   blocked: ReadonlySet<string>,
   giver: PlayerId,
-  receiver: PlayerId,
+  receiver: PlayerId
 ): boolean {
   return giver === receiver || blocked.has(exclusionKey(giver, receiver));
 }
@@ -135,7 +110,7 @@ function isBlocked(
 function permutationIsValid(
   players: readonly PlayerId[],
   receivers: readonly PlayerId[],
-  blocked: ReadonlySet<string>,
+  blocked: ReadonlySet<string>
 ): boolean {
   return players.every((giver, index) => !isBlocked(blocked, giver, receivers[index]));
 }
@@ -143,7 +118,7 @@ function permutationIsValid(
 function hasPerfectMatching(
   givers: readonly PlayerId[],
   receivers: ReadonlySet<PlayerId>,
-  isAllowed: (giver: PlayerId, receiver: PlayerId) => boolean,
+  isAllowed: (giver: PlayerId, receiver: PlayerId) => boolean
 ): boolean {
   if (givers.length !== receivers.size) {
     return false;
@@ -178,13 +153,13 @@ function hasPerfectMatching(
 function matchingGuidedDraw(
   players: readonly PlayerId[],
   blocked: ReadonlySet<string>,
-  rng: Rng,
+  rng: Rng
 ): Map<PlayerId, PlayerId> {
   const isAllowed = (giver: PlayerId, receiver: PlayerId) => !isBlocked(blocked, giver, receiver);
   const allReceivers = new Set(players);
 
   if (!hasPerfectMatching(players, allReceivers, isAllowed)) {
-    fail('No valid Secret Santa draw exists for these players and exclusions.');
+    fail();
   }
 
   const assigned = new Map<PlayerId, PlayerId>();
@@ -195,14 +170,14 @@ function matchingGuidedDraw(
     const availableByGiver = new Map(
       remainingGivers.map((giver) => [
         giver,
-        [...remainingReceivers].filter((receiver) => isAllowed(giver, receiver)),
-      ]),
+        [...remainingReceivers].filter((receiver) => isAllowed(giver, receiver))
+      ])
     );
     const fewestChoices = Math.min(
-      ...[...availableByGiver.values()].map((receivers) => receivers.length),
+      ...[...availableByGiver.values()].map((receivers) => receivers.length)
     );
     const candidateGivers = remainingGivers.filter(
-      (giver) => (availableByGiver.get(giver) ?? []).length === fewestChoices,
+      (giver) => (availableByGiver.get(giver) ?? []).length === fewestChoices
     );
     const giver = candidateGivers[Math.floor(rng() * candidateGivers.length)];
     const candidates = shuffled(availableByGiver.get(giver) ?? [], rng);
@@ -224,7 +199,7 @@ function matchingGuidedDraw(
     }
 
     if (chosenReceiver === undefined) {
-      fail('No valid Secret Santa draw exists for these players and exclusions.');
+      fail();
     }
   }
 
@@ -241,15 +216,15 @@ function matchingGuidedDraw(
  */
 export function draw(
   players: readonly PlayerId[],
-  exclusions: readonly ExclusionPair[] = [],
-  seed?: string,
+  exclusions: readonly DrawExclusion[] = [],
+  seed?: string
 ): DrawResult {
   validatePlayers(players);
   const playerSet = new Set(players);
   const blocked = buildExclusionSet(exclusions, playerSet);
   const resolvedSeed = seed ?? generatedSeed();
-  if (typeof resolvedSeed !== 'string' || resolvedSeed.length === 0) {
-    fail('The draw seed must be a non-empty string.');
+  if (typeof resolvedSeed !== "string" || resolvedSeed.length === 0) {
+    fail();
   }
   const rng = createRng(resolvedSeed);
 
@@ -259,7 +234,7 @@ export function draw(
     if (permutationIsValid(players, receivers, blocked)) {
       return {
         pairs: players.map((giver, index) => ({ giver, receiver: receivers[index] })),
-        seed: resolvedSeed,
+        seed: resolvedSeed
       };
     }
   }
@@ -269,10 +244,10 @@ export function draw(
     pairs: players.map((giver) => {
       const receiver = assignment.get(giver);
       if (receiver === undefined) {
-        fail('No valid Secret Santa draw exists for these players and exclusions.');
+        fail();
       }
       return { giver, receiver };
     }),
-    seed: resolvedSeed,
+    seed: resolvedSeed
   };
 }

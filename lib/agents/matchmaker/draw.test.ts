@@ -1,25 +1,19 @@
 import { describe, expect, test } from 'vitest';
 import fc from 'fast-check';
-import { draw, NO_VALID_DRAW, NoValidDrawError, type ExclusionPair } from './index';
+import { draw, NO_VALID_DRAW, NoValidDrawError, type DrawExclusion } from './index';
 
 function exclusionKey(first: string, second: string): string {
   return first < second ? `${first}|${second}` : `${second}|${first}`;
 }
 
-function normaliseExclusion(pair: ExclusionPair): readonly [string, string] {
-  if ('playerA' in pair) {
-    return [pair.playerA, pair.playerB] as const;
-  }
-  if ('player_a' in pair) {
-    return [pair.player_a, pair.player_b] as const;
-  }
-  return [pair[0], pair[1]] as const;
+function normaliseExclusion(pair: DrawExclusion): readonly [string, string] {
+  return [pair.player_a, pair.player_b] as const;
 }
 
 function expectValidDraw(
   result: ReturnType<typeof draw>,
   players: readonly string[],
-  exclusions: readonly ExclusionPair[] = [],
+  exclusions: readonly DrawExclusion[] = [],
 ): void {
   expect(result.pairs).toHaveLength(players.length);
   expect([...result.pairs.map((pair) => pair.giver)].sort()).toEqual([...players].sort());
@@ -79,22 +73,22 @@ describe('matchmaker draw', () => {
 
   test('honours an exclusion in either direction', () => {
     const players = ['a', 'b', 'c', 'd'];
-    const exclusions: ExclusionPair[] = [['a', 'b']];
+    const exclusions: DrawExclusion[] = [{ player_a: 'a', player_b: 'b' }];
     const result = draw(players, exclusions, 'exclusion');
     expectValidDraw(result, players, exclusions);
     expect(result.pairs).not.toContainEqual({ giver: 'a', receiver: 'b' });
     expect(result.pairs).not.toContainEqual({ giver: 'b', receiver: 'a' });
   });
 
-  test('accepts object exclusions with playerA/playerB', () => {
+  test('accepts shared contract object exclusions', () => {
     const players = ['a', 'b', 'c', 'd'];
-    const exclusions: ExclusionPair[] = [{ playerA: 'a', playerB: 'c' }];
+    const exclusions: DrawExclusion[] = [{ player_a: 'a', player_b: 'c' }];
     expectValidDraw(draw(players, exclusions, 'object-camel'), players, exclusions);
   });
 
-  test('accepts object exclusions with player_a/player_b', () => {
+  test('accepts snake-case exclusions in either symmetric direction', () => {
     const players = ['a', 'b', 'c', 'd'];
-    const exclusions: ExclusionPair[] = [{ player_a: 'b', player_b: 'd' }];
+    const exclusions: DrawExclusion[] = [{ player_a: 'b', player_b: 'd' }];
     expectValidDraw(draw(players, exclusions, 'object-snake'), players, exclusions);
   });
 
@@ -107,11 +101,11 @@ describe('matchmaker draw', () => {
   });
 
   test('throws NO_VALID_DRAW when two people mutually exclude each other', () => {
-    expectNoValidDraw(() => draw(['a', 'b'], [['a', 'b']], 'impossible-two'));
+    expectNoValidDraw(() => draw(['a', 'b'], [{ player_a: 'a', player_b: 'b' }], 'impossible-two'));
   });
 
   test('throws NO_VALID_DRAW for a three-player draw made impossible by one exclusion', () => {
-    expectNoValidDraw(() => draw(['a', 'b', 'c'], [['a', 'b']], 'impossible-three'));
+    expectNoValidDraw(() => draw(['a', 'b', 'c'], [{ player_a: 'a', player_b: 'b' }], 'impossible-three'));
   });
 
   test('throws NO_VALID_DRAW when a player excludes every possible receiver', () => {
@@ -119,9 +113,9 @@ describe('matchmaker draw', () => {
       draw(
         ['a', 'b', 'c', 'd'],
         [
-          ['a', 'b'],
-          ['a', 'c'],
-          ['a', 'd'],
+          { player_a: 'a', player_b: 'b' },
+          { player_a: 'a', player_b: 'c' },
+          { player_a: 'a', player_b: 'd' },
         ],
         'excluded-all',
       ),
@@ -133,11 +127,11 @@ describe('matchmaker draw', () => {
   });
 
   test('throws NO_VALID_DRAW for an exclusion outside the player set', () => {
-    expectNoValidDraw(() => draw(['a', 'b', 'c'], [['a', 'missing']], 'unknown'));
+    expectNoValidDraw(() => draw(['a', 'b', 'c'], [{ player_a: 'a', player_b: 'missing' }], 'unknown'));
   });
 
   test('throws NO_VALID_DRAW for a self-exclusion input', () => {
-    expectNoValidDraw(() => draw(['a', 'b', 'c'], [['a', 'a']], 'self-exclusion'));
+    expectNoValidDraw(() => draw(['a', 'b', 'c'], [{ player_a: 'a', player_b: 'a' }], 'self-exclusion'));
   });
 
   test('throws NO_VALID_DRAW above the supported 31-player size', () => {
@@ -150,11 +144,11 @@ describe('matchmaker draw', () => {
     const cycleEdges = new Set(
       players.map((player, index) => exclusionKey(player, players[(index + 1) % players.length])),
     );
-    const exclusions: ExclusionPair[] = [];
+    const exclusions: DrawExclusion[] = [];
     for (let first = 0; first < players.length; first += 1) {
       for (let second = first + 1; second < players.length; second += 1) {
         if (!cycleEdges.has(exclusionKey(players[first], players[second]))) {
-          exclusions.push([players[first], players[second]]);
+          exclusions.push({ player_a: players[first], player_b: players[second] });
         }
       }
     }
@@ -196,11 +190,11 @@ describe('matchmaker property tests', () => {
           const cycleEdges = new Set(
             players.map((player, index) => exclusionKey(player, players[(index + 1) % players.length])),
           );
-          const candidates: ExclusionPair[] = [];
+          const candidates: DrawExclusion[] = [];
           for (let first = 0; first < players.length; first += 1) {
             for (let second = first + 1; second < players.length; second += 1) {
               if (!cycleEdges.has(exclusionKey(players[first], players[second]))) {
-                candidates.push([players[first], players[second]]);
+                candidates.push({ player_a: players[first], player_b: players[second] });
               }
             }
           }

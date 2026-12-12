@@ -9,7 +9,7 @@ draw(players, exclusions?, seed?)
 ```
 
 - `players`: 2-31 distinct player id strings.
-- `exclusions`: symmetric pairs, accepted as `[a, b]`, `{playerA, playerB}` or `{player_a, player_b}`.
+- `exclusions`: symmetric pairs in the shared W0 contract shape `{player_a, player_b}`.
 - `seed`: optional string. Supplying the same seed, players and exclusions always produces the same draw.
 
 On success it returns:

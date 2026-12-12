@@ -28,6 +28,24 @@ export interface WishMention extends TextRange {
   readonly originalEnd: number;
 }
 
+export interface ContextPlayerRecords {
+  readonly names?: Readonly<Record<string, string>>;
+  readonly nicknames?: Readonly<Record<string, readonly string[]>>;
+  readonly handles?: Readonly<Record<string, string>>;
+}
+
+export function playersFromContext(context: ContextPlayerRecords): GuardianPlayer[] {
+  if (!context.names || typeof context.names !== 'object' || Array.isArray(context.names)) {
+    return [];
+  }
+  return Object.entries(context.names).map(([playerId, displayName]) => ({
+    playerId,
+    displayName,
+    nicknames: context.nicknames?.[playerId],
+    handle: context.handles?.[playerId],
+  }));
+}
+
 interface PersonTerm {
   readonly personId: string;
   readonly term: string;
@@ -281,8 +299,8 @@ export function findPairMention(
 ): GuardianAssignment | null {
   const relevant = range ? mentions.filter((mention) => mentionInRange(mention, range)) : mentions;
   for (const assignment of assignments) {
-    const hasGiver = relevant.some((mention) => mention.personId === assignment.giverId);
-    const hasReceiver = relevant.some((mention) => mention.personId === assignment.receiverId);
+    const hasGiver = relevant.some((mention) => mention.personId === assignment.giver_id);
+    const hasReceiver = relevant.some((mention) => mention.personId === assignment.receiver_id);
     if (hasGiver && hasReceiver) {
       return assignment;
     }

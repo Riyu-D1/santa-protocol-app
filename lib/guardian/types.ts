@@ -1,16 +1,18 @@
-export type GuardianRuleId = 'G1' | 'G2' | 'G3' | 'G4' | 'G5' | 'G6' | 'G7';
-export type GuardianVerdictKind = 'allow' | 'block' | 'rewrite';
-export type ChatKind = 'group' | 'dm';
+import type {
+  GuardianContext as SharedGuardianContext,
+  GuardianInput as SharedGuardianInput,
+  GuardianResult as SharedGuardianResult
+} from "../types";
 
-export interface GuardianInput {
-  readonly gameId: string;
-  readonly chatId: string;
-  readonly chatKind: ChatKind;
-  readonly recipientPlayerIds: readonly string[];
-  readonly text: string;
-  readonly attachments?: readonly unknown[];
-  readonly agent: string;
-}
+export type GuardianRuleId = "G1" | "G2" | "G3" | "G4" | "G5" | "G6" | "G7";
+export type GuardianVerdictKind = SharedGuardianResult["verdict"];
+export type ChatKind = SharedGuardianInput["chatKind"];
+
+export type GuardianInput = SharedGuardianInput;
+
+export type GuardianVerdict = SharedGuardianResult;
+
+export type GuardianAssignment = SharedGuardianContext["assignments"][number];
 
 export interface GuardianPlayer {
   readonly playerId: string;
@@ -19,44 +21,33 @@ export interface GuardianPlayer {
   readonly handle?: string;
 }
 
-export interface GuardianAssignment {
-  readonly giverId: string;
-  readonly receiverId: string;
-}
-
 export interface GuardianWish {
   readonly playerId: string;
   readonly details: readonly string[];
 }
 
 /**
- * Context needed by the deterministic rule engine.
+ * Shared W0 Guardian context, plus optional enforcement metadata.
  *
- * `assignments` may be an empty array before the draw. Once `gameState` is
- * DRAWN or later it must contain the complete draw. `wishes` is optional
- * because the original contract did not type it, but supplying exact wish
- * snippets is what lets G5 catch indirect leaks such as "the one who likes
- * climbing".
+ * The required `names`, `nicknames`, `handles` and `assignments` fields are
+ * the contract used by W1. `gameState`, `wishes` and `wishDetails` are
+ * optional because the original contract does not require them: when game
+ * state is absent the Guardian conservatively treats the game as
+ * pre-reveal, and wish scanning only applies when wish snippets are supplied.
  */
-export interface GuardianContext {
-  readonly gameId: string;
-  readonly players: readonly GuardianPlayer[];
-  readonly assignments: readonly GuardianAssignment[];
+export interface GuardianContext extends SharedGuardianContext {
+  readonly gameId?: string;
   readonly wishes?: readonly GuardianWish[];
   readonly wishDetails?: Readonly<Record<string, readonly string[]>>;
   readonly gameState?: string;
   readonly state?: string;
 }
 
-export interface GuardianVerdict {
-  readonly verdict: GuardianVerdictKind;
-  readonly ruleId: GuardianRuleId | null;
-  readonly reason: string;
-  readonly safeText?: string;
-}
-
 export interface RedactionContext {
   readonly players?: readonly GuardianPlayer[];
+  readonly names?: Readonly<Record<string, string>>;
+  readonly nicknames?: Readonly<Record<string, readonly string[]>>;
+  readonly handles?: Readonly<Record<string, string>>;
   readonly wishes?: readonly GuardianWish[];
   readonly wishDetails?: Readonly<Record<string, readonly string[]>>;
 }

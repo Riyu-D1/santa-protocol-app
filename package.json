@@ -1,0 +1,35 @@
+{
+  "name": "santa-protocol-app",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0",
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "autoprefixer": "10.7.1",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.0",
+    "fast-check": "3.23.2",
+    "postcss": "8.5.34",
+    "tailwindcss": "3.4.19",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  },
+  "type": "module"
+}

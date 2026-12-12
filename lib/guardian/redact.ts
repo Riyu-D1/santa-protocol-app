@@ -1,5 +1,6 @@
 import {
   collectWishDetails,
+  playersFromContext,
   scanPersonMentions,
   scanWishMentions,
   selectNonOverlapping,
@@ -66,9 +67,14 @@ export function redact(
     }
 
     const spans: ReplacementSpan[] = [...genericContactSpans(text)];
-    const players = (context.players ?? []).filter(
+    const explicitPlayers = (context.players ?? []).filter(
       (player) => player && typeof player.playerId === 'string' && typeof player.displayName === 'string',
     );
+    const explicitIds = new Set(explicitPlayers.map((player) => player.playerId));
+    const players = [
+      ...explicitPlayers,
+      ...playersFromContext(context).filter((player) => !explicitIds.has(player.playerId)),
+    ];
     if (players.length > 0) {
       for (const mention of scanPersonMentions(text, players).mentions) {
         spans.push({

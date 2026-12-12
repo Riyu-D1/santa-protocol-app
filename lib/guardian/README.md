@@ -14,13 +14,13 @@ redact(text, context?)
 ```ts
 {
   verdict: 'allow' | 'block' | 'rewrite',
-  ruleId: 'G1' | 'G2' | 'G3' | 'G4' | 'G5' | 'G6' | 'G7' | null,
+  ruleId: 'G1' | 'G2' | 'G3' | 'G4' | 'G5' | 'G6' | 'G7' | 'none',
   reason: string,
   safeText?: string
 }
 ```
 
-Input shape follows CONTRACTS.md section 4: game/chat ids, `chatKind`, recipient player ids, text, optional attachments and agent. Context contains the game's players (display names, nicknames, handles), assignments, optional wish snippets and optional game state. Empty `assignments` is valid only with an explicit pre-draw state (`DRAFT`, `OPEN`, `POLLING` or `LOCKED`); once the state is `DRAWN` or later, assignments must be complete. Missing game state, unknown recipients or inconsistent context are blocked under G7.
+Input and context shapes follow the shared W0 types from `lib/types/`: input has game/chat ids, `chatKind`, recipient player ids, text, optional attachments and agent; context has `names`, `nicknames`, `handles` and snake-case `assignments` (`giver_id`/`receiver_id`). Optional wish snippets and game state can be supplied for stricter G5/G6 enforcement. When no game state is supplied the Guardian conservatively treats the game as pre-reveal. Empty `assignments` is treated as a pre-draw context; once a supplied state is `DRAWN` or later, assignments must be complete. Unknown recipients, malformed state or inconsistent context are blocked under G7.
 
 ## Rules
 
