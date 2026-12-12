@@ -52,10 +52,11 @@ export async function handleLinqWebhook(
     : "unknown";
 
   const claim = deps.claim ?? webhookEvents.claim;
+  const messageId = inboundMessageIdForDedupe(payload);
   const claimed = await claim(
     {
       eventId: verification.eventId,
-      messageId: inboundMessageIdForDedupe(payload),
+      messageId,
       type: eventType
     },
     deps.db

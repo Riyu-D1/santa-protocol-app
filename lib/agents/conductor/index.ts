@@ -87,7 +87,6 @@ async function startPollingIfReady(game: Game, deps: ConductorDependencies): Pro
   if (joined.length < 3) return;
 
   let chatId = game.group_chat_id;
-  const reuseExistingGroup = Boolean(chatId);
   if (!chatId) {
     chatId = await (deps.createGameChat ?? createGameChat)(
       game.id,
@@ -101,9 +100,6 @@ async function startPollingIfReady(game: Game, deps: ConductorDependencies): Pro
   const existingBudgetPoll = (await polls.listByGame(game.id, deps.db)).find((poll) => poll.purpose === "budget");
   let pollMessageId = existingBudgetPoll?.linq_message_id ?? null;
   if (!existingBudgetPoll) {
-    if (reuseExistingGroup) {
-      await sendGroupText({ ...game, group_chat_id: chatId }, copy.groupOpening, "group-open", deps);
-    }
     const now = deps.now?.() ?? new Date();
     const budgetOptions = ["$10", "$20", "$30"];
     await (deps.outboundSend ?? send)(

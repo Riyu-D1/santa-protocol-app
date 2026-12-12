@@ -3,7 +3,7 @@ import { assignments, games, players } from "../../db";
 import { payments, polls, wishes } from "../../db";
 import { MockMemoryDatabaseClient } from "../../linq/testing/memory-db";
 import type { OutboundIntent } from "../../types";
-import { canTransitionGame, closeDuePolls, handleEvent, shouldAnswerGroupMessage } from "./index";
+import { canTransitionGame, closeDuePolls, handleEvent, recoverOpenGames, shouldAnswerGroupMessage } from "./index";
 import { copy } from "./copy";
 
 async function seedPlayers(db: MockMemoryDatabaseClient, gameId: string, count = 3) {
@@ -103,6 +103,123 @@ describe("[MOCK] Conductor state machine", () => {
     expect(db.rows("games")[0]).toMatchObject({ state: "POLLING", group_chat_id: "group-chat-1" });
     expect(db.rows("polls")).toHaveLength(1);
     expect(db.rows("polls")[0].options_json).toHaveLength(3);
+  });
+
+  it("recovers polling for an OPEN game that already has a group chat", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create(
+      { code: "RECOV", name: "MOCK recovered poll", state: "OPEN", group_chat_id: "existing-group-chat" },
+      db
+    );
+    const joined = await seedPlayers(db, game.id);
+    const createGameChat = vi.fn(async () => "unexpected-group-chat");
+    const createPoll = vi.fn(async () => ({ messageId: "recovered-poll-message", optionIds: ["opt-10", "opt-20", "opt-30"] }));
+    const outboundSend = vi.fn(async (_intent: OutboundIntent) => {
+      void _intent;
+      return { status: "sent" as const, messageId: "mock-out" };
+    });
+
+    await handleEvent(
+      { type: "player.joined", game_id: game.id, player_id: joined[2].id },
+      { db, createGameChat, createPoll, outboundSend }
+    );
+
+    expect(createGameChat).not.toHaveBeenCalled();
+    expect(createPoll).toHaveBeenCalledTimes(1);
+    expect(createPoll).toHaveBeenCalledWith("existing-group-chat", copy.pollIntro, ["$10", "$20", "$30"], { skipQuestion: true });
+    expect(db.rows("polls")).toHaveLength(1);
+    expect(db.rows("polls")[0]).toMatchObject({
+      game_id: game.id,
+      purpose: "budget",
+      linq_message_id: "recovered-poll-message"
+    });
+    expect(db.rows("games")[0]).toMatchObject({
+      state: "POLLING",
+      group_chat_id: "existing-group-chat",
+      budget_poll_message_id: "recovered-poll-message"
+    });
+    expect(outboundSend).toHaveBeenCalledTimes(1);
+    expect(outboundSend.mock.calls[0][0]).toMatchObject({
+      gameId: game.id,
+      chatId: "existing-group-chat",
+      idempotencyKey: `game:${game.id}:conductor:budget-poll-question`,
+      agent: "conductor"
+    });
+    expect(outboundSend.mock.calls[0][0].parts).toEqual([{ type: "text", value: copy.pollIntro }]);
+  });
+
+  it("does not create a second group, poll or intro when a recovered player.joined event repeats", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create(
+      { code: "RERUN", name: "MOCK recovery rerun", state: "OPEN", group_chat_id: "existing-group-chat" },
+      db
+    );
+    const joined = await seedPlayers(db, game.id);
+    const createGameChat = vi.fn(async () => "unexpected-group-chat");
+    const createPoll = vi.fn(async () => ({ messageId: "recovered-poll-message", optionIds: ["opt-10", "opt-20", "opt-30"] }));
+    const outboundSend = vi.fn(async (_intent: OutboundIntent) => {
+      void _intent;
+      return { status: "sent" as const, messageId: "mock-out" };
+    });
+    const event = { type: "player.joined", game_id: game.id, player_id: joined[2].id } as const;
+
+    await handleEvent(event, { db, createGameChat, createPoll, outboundSend });
+
+    expect(createPoll).toHaveBeenCalledTimes(1);
+    expect(outboundSend).toHaveBeenCalledTimes(1);
+    expect(db.rows("polls")).toHaveLength(1);
+
+    await handleEvent(event, { db, createGameChat, createPoll, outboundSend });
+
+    expect(createGameChat).not.toHaveBeenCalled();
+    expect(createPoll).toHaveBeenCalledTimes(1);
+    expect(outboundSend).toHaveBeenCalledTimes(1);
+    expect(db.rows("polls")).toHaveLength(1);
+    expect(db.rows("games")[0]).toMatchObject({
+      state: "POLLING",
+      group_chat_id: "existing-group-chat",
+      budget_poll_message_id: "recovered-poll-message"
+    });
+  });
+
+  it("recoverOpenGames recovers an OPEN game with an existing group and no budget poll", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create(
+      { code: "SWEEP", name: "MOCK recovery sweep", state: "OPEN", group_chat_id: "swept-group-chat" },
+      db
+    );
+    await seedPlayers(db, game.id);
+    const createGameChat = vi.fn(async () => "unexpected-group-chat");
+    const createPoll = vi.fn(async () => ({ messageId: "swept-poll-message", optionIds: ["opt-10", "opt-20", "opt-30"] }));
+    const outboundSend = vi.fn(async (_intent: OutboundIntent) => {
+      void _intent;
+      return { status: "sent" as const, messageId: "mock-out" };
+    });
+
+    const recovered = await recoverOpenGames({ db, createGameChat, createPoll, outboundSend });
+
+    expect(recovered).toBe(1);
+    expect(createGameChat).not.toHaveBeenCalled();
+    expect(createPoll).toHaveBeenCalledTimes(1);
+    expect(createPoll).toHaveBeenCalledWith("swept-group-chat", copy.pollIntro, ["$10", "$20", "$30"], { skipQuestion: true });
+    expect(outboundSend).toHaveBeenCalledTimes(1);
+    expect(outboundSend.mock.calls[0][0]).toMatchObject({
+      gameId: game.id,
+      chatId: "swept-group-chat",
+      idempotencyKey: `game:${game.id}:conductor:budget-poll-question`,
+      agent: "conductor"
+    });
+    expect(db.rows("polls")).toHaveLength(1);
+    expect(db.rows("polls")[0]).toMatchObject({
+      game_id: game.id,
+      purpose: "budget",
+      linq_message_id: "swept-poll-message"
+    });
+    expect(db.rows("games")[0]).toMatchObject({
+      state: "POLLING",
+      group_chat_id: "swept-group-chat",
+      budget_poll_message_id: "swept-poll-message"
+    });
   });
 
   it("draws once, announces no pairs and starts interviews", async () => {
