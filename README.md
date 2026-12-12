@@ -20,6 +20,13 @@ Start with `AGENTS.md`, `CONTRACTS.md`, `WINDOWS.md`, `TEAM.md`, `APIS.md` and `
 
 The current home page is a scaffold placeholder. W5 replaces it with the public landing page.
 
+## Elf Workshop (`/live/[code]`)
+The live page is a full-width React Three Fiber scene (`app/live/_components/workshop/`), loaded with `next/dynamic` and `ssr: false` so three.js stays in an async chunk. Mobile, low-power devices and `prefers-reduced-motion` get the 2D version (`Workshop2D.tsx`). Every beat comes from a real `agent_events` row or `view.revealed`; MOCK games carry a DEMO DATA badge.
+
+Assets: every 3D prop, bot, tree and gift is built procedurally in code. No third-party models, textures, HDRs or fonts are loaded, so there is nothing to credit under CC-BY.
+
+Run `E2E_PORT=3217 pnpm test:e2e` when port 3000 is busy.
+
 ## AI replies (`lib/ai`)
 
 User-facing reply text goes through `reply()` in `lib/ai`. Nebius Token Factory is first, at `https://api.tokenfactory.nebius.com/v1/` (`NEBIUS_BASE_URL`). The model id is the live catalogue id in `NEBIUS_MODEL_ID` (the deprecated alias is `NEBIUS_TEXT_MODEL`). OpenAI (`OPENAI_MODEL`) is only the fallback after a 4 second timeout. Vision stays on `NEBIUS_VISION_MODEL`. Voice notes use `OPENAI_TRANSCRIBE_MODEL`.

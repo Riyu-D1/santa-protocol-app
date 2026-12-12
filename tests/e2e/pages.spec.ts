@@ -68,10 +68,12 @@ test("live page renders with the MOCK feed", async ({ page }, testInfo) => {
   await saveShot(page, testInfo, "live");
 
   await page.goto("/live/MOCK");
-  await expect(page.getByRole("region", { name: "Agent activity" })).toBeVisible();
+  await expect(page.getByRole("region", { name: /Elf workshop/ })).toBeVisible();
   await expect(page.getByText("MOCK North Pole desk")).toBeVisible();
-  await expect(page.getByText("Budget poll is up. I'll close it at 9pm.")).toBeVisible();
+  await expect(page.getByTestId("demo-data")).toHaveText("DEMO DATA");
+  await expect(page.getByTestId("player-count")).toContainText("03");
   await expect(page.locator("body")).toContainText("+44 •••• •• 111");
+  await expect(page.locator("body")).not.toContainText("gives to");
   await expect(page.locator("body")).not.toContainText("+447700900111");
   await expect(page.locator("body")).not.toContainText("+447700900222");
   await expect(page.locator("body")).not.toContainText("+447700900333");

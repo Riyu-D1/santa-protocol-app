@@ -90,7 +90,7 @@ export const LOBBY_CENTER: Vec3 = [0.6, 0, 2.6];
 export const LOBBY_SPACING = 1.05;
 
 /** Poll board near the Treasurer. */
-export const POLL_POSITION: Vec3 = [4.0, 0, 2.3];
+export const POLL_POSITION: Vec3 = [-2.4, 0, 3.0];
 
 /** Snow volume. Flakes wrap inside this box. */
 export const SNOW_BOUNDS = { minX: -9, maxX: 9, minY: 0, maxY: 7, minZ: -6.5, maxZ: 5.5 };
@@ -105,18 +105,26 @@ export interface Surface {
 }
 
 export const SURFACES: Surface[] = [
-  { center: [-5.0, 0.9, -1.2], size: [2.0, 1.0] },
+  // Santa's desk, right half (lamp and papers sit on the left).
+  { center: [-4.55, 0.85, -1.2], size: [1.0, 0.9] },
+  // Interview booth roof.
   { center: [-2.6, 2.3, -3.1], size: [1.8, 1.2] },
+  // Gift shelf top.
   { center: [0.6, 2.6, -3.7], size: [2.6, 0.7] },
-  { center: [3.4, 1.0, -2.7], size: [1.2, 1.2] },
-  { center: [5.4, 1.0, -0.8], size: [1.4, 0.9] },
+  // Hat pedestal (round top, r 0.6).
+  { center: [3.4, 1.0, -2.7], size: [1.16, 1.16] },
+  // Treasurer's till, left of the register.
+  { center: [5.08, 1.0, -0.8], size: [0.76, 0.86] },
   { center: [-5.6, 3.2, 2.2], size: [1.3, 0.3] }
 ];
 
-/** Default camera framing. CameraRig eases around this. */
-export const CAMERA_HOME: Vec3 = [0, 6.2, 11.5];
-export const CAMERA_TARGET: Vec3 = [0, 1.0, -0.6];
-export const CAMERA_FOV = 38;
+/**
+ * Default camera framing. CameraRig eases around this. Both sit 1.8 to the right of the scene
+ * centre so the workshop clears the floating side card on the right of wide screens.
+ */
+export const CAMERA_HOME: Vec3 = [1.8, 6.8, 13.4];
+export const CAMERA_TARGET: Vec3 = [1.8, 0.8, -0.6];
+export const CAMERA_FOV = 40;
 
 export function toVec(value: Vec3): { x: number; y: number; z: number } {
   return { x: value[0], y: value[1], z: value[2] };

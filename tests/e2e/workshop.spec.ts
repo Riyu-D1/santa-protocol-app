@@ -22,47 +22,81 @@ async function saveShot(page: Page, testInfo: TestInfo, name: string): Promise<v
   });
 }
 
+// Software WebGL in headless Chromium slows the beat timers, so allow headroom.
+const FULL_PLAY_MS = 150_000;
+
 test("elf workshop plays the mock game", async ({ page }, testInfo) => {
-  test.setTimeout(60_000);
+  test.setTimeout(210_000);
   const problems = watchProblems(page);
   await page.goto("/live/MOCK");
   await expect(page.getByTestId("demo-data")).toHaveText("DEMO DATA");
   await expect(page.locator("[data-nebius-badge='true']")).toBeVisible();
   const stage = page.getByTestId("workshop-stage");
   await expect(stage).toBeVisible();
-  const total = await stage.getAttribute("data-total");
-  expect(Number(total)).toBeGreaterThan(5);
-  await expect(stage).toHaveAttribute("data-played", total ?? "0", { timeout: 20_000 });
-  await expect(page.getByTestId("workshop-feed")).toContainText("Names stay hidden");
-  await expect(page.getByTestId("workshop-feed")).toContainText("Gift Scout found 3 candidates.");
-  await expect(page.getByTestId("workshop-feed")).toContainText("Contents stay private");
-  await expect(page.getByTestId("workshop-feed")).not.toContainText("gives to");
-  await expect(page.locator("body")).not.toContainText("+447700900111");
   if (testInfo.project.name === "mobile") {
-    await expect(stage).toHaveAttribute("data-mode", "timeline");
+    await expect(stage).toHaveAttribute("data-mode", "timeline", { timeout: 15_000 });
   }
   if (testInfo.project.name === "desktop") {
-    await expect(stage).toHaveAttribute("data-mode", "scene");
+    await expect(stage).toHaveAttribute("data-mode", "scene", { timeout: 15_000 });
   }
-  await expect(page.getByTestId("workshop-speech")).toBeVisible();
+  const total = await stage.getAttribute("data-total");
+  expect(Number(total)).toBeGreaterThan(5);
+  await expect(stage).toHaveAttribute("data-played", total ?? "0", { timeout: FULL_PLAY_MS });
+  await expect(stage).toHaveAttribute("data-kind", "payment");
+
+  const feed = page.getByTestId("workshop-feed");
+  await expect(feed).toContainText("Treasurer confirmed 1 payment.");
+  await expect(feed).toContainText("Treasurer confirmed the budget.");
+  await expect(feed).toContainText("Names stay hidden");
+  await expect(feed).toContainText("Gift Scout found 3 candidates.");
+  await expect(feed).not.toContainText("gives to");
+  await expect(page.getByTestId("workshop-caption")).toHaveText("Treasurer: Treasurer confirmed 1 payment.");
+  await expect(page.locator("body")).not.toContainText("gives to");
+  await expect(page.locator("body")).not.toContainText("+447700900111");
+  await expect(page.locator("body")).not.toContainText("+447700900222");
+  await expect(page.locator("body")).not.toContainText("+447700900333");
+
+  if (testInfo.project.name === "mobile") {
+    // The 2D stage draws the speech bubble; in scene mode the 3D cast does.
+    await expect(page.getByTestId("workshop-speech")).toBeVisible();
+    await expect(page.getByTestId("workshop-speech")).toContainText("Treasurer confirmed 1 payment.");
+    const toggle = page.getByRole("button", { name: /game details/i });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(feed).toBeVisible();
+  }
   await saveShot(page, testInfo, "workshop");
   expect(problems).toEqual([]);
 });
 
 test("elf workshop lobby shows the start moment", async ({ page }, testInfo) => {
-  test.setTimeout(60_000);
+  test.setTimeout(150_000);
   const problems = watchProblems(page);
   await page.goto("/live/MOCK?preview=lobby");
   await expect(page.getByTestId("demo-data")).toHaveText("DEMO DATA");
   await expect(page.locator("[data-nebius-badge='true']")).toBeVisible();
+  const stage = page.getByTestId("workshop-stage");
+  await expect(stage).toHaveAttribute("data-total", "3");
+  await expect(stage).toHaveAttribute("data-played", "3", { timeout: 30_000 });
   await expect(page.getByTestId("start-game")).toHaveText(/start the game/i);
   await expect(page.getByTestId("player-count")).toContainText("03");
-  await expect(page.getByTestId("player-bubble")).toHaveCount(3);
-  await expect(page.getByTestId("workshop-feed")).not.toContainText("gives to");
+  if ((await stage.getAttribute("data-mode")) !== "scene") {
+    await expect(page.getByTestId("player-bubble")).toHaveCount(3);
+  }
+  await expect(page.getByTestId("workshop-feed")).toContainText("A player joined. 3 in the workshop.");
+  await expect(page.getByTestId("workshop-feed")).not.toContainText("Matchmaker");
+  await expect(page.locator("body")).not.toContainText("gives to");
   await expect(page.locator("body")).not.toContainText("+447700900111");
-  const stage = page.getByTestId("workshop-stage");
-  const total = await stage.getAttribute("data-total");
-  await expect(stage).toHaveAttribute("data-played", total ?? "0", { timeout: 15_000 });
   await saveShot(page, testInfo, "workshop-lobby");
   expect(problems).toEqual([]);
+});
+
+test("elf workshop mid-handoff frame", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "The 3D handoff frame is desktop only.");
+  test.setTimeout(150_000);
+  await page.goto("/live/MOCK");
+  await expect(page.getByTestId("workshop-stage")).toHaveAttribute("data-mode", "scene", { timeout: 15_000 });
+  await page.locator('[data-testid="workshop-stage"][data-handoff="true"]').waitFor({ timeout: 120_000 });
+  await page.screenshot({ path: path.join(screenshotDir, "workshop-handoff-desktop.png") });
 });

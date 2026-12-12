@@ -1,4 +1,4 @@
-import { createContext, useContext, type RefObject } from "react";
+import { createContext, createRef, useContext, type RefObject } from "react";
 import { Vector3 } from "three";
 import type { WorkshopAgentId } from "../../../_lib/workshop";
 import { STATIONS, type BotState } from "./layout";
@@ -23,7 +23,8 @@ export interface SceneRuntime {
   reducedMotion: boolean;
 }
 
-export function createRuntime(overlay: RefObject<HTMLDivElement | null>, reducedMotion = false): SceneRuntime {
+export function createRuntime(reducedMotion = false): SceneRuntime {
+  const overlay = createRef<HTMLDivElement>();
   const bots = {} as Record<WorkshopAgentId, Vector3>;
   const botStates = {} as Record<WorkshopAgentId, BotState>;
   for (const station of Object.values(STATIONS)) {
@@ -47,4 +48,16 @@ export function useSceneRuntime(): SceneRuntime {
   const runtime = useContext(SceneRuntimeContext);
   if (!runtime) throw new Error("useSceneRuntime must be used inside WorkshopScene");
   return runtime;
+}
+
+/** Sends a gust through the snow for a new beat. Snow decays it. */
+export function kickGust(runtime: SceneRuntime, seq: number): void {
+  runtime.gust.value = 1;
+  const angle = (seq * 2.399) % (Math.PI * 2);
+  runtime.gust.dir.set(Math.cos(angle), 0, Math.sin(angle) * 0.4).normalize();
+}
+
+/** Points drei Html portals at the DOM overlay laid over the canvas. */
+export function attachOverlay(runtime: SceneRuntime, element: HTMLDivElement | null): void {
+  (runtime.overlay as { current: HTMLDivElement | null }).current = element;
 }

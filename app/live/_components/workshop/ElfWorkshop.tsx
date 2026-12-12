@@ -1,25 +1,52 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Image from "next/image";
-import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { formatTime, padCount } from "../../_lib/format";
-import type { PublicLiveView } from "../../_lib/public-view";
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  beatDuration,
-  handoffBetween,
-  playerInitials,
-  workshopAgent,
-  workshopPresentation,
-  type WorkshopEvent,
-  type WorkshopPresentation
-} from "../../_lib/workshop";
+  isLobbyState,
+  SCENE_BEAT_MS,
+  sceneBeats,
+  sceneSnapshot,
+  TIMELINE_BEAT_MS,
+  type SceneBeat,
+  type SceneSnapshot
+} from "../../_lib/beats";
+import type { PublicLiveView } from "../../_lib/public-view";
+import { workshopAgent, workshopPresentation, type WorkshopPresentation } from "../../_lib/workshop";
+import { SideCard } from "./SideCard";
+import { Workshop2D } from "./Workshop2D";
+import type { WorkshopSceneProps } from "./WorkshopScene";
 import styles from "./workshop.module.css";
 
-const WorkshopScene = dynamic(() => import("./WorkshopScene"), {
-  ssr: false,
-  loading: () => <p className={styles.rest}>Opening the workshop</p>
-});
+/** Wait before the first beat, so the stage settles before anything moves. */
+const FIRST_BEAT_MS = 500;
+/** How long the 2D stage shows the carried gift on a handoff. */
+const HANDOFF_2D_MS = 450;
+
+function ScenePlaceholder() {
+  return (
+    <div className={styles.placeholder}>
+      <p>Opening the workshop</p>
+    </div>
+  );
+}
+
+// three.js stays in this async chunk. The wrapper reports when the scene has mounted,
+// so beats do not play behind the placeholder.
+const LoadedScene = dynamic(
+  () =>
+    import("./WorkshopScene").then((mod) => {
+      const Scene = mod.default;
+      function ReadyScene({ onReady, ...props }: WorkshopSceneProps & { onReady: () => void }) {
+        useEffect(() => {
+          onReady();
+        }, [onReady]);
+        return <Scene {...props} />;
+      }
+      return ReadyScene;
+    }),
+  { ssr: false, loading: () => <ScenePlaceholder /> }
+);
 
 class SceneBoundary extends Component<{ children: ReactNode; onFail: () => void }, { failed: boolean }> {
   state = { failed: false };
@@ -38,64 +65,52 @@ class SceneBoundary extends Component<{ children: ReactNode; onFail: () => void 
   }
 }
 
-function Timeline({
-  active,
-  showMotion
-}: {
-  active: WorkshopEvent | null;
-  showMotion: boolean;
-}) {
-  return (
-    <div>
-      <div className={styles.roster}>
-        {["santa", "interviewer", "giftscout", "matchmaker", "treasurer"].map((id) => {
-          const agent = workshopAgent(id as WorkshopEvent["agent"]);
-          const on = active?.agent === agent.id;
-          return (
-            <div
-              key={agent.id}
-              className={styles.agent}
-              style={on ? { borderColor: agent.color } : undefined}
-              data-active={on ? "true" : "false"}
-            >
-              <Image src={agent.avatar} alt="" width={36} height={36} className={styles.avatar} />
-              <span>
-                <strong>{agent.name}</strong>
-                <span className={styles.duty}>{agent.duty}</span>
-              </span>
-            </div>
-          );
-        })}
-      </div>
-      {active?.kind === "search" ? <div className={styles.scan} aria-hidden="true" /> : null}
-      {active?.kind === "draw" ? (
-        <div className={showMotion ? `${styles.cards} ${styles.cardsShuffle}` : styles.cards} aria-hidden="true">
-          {Array.from({ length: 5 }, (_, index) => (
-            <span key={index} className={styles.blank} />
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
+/** Same JSON, same object: SSE sends a fresh view every 2s and the scene should not restart a beat for it. */
+function useStable<T>(value: T): T {
+  const key = JSON.stringify(value);
+  return useMemo(() => JSON.parse(key) as T, [key]);
 }
 
-export function ElfWorkshop({ view, lobbyPreview = false }: { view: PublicLiveView; lobbyPreview?: boolean }) {
-  const lobby = lobbyPreview || view.game.state === "DRAFT" || view.game.state === "OPEN";
-  const players = view.players.filter((player) => player.state !== "LEFT");
-  const events = useMemo(
-    () => (lobby ? view.workshop.filter((event) => event.kind === "join") : view.workshop),
-    [lobby, view.workshop]
+export function ElfWorkshop({
+  view,
+  lobbyPreview = false,
+  children
+}: {
+  view: PublicLiveView;
+  lobbyPreview?: boolean;
+  /** Floating moments placed over the stage by the page (e.g. the Guardian block toast). */
+  children?: ReactNode;
+}) {
+  const lobby = lobbyPreview || isLobbyState(view.game.state);
+  // In the lobby only joins play, and nothing past the lobby is shown.
+  const sceneView = useMemo<PublicLiveView>(
+    () =>
+      lobby
+        ? {
+            ...view,
+            game: { ...view.game, state: lobbyPreview ? "OPEN" : view.game.state },
+            revealed: false,
+            pairs: null
+          }
+        : view,
+    [lobby, lobbyPreview, view]
   );
-  const eventKey = events.map((event) => event.id).join("|");
-  const played = useRef(new Set<string>());
-  const [presentation, setPresentation] = useState<WorkshopPresentation>("timeline");
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [playedCount, setPlayedCount] = useState(0);
-  const demo = view.mock || view.game.isDemo;
-  const canStart = lobby && players.length >= 3;
+  const events = lobby ? view.workshop.filter((event) => event.kind === "join") : view.workshop;
+  const beats = useStable<SceneBeat[]>(sceneBeats(events, sceneView));
+
+  const [presentation, setPresentation] = useState<WorkshopPresentation | null>(null);
+  const [sceneReady, setSceneReady] = useState(false);
+  const [playedIds, setPlayedIds] = useState<string[]>([]);
+  const [sceneHandoff, setSceneHandoff] = useState(false);
+  const [flatHandoff, setFlatHandoff] = useState(false);
+  const sceneFailed = useRef(false);
+  const lastBeatAt = useRef(0);
 
   useEffect(() => {
-    const apply = () => setPresentation(workshopPresentation());
+    const apply = () => {
+      const next = workshopPresentation();
+      setPresentation(next === "scene" && sceneFailed.current ? "timeline" : next);
+    };
     apply();
     const narrow = window.matchMedia("(max-width: 767px)");
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -107,120 +122,113 @@ export function ElfWorkshop({ view, lobbyPreview = false }: { view: PublicLiveVi
     };
   }, []);
 
+  const playedSet = useMemo(() => new Set(playedIds), [playedIds]);
+  const played = useMemo(() => beats.filter((beat) => playedSet.has(beat.id)), [beats, playedSet]);
+  const currentId = playedIds.at(-1) ?? null;
+  const current = beats.find((beat) => beat.id === currentId) ?? null;
+
+  // Plays one beat at a time. New beats from SSE queue behind the current one.
   useEffect(() => {
-    if (presentation === "still" || events.every((event) => played.current.has(event.id))) {
-      for (const event of events) played.current.add(event.id);
-      const last = events.at(-1)?.id ?? null;
-      const timer = window.setTimeout(() => {
-        setCursor(last);
-        setPlayedCount(events.length);
-      }, 0);
+    if (!presentation) return;
+    if (presentation === "scene" && !sceneReady) return;
+    const next = beats.find((beat) => !playedSet.has(beat.id));
+    if (!next) return;
+    if (presentation === "still") {
+      const timer = window.setTimeout(() => setPlayedIds(beats.map((beat) => beat.id)), 0);
       return () => window.clearTimeout(timer);
     }
-    const unseen = events.filter((event) => !played.current.has(event.id));
-    let index = 0;
-    let timer = 0;
-    const step = () => {
-      const event = unseen[index];
-      if (!event) return;
-      played.current.add(event.id);
-      setCursor(event.id);
-      setPlayedCount(played.current.size);
-      index += 1;
-      if (index < unseen.length) {
-        timer = window.setTimeout(step, beatDuration(event.kind));
-      }
-    };
-    timer = window.setTimeout(step, 220);
+    const hold = current ? (presentation === "scene" ? SCENE_BEAT_MS[current.kind] : TIMELINE_BEAT_MS) : FIRST_BEAT_MS;
+    const wait = current ? Math.max(0, hold - (performance.now() - lastBeatAt.current)) : hold;
+    const timer = window.setTimeout(() => {
+      lastBeatAt.current = performance.now();
+      setPlayedIds((ids) => (ids.includes(next.id) ? ids : [...ids, next.id]));
+      if (presentation === "timeline" && next.handoffFrom) setFlatHandoff(true);
+    }, wait);
     return () => window.clearTimeout(timer);
-  }, [presentation, eventKey, events]);
+  }, [beats, playedSet, current, presentation, sceneReady]);
 
-  const cursorIndex = events.findIndex((event) => event.id === cursor);
-  const active = cursorIndex >= 0 ? (events[cursorIndex] ?? null) : null;
-  const previous = cursorIndex > 0 ? (events[cursorIndex - 1] ?? null) : null;
-  const handoff = handoffBetween(previous, active);
-  const speaking = active ? workshopAgent(active.agent) : null;
+  useEffect(() => {
+    if (!flatHandoff) return;
+    const timer = window.setTimeout(() => setFlatHandoff(false), HANDOFF_2D_MS);
+    return () => window.clearTimeout(timer);
+  }, [flatHandoff]);
+
+  const snapshot = useStable<SceneSnapshot>(sceneSnapshot(sceneView, played));
+  const onReady = useCallback(() => setSceneReady(true), []);
+  const onHandoff = useCallback((active: boolean) => setSceneHandoff(active), []);
+  const onFail = useCallback(() => {
+    sceneFailed.current = true;
+    setSceneHandoff(false);
+    setPresentation("timeline");
+  }, []);
+
+  const mode = presentation ?? "loading";
+  const handoff = presentation === "scene" ? sceneHandoff : presentation === "timeline" && flatHandoff;
+  const demo = view.mock || view.game.isDemo;
+  const joined = view.players.filter((player) => player.state !== "LEFT");
+  const speaker = current ? workshopAgent(current.agent) : null;
+  const caption = current && speaker ? `${speaker.name}: ${current.summary}` : "";
 
   return (
-    <section className={styles.workshop} aria-label="Elf workshop" data-testid="elf-workshop">
-      {demo ? (
-        <p className={styles.demo} data-testid="demo-data">
-          DEMO DATA
-        </p>
-      ) : null}
-      <div className={styles.layout}>
-        <div className={styles.stage}>
-          <div className={styles.heading}>
-            <h2>Elf workshop</h2>
-            <p className={styles.count} data-testid="player-count">
-              {padCount(players.length)}
-              <span>{players.length === 1 ? "player" : "players"}</span>
-            </p>
+    <div className={styles.workshop} data-testid="elf-workshop">
+      <section
+        className={styles.stage}
+        aria-label={`Elf workshop. ${snapshot.phase}.`}
+        data-testid="workshop-stage"
+        data-mode={mode}
+        data-played={played.length}
+        data-total={beats.length}
+        data-kind={current?.kind ?? ""}
+        data-handoff={handoff ? "true" : "false"}
+      >
+        {presentation === "scene" ? (
+          <SceneBoundary onFail={onFail}>
+            <div className={styles.canvas} aria-hidden="true">
+              <LoadedScene beat={current} snapshot={snapshot} onHandoff={onHandoff} onReady={onReady} />
+            </div>
+          </SceneBoundary>
+        ) : presentation ? (
+          <div className={styles.flat}>
+            <Workshop2D beat={current} snapshot={snapshot} still={presentation === "still"} handoff={handoff} />
           </div>
-          <ul className={styles.bubbles}>
-            {players.map((player) => (
-              <li key={player.id} className={styles.bubble} data-testid="player-bubble">
-                <span className={styles.mark}>{playerInitials(player.label)}</span>
-                <span className={styles.bubbleName}>{player.label}</span>
-              </li>
-            ))}
-          </ul>
-          {canStart ? (
+        ) : (
+          <ScenePlaceholder />
+        )}
+
+        {demo ? (
+          <p className={styles.demo} data-testid="demo-data">
+            DEMO DATA
+          </p>
+        ) : null}
+
+        {lobby ? (
+          snapshot.players.length >= 3 ? (
             <p className={styles.start} data-testid="start-game" role="status">
               Start the game
             </p>
-          ) : null}
-          {lobby && players.length < 3 ? <p className={styles.hostLine}>Waiting for players to text JOIN.</p> : null}
-          <div
-            className={styles.viewport}
-            data-testid="workshop-stage"
-            data-mode={presentation}
-            data-played={playedCount}
-            data-total={events.length}
-            data-kind={active?.kind ?? ""}
-          >
-            {presentation === "scene" ? (
-              <SceneBoundary onFail={() => setPresentation("timeline")}>
-                <div className={styles.canvas} aria-hidden="true">
-                  <WorkshopScene active={active} handoff={handoff} playerCount={players.length} />
-                </div>
-              </SceneBoundary>
-            ) : (
-              <Timeline active={active} showMotion={presentation === "timeline"} />
-            )}
-          </div>
-          {active && speaking ? (
-            <div className={styles.speech} data-testid="workshop-speech" style={{ borderLeftColor: speaking.color }}>
-              <Image src={speaking.avatar} alt="" width={36} height={36} className={styles.avatar} />
-              <p>
-                <span className={styles.who}>{speaking.name}</span>
-                {active.summary}
-              </p>
-            </div>
-          ) : null}
-        </div>
-        <aside className={styles.log} aria-label="Workshop activity" data-testid="workshop-feed">
-          <h2>Workshop</h2>
-          {events.length === 0 ? <p className={styles.rest}>0 events</p> : null}
-          <ol className={styles.feed}>
-            {events.map((event) => {
-              const agent = workshopAgent(event.agent);
-              return (
-                <li key={event.id} className={styles.row} data-testid="workshop-beat" data-kind={event.kind}>
-                  <Image src={agent.avatar} alt="" width={36} height={36} className={styles.avatar} />
-                  <div>
-                    <time className={styles.when} dateTime={event.at}>
-                      {formatTime(event.at, "UTC")} UTC
-                    </time>
-                    <span className={styles.who}>{agent.name}</span>
-                    <p className={styles.summary}>{event.summary}</p>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        </aside>
-      </div>
-    </section>
+          ) : (
+            <p className={styles.waiting} role="status">
+              Waiting for players to text JOIN.
+            </p>
+          )
+        ) : null}
+
+        {children}
+      </section>
+
+      <SideCard
+        code={view.game.code}
+        playerCount={joined.length}
+        players={view.players}
+        phase={snapshot.phase}
+        leaksBlocked={view.leaksBlocked}
+        played={played}
+        replies={view.feed.map((item) => ({ id: item.id, at: item.at }))}
+      />
+
+      <p className={styles.srOnly} aria-live="polite" data-testid="workshop-caption">
+        {caption}
+      </p>
+    </div>
   );
 }

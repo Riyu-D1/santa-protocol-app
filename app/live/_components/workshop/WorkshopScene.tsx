@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
 import type { SceneBeat, SceneSnapshot } from "../../_lib/beats";
@@ -8,7 +8,7 @@ import { Beats } from "./scene/Beats";
 import { Cast } from "./scene/Cast";
 import { Environment } from "./scene/Environment";
 import { CAMERA_FOV, CAMERA_HOME, CAMERA_TARGET, PALETTE } from "./scene/layout";
-import { createRuntime, SceneRuntimeContext } from "./scene/runtime";
+import { attachOverlay, createRuntime, kickGust, SceneRuntimeContext } from "./scene/runtime";
 import { Snow } from "./scene/Snow";
 
 export interface WorkshopSceneProps {
@@ -22,17 +22,24 @@ export interface WorkshopSceneProps {
  * async chunk. Owns the Canvas, the DOM overlay for drei Html, and the shared runtime.
  */
 export default function WorkshopScene({ beat, snapshot, onHandoff }: WorkshopSceneProps) {
-  const overlay = useRef<HTMLDivElement>(null);
-  const runtime = useMemo(() => createRuntime(overlay), []);
+  const [runtime] = useState(() => createRuntime());
+  const [overlayReady, setOverlayReady] = useState(false);
+
+  // Html portals need the overlay element before the scene parts mount.
+  const bindOverlay = useCallback(
+    (element: HTMLDivElement | null) => {
+      attachOverlay(runtime, element);
+      setOverlayReady(element !== null);
+    },
+    [runtime]
+  );
   const [dpr, setDpr] = useState<number | [number, number]>([1, 1.75]);
   const [lowDetail, setLowDetail] = useState(false);
 
   // Every live beat sends a gust through the snow, blowing away from the acting station.
   useEffect(() => {
     if (!beat) return;
-    runtime.gust.value = 1;
-    const angle = (beat.seq * 2.399) % (Math.PI * 2);
-    runtime.gust.dir.set(Math.cos(angle), 0, Math.sin(angle) * 0.4).normalize();
+    kickGust(runtime, beat.seq);
   }, [beat, runtime]);
 
   return (
@@ -57,14 +64,16 @@ export default function WorkshopScene({ beat, snapshot, onHandoff }: WorkshopSce
               setLowDetail(true);
             }}
           />
+          {overlayReady ? (
           <Suspense fallback={null}>
             <Environment lowDetail={lowDetail} />
             <Snow count={lowDetail ? 450 : 1100} />
             <Cast beat={beat} snapshot={snapshot} onHandoff={onHandoff} />
             <Beats beat={beat} snapshot={snapshot} />
           </Suspense>
+          ) : null}
         </Canvas>
-        <div ref={overlay} style={{ position: "absolute", inset: 0, pointerEvents: "none" }} />
+        <div ref={bindOverlay} style={{ position: "absolute", inset: 0, pointerEvents: "none" }} />
       </div>
     </SceneRuntimeContext.Provider>
   );
