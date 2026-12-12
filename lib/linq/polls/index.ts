@@ -1,10 +1,15 @@
 import { createHash } from "node:crypto";
-import { createLinqClient, type LinqClient } from "../client";
+import type { LinqClient } from "../client";
 import type { CreatePollResult } from "../../types";
+import { getMessagingProvider, type MessagingProvider, type MessagingRecipient, type SendMessagingPollInput } from "../../messaging";
 
 export interface CreatePollDependencies {
   linq?: Pick<LinqClient, "sendMessage" | "createPoll">;
+  messaging?: Pick<MessagingProvider, "sendPoll">;
   skipQuestion?: boolean;
+  gameId?: string;
+  code?: string;
+  recipients?: MessagingRecipient[];
 }
 
 function pollKey(chatId: string, question: string, options: string[]): string {
@@ -19,14 +24,29 @@ export async function createPoll(
   deps: CreatePollDependencies = {}
 ): Promise<CreatePollResult> {
   if (options.length < 2) throw new Error("A poll needs at least two options");
-  const linq = deps.linq ?? createLinqClient();
   const key = pollKey(chatId, question, options);
-
-  if (!deps.skipQuestion) {
-    await linq.sendMessage(chatId, {
-      parts: [{ type: "text", value: question }],
-      idempotency_key: `${key}:question`
-    });
-  }
-  return linq.createPoll(chatId, options, `${key}:poll`);
+  const messaging = deps.messaging ?? (deps.linq
+    ? {
+        async sendPoll(input: SendMessagingPollInput) {
+          if (input.includeQuestion !== false) {
+            await deps.linq!.sendMessage(input.chatId, {
+              parts: [{ type: "text", value: input.question }],
+              idempotency_key: `${input.idempotencyKey}:question`
+            });
+          }
+          const result = await deps.linq!.createPoll(input.chatId, input.options, `${input.idempotencyKey}:poll`);
+          return { ...result, mode: "native" as const };
+        }
+      }
+    : getMessagingProvider());
+  return messaging.sendPoll({
+    gameId: deps.gameId,
+    code: deps.code,
+    chatId,
+    recipients: deps.recipients,
+    question,
+    options,
+    includeQuestion: !deps.skipQuestion,
+    idempotencyKey: key
+  });
 }

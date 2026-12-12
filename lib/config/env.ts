@@ -8,11 +8,28 @@ const optionalPhone = z.preprocess(
   z.string().regex(/^\+[1-9]\d{1,14}$/).optional()
 );
 
+const optionalStringList = z.preprocess(emptyToUndefined, z.string().min(1).optional());
+
 export const envSchema = z.object({
+  MESSAGING_PROVIDER: z.preprocess(emptyToUndefined, z.enum(["linq", "twilio", "fake"]).optional()),
   LINQ_API_KEY: optionalString,
   LINQ_API_BASE: optionalUrl,
   LINQ_FROM_NUMBER: optionalPhone,
+  LINQ_FROM_NUMBERS: optionalStringList,
   LINQ_WEBHOOK_SECRET: optionalString,
+  TWILIO_ACCOUNT_SID: optionalString,
+  TWILIO_AUTH_TOKEN: optionalString,
+  TWILIO_FROM_NUMBER: optionalPhone,
+  TWILIO_FROM_NUMBERS: optionalStringList,
+  TWILIO_GROUP_FROM_NUMBERS: optionalStringList,
+  FAKE_FROM_NUMBER: optionalPhone,
+  FAKE_FROM_NUMBERS: optionalStringList,
+  FAKE_MESSAGING_INBOX_URL: optionalUrl,
+  FAKE_WEBHOOK_SECRET: optionalString,
+  FAKE_NATIVE_GROUPS: z.preprocess(
+    (value) => (value === "" || value === undefined ? undefined : value),
+    z.enum(["true", "false"]).optional()
+  ),
   NEBIUS_API_KEY: optionalString,
   NEBIUS_BASE_URL: optionalUrl,
   NEBIUS_VISION_MODEL: optionalString,

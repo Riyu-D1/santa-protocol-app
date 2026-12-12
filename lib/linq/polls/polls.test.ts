@@ -24,7 +24,7 @@ describe("[MOCK] createPoll", () => {
     });
 
     expect(calls).toEqual(["question", "poll"]);
-    expect(result).toEqual({ messageId: "poll-message", optionIds: ["opt-1", "opt-2"] });
+    expect(result).toEqual({ messageId: "poll-message", optionIds: ["opt-1", "opt-2"], mode: "native" });
     expect(String(sendMessage.mock.calls[0][1].idempotency_key)).toMatch(/^poll:chat-1:.*:question$/);
     expect(String(createLinqPoll.mock.calls[0][2])).toMatch(/^poll:chat-1:.*:poll$/);
   });

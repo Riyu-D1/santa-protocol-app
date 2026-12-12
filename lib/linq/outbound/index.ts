@@ -1,4 +1,4 @@
-import { createLinqClient, LinqApiError, type LinqClient, type LinqMessageContent } from "../client";
+import { LinqApiError, type LinqClient, type LinqMessageContent } from "../client";
 import { assignments, games, guardianEvents, messages, outbox, players, wishes, type DatabaseClient } from "../../db";
 import type {
   AgentName,
@@ -12,6 +12,7 @@ import type {
 } from "../../types";
 import { checkOutbound, type GuardianContext } from "../../guardian";
 import { hashText, redactText } from "../privacy";
+import { getMessagingProvider, type MessagingProvider, type MessagingRecipient } from "../../messaging";
 
 export { sendSystemText, type SystemTextDependencies, type SystemTextMessage } from "./system";
 
@@ -23,14 +24,18 @@ const maxInlineQueueWaitMs = 10_000;
 export interface OutboundDependencies {
   db?: DatabaseClient;
   linq?: Pick<LinqClient, "sendMessage">;
+  messaging?: Pick<MessagingProvider, "sendDirect" | "sendGroup">;
   guardian?: (input: GuardianInput, context: GuardianContext) => GuardianResult;
   now?: () => Date;
   flush?: boolean;
   sleep?: (milliseconds: number) => Promise<void>;
 }
 
+export type OutboundSendInput = OutboundIntent & { senderPlayerId?: string };
+
 interface OutboxPayload {
   parts: OutboundPart[];
+  senderPlayerId?: string;
   effect?: OutboundIntent["effect"];
   experience?: OutboundIntent["experience"];
   agent: AgentName;
@@ -54,17 +59,17 @@ async function resolveChat(
   gameId: string,
   chatId: string,
   db?: DatabaseClient
-): Promise<{ chatKind: "group" | "dm"; recipients: Player[] }> {
+): Promise<{ chatKind: "group" | "dm"; recipients: Player[]; gameCode?: string }> {
   const game = await games.getById(gameId, db);
   if (!game) throw new Error(`Game not found: ${gameId}`);
   const gamePlayers = await players.listByGame(gameId, db);
 
   if (game.group_chat_id === chatId) {
-    return { chatKind: "group", recipients: gamePlayers.filter((player) => player.state !== "LEFT") };
+    return { chatKind: "group", recipients: gamePlayers.filter((player) => player.state !== "LEFT"), gameCode: game.code };
   }
 
   const recipient = gamePlayers.find((player) => player.dm_chat_id === chatId);
-  return { chatKind: "dm", recipients: recipient ? [recipient] : [] };
+  return { chatKind: "dm", recipients: recipient ? [recipient] : [], gameCode: game.code };
 }
 
 async function guardianContextFor(gameId: string, db?: DatabaseClient): Promise<GuardianContext> {
@@ -190,7 +195,7 @@ function validateContentShape(intent: OutboundIntent): void {
   }
 }
 
-export async function send(intent: OutboundIntent, deps: OutboundDependencies = {}): Promise<OutboundSendResult> {
+export async function send(intent: OutboundSendInput, deps: OutboundDependencies = {}): Promise<OutboundSendResult> {
   validateContentShape(intent);
   const db = deps.db;
   const now = deps.now?.() ?? new Date();
@@ -233,6 +238,7 @@ export async function send(intent: OutboundIntent, deps: OutboundDependencies = 
   const parts = verdict.verdict === "rewrite" && verdict.safeText ? replaceTextInParts(intent.parts, verdict.safeText) : intent.parts;
   const payload: OutboxPayload = {
     parts,
+    senderPlayerId: intent.senderPlayerId,
     effect: intent.effect,
     experience: intent.experience,
     agent: intent.agent
@@ -259,7 +265,7 @@ export async function send(intent: OutboundIntent, deps: OutboundDependencies = 
   if (deps.flush === false || waitMs > maxInlineQueueWaitMs) return { status: "queued" };
   if (waitMs > 0) await (deps.sleep ?? defaultSleep)(waitMs);
 
-  const flushed = await flushOutbox({ db, linq: deps.linq, now: () => new Date(dueAt), limit: 1 });
+  const flushed = await flushOutbox({ db, linq: deps.linq, messaging: deps.messaging, now: () => new Date(dueAt), limit: 1 });
   const row = await outbox.getById(queued.message.id, db);
   const sentResult = flushed.results.find((result) => result.outboxId === queued.message.id);
   return { status: row?.status === "sent" ? "sent" : "queued", messageId: sentResult?.messageId };
@@ -269,6 +275,7 @@ function payloadFromOutbox(row: OutboxMessage): OutboxPayload {
   const payload = row.payload_json as Partial<OutboxPayload>;
   return {
     parts: Array.isArray(payload.parts) ? payload.parts : [],
+    senderPlayerId: typeof payload.senderPlayerId === "string" ? payload.senderPlayerId : undefined,
     effect: payload.effect,
     experience: payload.experience,
     agent: payload.agent ?? "system"
@@ -294,14 +301,46 @@ async function rescheduleRemaining(
   }
 }
 
+type OutboundMessaging = Pick<MessagingProvider, "sendDirect" | "sendGroup">;
+
+function legacyLinqMessaging(linq: Pick<LinqClient, "sendMessage">): OutboundMessaging {
+  const sendLegacy = async (input: Parameters<OutboundMessaging["sendDirect"]>[0]) => {
+    const content: LinqMessageContent = {
+      ...(input.experience ? {} : { parts: input.parts }),
+      effect: input.effect,
+      experience: input.experience,
+      idempotency_key: input.idempotencyKey
+    };
+    return linq.sendMessage(input.chatId ?? input.to ?? "", content);
+  };
+  return { sendDirect: sendLegacy, sendGroup: async (input) => sendLegacy(input) };
+}
+
+function providerError(error: unknown): { status?: number; retryAfterMs?: number } {
+  if (error instanceof LinqApiError) return { status: error.status, retryAfterMs: error.retryAfterMs };
+  if (typeof error === "object" && error !== null) {
+    const record = error as { status?: unknown; retryAfterMs?: unknown };
+    return {
+      status: typeof record.status === "number" ? record.status : undefined,
+      retryAfterMs: typeof record.retryAfterMs === "number" ? record.retryAfterMs : undefined
+    };
+  }
+  return {};
+}
+
+function recipientsFor(playersInChat: Player[]): MessagingRecipient[] {
+  return playersInChat.map((player) => ({ handle: player.handle, displayName: player.display_name }));
+}
+
 export async function flushOutbox(options: {
   db?: DatabaseClient;
   linq?: Pick<LinqClient, "sendMessage">;
+  messaging?: OutboundMessaging;
   now?: () => Date;
   limit?: number;
 }): Promise<{ sent: number; failed: number; rateLimited: boolean; results: Array<{ outboxId: string; messageId: string }> }> {
   const db = options.db;
-  const linq = options.linq ?? createLinqClient();
+  const messaging = options.messaging ?? (options.linq ? legacyLinqMessaging(options.linq) : getMessagingProvider());
   const now = options.now?.() ?? new Date();
   const due = await outbox.listDue(now, options.limit ?? 30, db);
   let sent = 0;
@@ -318,21 +357,35 @@ export async function flushOutbox(options: {
       break;
     }
     const payload = payloadFromOutbox(row);
-    const content: LinqMessageContent = {
-      ...(payload.experience ? {} : { parts: payload.parts }),
-      effect: payload.effect,
-      experience: payload.experience,
-      idempotency_key: row.idempotency_key
-    };
 
     let result: { messageId: string };
     try {
-      result = await linq.sendMessage(row.chat_id, content);
+      const target = await resolveChat(row.game_id, row.chat_id, db);
+      const input = {
+        gameId: row.game_id,
+        chatId: row.chat_id,
+        to: target.chatKind === "dm" ? target.recipients[0]?.handle : undefined,
+        parts: payload.experience ? [] : payload.parts,
+        effect: payload.effect,
+        experience: payload.experience,
+        idempotencyKey: row.idempotency_key
+      };
+      result = target.chatKind === "group"
+        ? await messaging.sendGroup({
+            ...input,
+            groupId: row.chat_id,
+            code: target.gameCode,
+            recipients: recipientsFor(target.recipients),
+            senderHandle: target.recipients.find((player) => player.id === payload.senderPlayerId)?.handle,
+            senderDisplayName: target.recipients.find((player) => player.id === payload.senderPlayerId)?.display_name
+          })
+        : await messaging.sendDirect(input);
     } catch (error) {
-      if (error instanceof LinqApiError && (error.status === 429 || error.status >= 500)) {
-        const backoff = error.retryAfterMs ?? Math.min(defaultRateLimitBackoffMs, 1000 * 2 ** Math.min(row.attempts, 6));
+      const provider = providerError(error);
+      if ((provider.status === 429 || (provider.status ?? 0) >= 500)) {
+        const backoff = provider.retryAfterMs ?? Math.min(defaultRateLimitBackoffMs, 1000 * 2 ** Math.min(row.attempts, 6));
         await rescheduleRemaining(due.slice(rowIndex), new Date(now.getTime() + backoff), db, true);
-        rateLimited = error.status === 429;
+        rateLimited = provider.status === 429;
       } else {
         await outbox.markFailed(row.id, db);
         failed += 1;

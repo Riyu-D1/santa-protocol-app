@@ -29,3 +29,37 @@
 ## Acceptance evidence
 
 Not yet complete.
+
+## Messaging-provider workstream — 2026-12-12
+
+### Done
+- Added provider-neutral messaging interface in `lib/messaging/provider.ts` covering direct sends, group creation/sending, polls, webhook verification and normalized inbound parsing.
+- Added adapters for Linq, Twilio and fake providers. Production Linq API use is now behind `lib/messaging/linq.ts`; existing `lib/linq` modules adapt their legacy injected test clients for backwards compatibility.
+- Added `MESSAGING_PROVIDER` selection (`linq` default, `twilio`, `fake`) and a provider-neutral webhook at `/api/messaging/webhook`.
+- Added deterministic sticky sender-number selection per game. Pool variables are comma-separated; single-number variables remain supported.
+- Added Twilio SMS/MMS support, including fan-out groups and numbered-text poll fallback.
+- Added fan-out group relaying for normalized group inbound events, with `[Santa · CODE] Name: …` prefixes and sender echo suppression.
+- Added fake in-memory provider, optional HTTP mirror via `FAKE_MESSAGING_INBOX_URL`, and local inbox inspection/clearing at `/api/messaging/fake-inbox` when `MESSAGING_PROVIDER=fake`.
+- Documented all new environment variables in `.env.example`.
+- Added unit/integration coverage for provider selection, sticky pools, Linq adaptation, Twilio parsing/signature/fan-out, fake parsing/inbox, webhook dedupe and end-to-end fan-out relay delivery.
+
+### Decisions
+- `linq` remains the default when `MESSAGING_PROVIDER` is unset so the current hackathon behavior is preserved unless deliberately switched.
+- Sticky assignment is a deterministic hash of `game.id` rather than a database column. This avoids a schema migration in this workstream and is stable while the pool composition is stable. Changing a pool can reassign later direct sends for existing games.
+- Linq sender selection happens when a native group is created; direct replies use the existing Linq chat id because the Linq API does not need a `from` for messages in an existing chat.
+- Twilio direct messages use `TWILIO_FROM_NUMBER(S)`. Inbound fan-out attribution needs dedicated `TWILIO_GROUP_FROM_NUMBERS`: the chosen group number becomes the group thread identity. Without that dedicated pool, outbound fan-out still works but inbound replies cannot be reliably distinguished as group replies versus direct messages.
+- SMS fan-out is inherently one-way threading plus application relay. Replies sent to a dedicated group number are treated as group messages; replies to the direct sender number remain direct messages.
+- The fake provider is process-local by design. Its HTTP inbox is for local development and tests, not multi-instance serverless state.
+- Numbered-text poll fallback sends a normal numbered SMS because SMS has no native poll object.
+
+### Left / known gaps
+- Numeric replies to fallback SMS polls are not yet converted into poll votes. Doing that safely needs per-player vote persistence/idempotency in the data model, which is outside this messaging-only branch.
+- Twilio webhook verification depends on the public webhook URL matching the URL Twilio signed exactly, including query string and trailing-slash normalization.
+- Fan-out group identity requires enough dedicated group numbers for concurrent games if strict one-game-per-number isolation is required; hash collisions otherwise share a thread identity.
+- Production provider registration, sender-number provisioning and US A2P 10DLC/UK sender compliance remain human launch tasks.
+
+### Verification
+- `pnpm typecheck` passed.
+- `pnpm lint` passed.
+- `pnpm test` passed: 455 tests across 66 files.
+- `pnpm build` passed.
