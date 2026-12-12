@@ -13,6 +13,7 @@ import type {
 import { checkOutbound, type GuardianContext } from "../../guardian";
 import { hashText, redactText } from "../privacy";
 import { getMessagingProvider, type MessagingProvider, type MessagingRecipient } from "../../messaging";
+import { filterSuppressed, isSuppressed } from "../../trust";
 
 export { sendSystemText, type SystemTextDependencies, type SystemTextMessage } from "./system";
 
@@ -201,10 +202,25 @@ export async function send(intent: OutboundSendInput, deps: OutboundDependencies
   const now = deps.now?.() ?? new Date();
   const guardian = deps.guardian ?? checkOutbound;
   const originalText = textFromParts(intent.parts);
-  const [{ chatKind, recipients }, context] = await Promise.all([
+  const [{ chatKind, recipients: rawRecipients }, context] = await Promise.all([
     resolveChat(intent.gameId, intent.chatId, db),
     guardianContextFor(intent.gameId, db)
   ]);
+
+  // Trust enforcement: never message a suppressed (opted-out) number in a DM.
+  // Group delivery is provider-side fanout, so group enforcement relies on the
+  // sender being marked LEFT on opt-out; DM enforcement is exact.
+  const recipients = await filterSuppressed(rawRecipients, db);
+  if (chatKind === "dm" && rawRecipients.length === 1 && recipients.length === 0) {
+    const suppressionVerdict: GuardianResult = {
+      verdict: "block",
+      ruleId: "T1",
+      reason: "Recipient is on the suppression list (opted out)"
+    };
+    await recordGuardianEvent(intent, suppressionVerdict, originalText, db);
+    await recordBlockedMessage(intent, originalText, db);
+    return { status: "blocked" };
+  }
 
   let verdict: GuardianResult;
   if (recipients.length === 0 || (chatKind === "dm" && recipients.length !== 1)) {
@@ -356,6 +372,18 @@ export async function flushOutbox(options: {
       rateLimited = true;
       break;
     }
+    // Delivery-time suppression check: a player who opted out after the
+    // message was queued must not receive it. DM rows only — group rows are
+    // provider-side fanout and protected by the player being LEFT.
+    const recipient = (await players.listByGame(row.game_id, db)).find(
+      (candidate) => candidate.dm_chat_id === row.chat_id
+    );
+    if (recipient && (await isSuppressed(recipient.handle, db))) {
+      await outbox.markFailed(row.id, db, { permanent: true, now });
+      failed += 1;
+      continue;
+    }
+
     const payload = payloadFromOutbox(row);
 
     let result: { messageId: string };

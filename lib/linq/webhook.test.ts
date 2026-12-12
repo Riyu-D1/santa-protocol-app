@@ -392,6 +392,10 @@ describe("[MOCK] POST /api/linq/webhook processing", () => {
       void _intent;
       return { status: "sent" as const, messageId: "stop-out" };
     });
+    const systemTextSend = vi.fn(async (input: { chatId: string; text: string; idempotencyKey: string }) => {
+      void input;
+      return { messageId: "system-stop" };
+    });
 
     const result = await handleLinqWebhook(rawBody, signedHeaders(rawBody, "evt-stop-1"), {
       secret,
@@ -399,13 +403,17 @@ describe("[MOCK] POST /api/linq/webhook processing", () => {
       processInline: true,
       track: vi.fn(),
       outboundSend,
+      systemTextSend,
       conductor: vi.fn(async () => undefined)
     });
 
     expect(result.status).toBe(200);
     expect(db.rows("players").find((row) => row.id === player.id)?.state).toBe("LEFT");
-    expect(outboundSend).toHaveBeenCalledTimes(1);
-    expect(String(outboundSend.mock.calls[0][0].parts[0].value)).toContain("No more Santa Protocol messages");
+    // The trust layer handles STOP globally: one carrier-style confirmation via
+    // the system text path, nothing through the game outbox.
+    expect(systemTextSend).toHaveBeenCalledTimes(1);
+    expect(String(systemTextSend.mock.calls[0][0].text)).toMatch(/opted out/i);
+    expect(outboundSend).not.toHaveBeenCalled();
   });
 
 
@@ -450,6 +458,178 @@ describe("[MOCK] POST /api/linq/webhook processing", () => {
     expect(outboundSend).toHaveBeenCalledTimes(1);
     expect(outboundSend.mock.calls[0][0].chatId).toBe("dm-chat-1");
     expect(conductor).not.toHaveBeenCalled();
+  });
+
+  it("answers HELP with the help text and touches nothing else", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const payload = inboundJoinPayload("evt-help-1");
+    payload.data.parts = [{ type: "text", value: "HELP" }];
+    const rawBody = JSON.stringify(payload);
+    const systemTextSend = vi.fn(async (input: { chatId: string; text: string; idempotencyKey: string }) => {
+      void input;
+      return { messageId: "system-help" };
+    });
+    const conductor = vi.fn(async () => undefined);
+
+    const result = await handleLinqWebhook(rawBody, signedHeaders(rawBody, "evt-help-1"), {
+      secret,
+      db,
+      processInline: true,
+      track: vi.fn(),
+      systemTextSend,
+      outboundSend: vi.fn(async () => ({ status: "sent" as const })),
+      conductor
+    });
+
+    expect(result.status).toBe(200);
+    expect(systemTextSend).toHaveBeenCalledTimes(1);
+    expect(systemTextSend.mock.calls[0][0].text).toMatch(/DELETE ME/);
+    expect(conductor).not.toHaveBeenCalled();
+    expect(db.rows("players")).toHaveLength(0);
+  });
+
+  it("DELETE ME erases the player's personal data and suppresses the number", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create({ code: "TEST", name: "MOCK webhook game", state: "OPEN" }, db);
+    const player = await players.create(
+      {
+        game_id: game.id,
+        handle: "+15550000001",
+        display_name: "Mock Player",
+        dm_chat_id: "dm-chat-1",
+        state: "CONSENTED",
+        joined_via: "manual"
+      },
+      db
+    );
+    const payload = inboundJoinPayload("evt-delete-me-1");
+    payload.data.parts = [{ type: "text", value: "DELETE ME" }];
+    const rawBody = JSON.stringify(payload);
+    const systemTextSend = vi.fn(async (input: { chatId: string; text: string; idempotencyKey: string }) => {
+      void input;
+      return { messageId: "system-delete" };
+    });
+
+    const result = await handleLinqWebhook(rawBody, signedHeaders(rawBody, "evt-delete-me-1"), {
+      secret,
+      db,
+      processInline: true,
+      track: vi.fn(),
+      systemTextSend,
+      outboundSend: vi.fn(async () => ({ status: "sent" as const })),
+      conductor: vi.fn(async () => undefined)
+    });
+
+    expect(result.status).toBe(200);
+    expect(systemTextSend).toHaveBeenCalledTimes(1);
+    expect(systemTextSend.mock.calls[0][0].text).toMatch(/erased/i);
+    const erased = db.rows("players").find((row) => row.id === player.id);
+    expect(String(erased?.handle)).toMatch(/^deleted:/);
+    expect(erased?.display_name).toBe("Deleted user");
+    expect(erased?.dm_chat_id).toBeNull();
+    expect(db.rows("suppression_list")).toHaveLength(1);
+    expect(JSON.stringify(db.rows("suppression_list"))).not.toContain("5550000001");
+    expect(db.rows("deletion_requests")).toHaveLength(1);
+  });
+
+  it("after STOP, outbound DM sends to the suppressed player are blocked", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create({ code: "TEST", name: "MOCK webhook game", state: "OPEN" }, db);
+    const player = await players.create(
+      {
+        game_id: game.id,
+        handle: "+15550000001",
+        display_name: "Mock Player",
+        dm_chat_id: "dm-chat-1",
+        state: "CONSENTED",
+        joined_via: "manual"
+      },
+      db
+    );
+    const { addSuppression } = await import("../trust");
+    await addSuppression("+15550000001", "keyword_stop", db);
+    const { send } = await import("./outbound");
+
+    const result = await send(
+      {
+        gameId: game.id,
+        chatId: "dm-chat-1",
+        parts: [{ type: "text", value: "hello again" }],
+        idempotencyKey: "test-suppression-block",
+        agent: "conductor"
+      },
+      { db }
+    );
+
+    expect(result.status).toBe("blocked");
+    expect(db.rows("outbox")).toHaveLength(0);
+    void player;
+  });
+
+  it("a suppressed number gets total silence until START, even for JOIN", async () => {
+    const db = new MockMemoryDatabaseClient();
+    await games.create({ code: "TEST", name: "MOCK webhook game", state: "OPEN" }, db);
+    const { addSuppression, removeSuppression } = await import("../trust");
+    await addSuppression("+15550000001", "keyword_stop", db);
+    const payload = inboundJoinPayload("evt-suppressed-join");
+    const rawBody = JSON.stringify(payload);
+    const outboundSend = vi.fn(async () => ({ status: "sent" as const }));
+    const systemTextSend = vi.fn(async () => ({ messageId: "sys" }));
+    const conductor = vi.fn(async () => undefined);
+
+    const result = await handleLinqWebhook(rawBody, signedHeaders(rawBody, "evt-suppressed-join"), {
+      secret,
+      db,
+      processInline: true,
+      track: vi.fn(),
+      outboundSend,
+      systemTextSend,
+      conductor
+    });
+
+    expect(result.status).toBe(200);
+    expect(outboundSend).not.toHaveBeenCalled();
+    expect(systemTextSend).not.toHaveBeenCalled();
+    expect(conductor).not.toHaveBeenCalled();
+    expect(db.rows("players")).toHaveLength(0);
+    void removeSuppression;
+  });
+
+  it("flushOutbox drops a queued DM when the recipient opted out after queueing", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create({ code: "TEST", name: "MOCK webhook game", state: "OPEN" }, db);
+    await players.create(
+      {
+        game_id: game.id,
+        handle: "+15550000001",
+        display_name: "Mock Player",
+        dm_chat_id: "dm-chat-1",
+        state: "CONSENTED",
+        joined_via: "manual"
+      },
+      db
+    );
+    const { addSuppression } = await import("../trust");
+    const { outbox } = await import("../db");
+    await outbox.enqueue(
+      {
+        game_id: game.id,
+        chat_id: "dm-chat-1",
+        payload_json: { parts: [{ type: "text", value: "queued before opt-out" }], agent: "conductor" },
+        idempotency_key: "test-flush-suppression",
+        not_before: new Date(Date.now() - 1000).toISOString()
+      },
+      db
+    );
+    await addSuppression("+15550000001", "keyword_stop", db);
+    const { flushOutbox } = await import("./outbound");
+    const linqSend = vi.fn(async () => ({ messageId: "should-never-send" }));
+
+    const result = await flushOutbox({ db, linq: { sendMessage: linqSend }, limit: 5 });
+
+    expect(linqSend).not.toHaveBeenCalled();
+    expect(result.sent).toBe(0);
+    expect(db.rows("outbox")[0]?.status).toBe("dead");
   });
 
 });

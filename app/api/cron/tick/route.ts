@@ -4,6 +4,7 @@ import { flushOutbox } from "@/lib/linq/outbound";
 import { runDueJobs } from "@/lib/jobs";
 import "@/lib/jobs/handlers";
 import { reprocessStaleWebhookEvents } from "@/lib/linq/reaper";
+import { purgeExpiredPersonalData } from "@/lib/trust";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,12 +17,16 @@ export async function GET(request: Request) {
   }
 
   // Cron is only the sweep backstop: everything here also runs event-driven.
-  const [closedPolls, recoveredOpenGames, outbox, jobs, webhookReaper] = await Promise.all([
+  const [closedPolls, recoveredOpenGames, outbox, jobs, webhookReaper, purge] = await Promise.all([
     closeDuePolls(),
     recoverOpenGames(),
     flushOutbox({ limit: 30 }),
     runDueJobs(),
-    reprocessStaleWebhookEvents()
+    reprocessStaleWebhookEvents(),
+    purgeExpiredPersonalData().catch((error) => {
+      console.error("[trust] purge sweep failed", { error: error instanceof Error ? error.name : "unknown" });
+      return null;
+    })
   ]);
-  return NextResponse.json({ ok: true, closedPolls, recoveredOpenGames, outbox, jobs, webhookReaper });
+  return NextResponse.json({ ok: true, closedPolls, recoveredOpenGames, outbox, jobs, webhookReaper, purge });
 }

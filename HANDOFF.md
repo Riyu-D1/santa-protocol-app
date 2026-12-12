@@ -113,3 +113,7 @@ No schema or env changes. Two public routes are added for the invite slice: `/j/
 - The SMS href keeps the existing `sms:<E.164>?&body=<urlencoded>` compromise: Android reads `?body=` and iOS reads `&body=`. It still needs verification on physical demo phones.
 - `/j/[code]` offers the JOIN action only while the game is `OPEN` or `POLLING`; `LOCKED` and later states show that joining is closed. This is presentation-layer protection only: W1's `handleJoin` still accepts a manually typed coded JOIN after lock and should enforce the same state gate server-side.
 - The contact-card link is rendered only when a valid Santa line is configured, matching the `/api/contact.vcf` fallback order (`LINQ_FROM_NUMBER`, then `NEXT_PUBLIC_JOIN_NUMBER`). The automatic Messages open is best-effort and the visible button remains the reliable path on physical phones.
+
+## Trust/safety workstream → messaging/provider workstream
+
+When the SMS fan-out provider adapter lands, it MUST filter per-recipient through `filterSuppressed` (lib/trust) before relaying — iMessage group delivery currently relies on opted-out players being marked LEFT, which does not exist in emulated fan-out groups. Provider `parseInbound` implementations should route keyword texts (STOP/START/HELP/DELETE ME) through `handleTrustKeyword` exactly like lib/linq/processor.ts does. All of this is documented in PROGRESS.md.

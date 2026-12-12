@@ -261,7 +261,7 @@ describe("[MOCK] zero-signup inbound JOIN", () => {
 
   it("still honours STOP after a zero-signup join", async () => {
     const db = new MockMemoryDatabaseClient();
-    const { deps, outboundSend } = mockProcessorDeps(db);
+    const { deps, outboundSend, systemTextSend } = mockProcessorDeps(db);
 
     await processWebhookPayload(
       inboundPayload({ eventId: "evt-zero-before-stop", messageId: "msg-zero-before-stop", text: "JOIN" }),
@@ -275,8 +275,11 @@ describe("[MOCK] zero-signup inbound JOIN", () => {
 
     const roster = await players.listByGame(game.id, db);
     expect(roster[0].state).toBe("LEFT");
-    expect(outboundSend).toHaveBeenCalledTimes(2);
-    expect(String(outboundSend.mock.calls[1][0].parts[0].value)).toBe(copy.stopped);
+    // The trust layer consumes STOP globally: the farewell goes through the
+    // system text path, not the game outbox.
+    expect(outboundSend).toHaveBeenCalledTimes(1);
+    expect(systemTextSend).toHaveBeenCalledTimes(1);
+    expect(systemTextSend.mock.calls[0][0].text).toMatch(/opted out/i);
   });
 
   it("sends a configured live-board link only as the follow-up after the no-link welcome", async () => {
