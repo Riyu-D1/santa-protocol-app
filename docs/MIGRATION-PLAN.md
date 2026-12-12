@@ -17,7 +17,7 @@ Old `OPEN` maps to `OPEN` when no assignments exist. Old `POLLING`, `LOCKED`, `D
 
 ## Reversibility
 
-The down migration must relax the new state constraint back to the old enum, map `FINISHED` to `CLOSED` and `DRAWN` to `DRAWN`, preserve assignments, and drop only additive constraints/indexes. Data columns and tables may be retained in a first rollback to avoid data loss; destructive drops require explicit human approval.
+Before `20261213101000_ws_a_state_mapping.sql`, `20261213100500_ws_a_state_backup.sql` copies every existing `games.id`/`state` pair into `games_state_pre_public_v1_backup` (RLS enabled, no public policies). The down migration in `supabase/rollback/20261213101000_ws_a_state_mapping_down.sql` relaxes the state constraint back to the old enum, restores each backed-up state exactly, and maps only post-migration rows without a backup to the closest legacy terminal state (`FINISHED`/`CANCELLED` to `CLOSED`). Data columns and tables are retained in a first rollback to avoid data loss; destructive drops require explicit human approval. After production verification, the human may drop the backup table as a separate cleanup migration.
 
 ## Production application
 
