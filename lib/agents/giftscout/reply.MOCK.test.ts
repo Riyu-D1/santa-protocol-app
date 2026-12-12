@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { composeGiftScoutMessage } from "./message";
 import {
   clearReplyTelemetry,
@@ -6,6 +6,19 @@ import {
   lastReplyTelemetry,
   NEBIUS_REPLY_TIMEOUT_MS
 } from "./reply";
+
+// MOCK: lib/ai.reply is live and would call OpenAI with the MOCK key.
+// Throwing NotImplemented keeps these tests on the injected fetch client.
+vi.mock("../../ai", async () => {
+  const { NotImplementedError } = await import("../../types");
+  return {
+    reply(): Promise<never> {
+      throw new NotImplementedError("lib/ai", "reply");
+    }
+  };
+});
+
+const realFetch = globalThis.fetch;
 
 const ideas = [
   { title: "Wool socks", est_price_minor: 1200, currency: "gbp" },
@@ -38,9 +51,16 @@ function jsonResponse(content: string, promptTokens: number, completionTokens: n
 }
 
 describe("Gift Scout Nebius reply", () => {
+  beforeEach(() => {
+    globalThis.fetch = async () => {
+      throw new Error("MOCK reply tests must not call the network");
+    };
+  });
+
   afterEach(() => {
     restoreEnv();
     clearReplyTelemetry();
+    globalThis.fetch = realFetch;
   });
 
   it("uses Nebius NEBIUS_MODEL_ID and records telemetry from the response", async () => {
