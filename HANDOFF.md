@@ -30,6 +30,12 @@ Shared UUID-table helpers exported from `lib/db/` have `create`, `createMany`, `
 
 - `app/page.tsx` is only the W0 placeholder and is explicitly yours to replace.
 - Folder placeholders exist for the web surfaces owned by W5.
+- Admin (`b/w5-admin`) keeps its own tokens in `app/admin/admin.module.css` under the DESIGN.md names (`--red`, `--red-deep`, `--snow`, `--paper`, `--ink`, `--night`, `--night-card`, `--night-line`, `--grey`, `--grey-light`, `--line`, `--ok`). `tailwind.config.ts` still has no `--grey`, `--grey-light`, or Doto/Geist tokens. Landing owns that file, so admin did not edit it. Fonts are loaded with `next/font/google` in `app/admin/layout.tsx`.
+- `POST /api/demo/start` needs `Authorization: Bearer <ADMIN_TOKEN>` (or `x-admin-token`) and `DEMO_MODE=true`. Body `{ "name"?: string }` creates an `is_demo` game in `OPEN` with currency `usd`.
+- Admin calls Part A in process. `POST /api/demo/leak` is mounted (W2) and is invoked directly; the result is labelled `MOCK` and the flash shows only the verdict and rule id, never the leak text. `POST /api/demo/advance` is still not mounted. Until it is, `app/admin/part-a.ts` uses a labelled `STUB` that moves one demo game forward by one state. Both calls send `{ gameId, code }` and the bearer token when they go over HTTP.
+- Marking payments paid is `MOCK`: while `DEMO_MODE=true`, requested rows on `is_demo` games are updated to `succeeded`. No money moves.
+- Outside-user and referral counts use `lib/db` helpers only. There is no single helper for `is_outside_user`, so admin lists every game state and then each game's players. A count helper would be a W0 follow-up. Referral counts are games with `referred_by_game_id` set, plus distinct source games. Both show 0 when the database has none.
+- The Nebius badge in `prompts/B/W5.md` belongs on `/live`. This admin slice does not render it.
 
 ## Deployment
 
