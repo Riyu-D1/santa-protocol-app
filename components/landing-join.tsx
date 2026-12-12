@@ -21,14 +21,14 @@ export function LandingJoin({ smsHref, qrDataUrl, maskedNumber, referralName }: 
               data-testid="join-link"
               className="landing-cta inline-flex min-h-12 items-center justify-center rounded-full bg-red-signal px-6 text-base font-medium text-snow"
             >
-              Text JOIN to start
+              Text JOIN to Santa
             </a>
           ) : (
             <p
               className="landing-cta inline-flex min-h-12 items-center justify-center rounded-full bg-red-signal px-6 text-base font-medium text-snow"
               role="note"
             >
-              Text JOIN to start
+              Text JOIN to Santa
             </p>
           )}
           <p className="mt-4 max-w-md text-base leading-6 text-grey">
@@ -51,7 +51,7 @@ function JoinDetail({ maskedNumber }: { maskedNumber: string | null }) {
   }
   return (
     <>
-      No sign-up. Opens a text to <MaskedLine value={maskedNumber} /> with{" "}
+      No app, no sign-up. Opens a text to <MaskedLine value={maskedNumber} /> with{" "}
       <span className="whitespace-nowrap font-mono text-ink" translate="no">
         JOIN
       </span>

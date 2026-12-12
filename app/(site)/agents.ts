@@ -6,50 +6,49 @@ export const steps = [
   },
   {
     numeral: "02",
-    title: "Answer the poll",
-    body: "A budget poll lands in the group. Vote once. It closes on the deadline."
+    title: "Answer a few questions",
+    body: "The Interviewer asks what you want. The answers stay in your private messages."
   },
   {
     numeral: "03",
-    title: "Get your person in a DM",
-    body: "Your name arrives in a private message. The group never sees the pairs."
+    title: "Santa handles the rest",
+    body: "The draw, the ideas and the reveal. The group never sees the pairs."
   }
 ] as const;
 
-export const agents = [
+/**
+ * Portrait hairlines echo each elf's hat. Page chrome stays on the token palette:
+ * red is still only the signal and the primary button.
+ */
+export const elves = [
   {
-    name: "Conductor",
-    body: "Opens the game, runs the poll, and keeps the deadline.",
-    signal: false
-  },
-  {
-    name: "Matchmaker",
-    body: "Draws the names. Nobody sees the pairs.",
-    signal: false
+    name: "Santa",
+    job: "Reveals the pairs when the round is ready.",
+    image: "/agents/santa.jpg",
+    accent: "#c8102e"
   },
   {
     name: "Interviewer",
-    body: "Asks each person what they actually want.",
-    signal: false
+    job: "Asks what would make you smile, in private.",
+    image: "/agents/interviewer.jpg",
+    accent: "#1b7a45"
   },
   {
     name: "Gift Scout",
-    body: "Finds ideas that fit the budget.",
-    signal: false
+    job: "Finds ideas that fit the budget.",
+    image: "/agents/giftscout.jpg",
+    accent: "#14998f"
+  },
+  {
+    name: "Matchmaker",
+    job: "Draws the names. Nobody sees the pairs.",
+    image: "/agents/matchmaker.jpg",
+    accent: "#6a3d9a"
   },
   {
     name: "Treasurer",
-    body: "Collects each share. One reminder at most.",
-    signal: false
-  },
-  {
-    name: "Guardian",
-    body: "Blocks anything that would leak who has whom.",
-    signal: true
-  },
-  {
-    name: "Santa",
-    body: "Reveals the pairs when the round is ready.",
-    signal: false
+    job: "Collects each share. One reminder at most.",
+    image: "/agents/treasurer.jpg",
+    accent: "#a6843c"
   }
 ] as const;

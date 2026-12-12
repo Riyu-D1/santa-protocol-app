@@ -43,7 +43,7 @@ function metadataBase(): URL | undefined {
   }
 }
 
-const description = "Seven agents run your Secret Santa in iMessage. Text JOIN to start.";
+const description = "Secret Santa run entirely by AI elves over iMessage. No app, no sign-up: just text JOIN.";
 
 export const metadata: Metadata = {
   metadataBase: metadataBase(),
