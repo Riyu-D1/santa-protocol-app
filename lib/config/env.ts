@@ -1,0 +1,60 @@
+import { z } from "zod";
+
+const emptyToUndefined = (value: unknown) => (value === "" ? undefined : value);
+const optionalString = z.preprocess(emptyToUndefined, z.string().min(1).optional());
+const optionalUrl = z.preprocess(emptyToUndefined, z.string().url().optional());
+const optionalPhone = z.preprocess(
+  emptyToUndefined,
+  z.string().regex(/^\+[1-9]\d{1,14}$/).optional()
+);
+
+export const envSchema = z.object({
+  LINQ_API_KEY: optionalString,
+  LINQ_API_BASE: optionalUrl,
+  LINQ_FROM_NUMBER: optionalPhone,
+  LINQ_WEBHOOK_SECRET: optionalString,
+  NEBIUS_API_KEY: optionalString,
+  NEBIUS_BASE_URL: optionalUrl,
+  NEBIUS_VISION_MODEL: optionalString,
+  NEBIUS_TEXT_MODEL: optionalString,
+  OPENAI_API_KEY: optionalString,
+  OPENAI_MODEL: optionalString,
+  OPENAI_TRANSCRIBE_MODEL: optionalString,
+  SUPABASE_URL: optionalUrl,
+  SUPABASE_ANON_KEY: optionalString,
+  SUPABASE_SERVICE_ROLE_KEY: optionalString,
+  DATABASE_URL: optionalUrl,
+  NEXT_PUBLIC_APP_URL: optionalUrl,
+  NEXT_PUBLIC_JOIN_NUMBER: optionalPhone,
+  ADMIN_TOKEN: optionalString,
+  CRON_SECRET: optionalString,
+  DEMO_MODE: z.preprocess(
+    (value) => (value === "" || value === undefined ? "false" : value),
+    z.enum(["true", "false"]).transform((value) => value === "true")
+  )
+});
+
+export type Env = z.infer<typeof envSchema>;
+export type EnvName = keyof Env;
+export type EnvSource = Record<string, string | undefined>;
+
+export function loadEnv(source: EnvSource = process.env): Env {
+  const parsed = envSchema.safeParse(source);
+  if (!parsed.success) {
+    const problems = parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`);
+    throw new Error(`Invalid environment configuration. ${problems.join("; ")}`);
+  }
+  return parsed.data;
+}
+
+export function requireEnv<K extends EnvName>(
+  names: readonly K[],
+  source: EnvSource = process.env
+): Env & { [P in K]: NonNullable<Env[P]> } {
+  const env = loadEnv(source);
+  const missing = names.filter((name) => env[name] === undefined);
+  if (missing.length > 0) {
+    throw new Error(`Missing required environment variables: ${missing.join(", ")}`);
+  }
+  return env as Env & { [P in K]: NonNullable<Env[P]> };
+}
