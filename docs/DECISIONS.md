@@ -22,7 +22,7 @@
 - **CSP keeps `'unsafe-inline'` on script-src and style-src** because the Next.js runtime injects inline bootstrap scripts and React uses inline styles; nonce middleware is real plumbing that crosses into core ownership. Everything else is tight: no external frames/images/fonts/connections, `object-src 'none'`, `frame-ancestors 'none'`. Recorded as a known limitation.
 - **Admin keeps demo controls** because they are `DEMO_MODE`-gated and operator-only; game codes were removed from every listing per the spec.
 - **Referral marketing surfaces removed**: landing `?ref=` rendering is behind `LANDING_REFERRAL` (default off), live-board referral counts are never populated, admin referral panel shows counts only without game codes.
-- **`@luxorai/sandbox` is not removed from package.json** because `lib/agents/giftscout/luxor/` (core ownership, not WS-D) still imports it; the public surfaces (`/luxor`, `/api/luxor`, demo components) are deleted. Dep removal belongs to the orchestrator's cleanup once the core luxor code is deleted.
+- **`@luxorai/sandbox` has already been removed from package.json**; the remaining Luxor references are legacy core modules/tests owned by the conversation-engine cleanup. The public surfaces (`/luxor`, `/api/luxor`, demo components) are deleted.
 
 ### WS-D remaining decisions (continued)
 - The `/live` index form now accepts the full board link (`/live/<CODE>?k=<token>`) or `CODE token`; bare codes only work for demo games, since real boards are token-gated.
