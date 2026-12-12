@@ -22,6 +22,16 @@ Shared UUID-table helpers exported from `lib/db/` have `create`, `createMany`, `
 
 - Interviewer, Gift Scout and AI signatures are stubbed against the shared types. Wish rows are represented by `WishProfile` in `lib/types/`.
 
+### lib/ai hot path (b/w3-ai)
+
+- `lib/ai` now implements `describeImage`, `transcribe`, `structured`, `reply` and `lastTelemetry`. Luxor (old W3 step 3b) is not in this PR; it moved to W6.
+- `reply({ system, messages, maxTokens? })` calls Nebius `NEBIUS_MODEL_ID` first with a 4 second timeout and `max_tokens` 120 (capped at 256). OpenAI `OPENAI_MODEL` runs only if Nebius times out or errors. Telemetry (`provider`, `model`, `latencyMs`, `tokensPerSec`, `promptTokens`, `completionTokens`, `at`) is computed from that response's usage and the measured wall time, then stored in process memory (newest first, max 50). It is not written to `agent_runs`.
+- `GET /api/ai/telemetry` returns that store. `<NebiusModelBadge />` lives in `components/nebius/` for W5 to place on `/live`. Visible text is `model-id | latency ms | tok/s`, plus "open model on Nebius" (or "OpenAI fallback").
+- `lib/config/env.ts` does not list `NEBIUS_MODEL_ID` yet (W0). `reply()` reads `NEBIUS_MODEL_ID` from the environment, with `NEBIUS_TEXT_MODEL` as the deprecated alias. Please add `NEBIUS_MODEL_ID` to the env schema so `requireEnv` can see it.
+- Root `package.json` gained `openai` (runtime) and `tsx` (dev, for `pnpm exec tsx lib/ai/scripts/smoke-vision.ts`). W0 owns that file; the SDK is required for Nebius.
+- README section "AI replies (`lib/ai`)" names `lib/ai` and `NEBIUS_MODEL_ID`. No catalogue model id is committed: APIS.md says retired ids are a disqualifier, and this environment has no Nebius key, so the live id stays in env.
+- Live Nebius smoke was not run here. `NEBIUS_API_KEY`, `NEBIUS_MODEL_ID` and `NEBIUS_VISION_MODEL` are unset. The fallback path is covered by a MOCK timeout test.
+
 ## W4
 
 - Treasurer signatures are stubbed. Payments use minor units and lowercase three-letter currency codes; Linq payment requests are expected to use `usd` unless the labelled demo mode is used.

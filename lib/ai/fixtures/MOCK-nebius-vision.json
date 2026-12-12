@@ -1,0 +1,21 @@
+{
+  "label": "MOCK",
+  "responses": [
+    {
+      "id": "chatcmpl-MOCK-vision",
+      "object": "chat.completion",
+      "created": 1734000000,
+      "model": "Qwen/Qwen2-VL-7B-Instruct",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\"summary\":\"A red knitted jumper folded on a chair. The label shows +447700900123.\",\"tags\":[\"Jumper\",\"Red\",\"Knit\"]}"
+          },
+          "finish_reason": "stop"
+        }
+      ]
+    }
+  ]
+}
