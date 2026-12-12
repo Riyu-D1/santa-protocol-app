@@ -114,11 +114,11 @@ async function reserveRate(store: MessagingStore, job: OutboxJob, provider: Mess
   const minuteStart = Math.floor(epoch / 60_000) * 60_000;
   const hourStart = Math.floor(epoch / 3_600_000) * 3_600_000;
   const dayStart = Date.parse(now.toISOString().slice(0, 10));
-  const recipientMinuteKey = `recipient:2s:${recipientKey(job.recipientHandle ?? job.destination)}:${Math.floor(epoch / 2_000)}`;
-  const recipientHourKey = `recipient:hour:${recipientKey(job.recipientHandle ?? job.destination)}:${hourStart}`;
+  const recipientMinuteKey = `recipient:2s:${recipientKey(job.recipientHandle ?? job.destination)}`;
+  const recipientHourKey = `recipient:hour:${recipientKey(job.recipientHandle ?? job.destination)}`;
   const checks: Array<{ key: string; start: number; limit: number; resetAt: number }> = [
-    { key: `provider:minute:${provider.name}:${minuteStart}`, start: minuteStart, limit: provider.capabilities.perMinuteLimit, resetAt: minuteStart + 60_000 },
-    { key: `provider:day:${provider.name}:${dayStart}`, start: dayStart, limit: provider.capabilities.perDayLimit, resetAt: dayStart + 86_400_000 },
+    { key: `provider:minute:${provider.name}`, start: minuteStart, limit: provider.capabilities.perMinuteLimit, resetAt: minuteStart + 60_000 },
+    { key: `provider:day:${provider.name}`, start: dayStart, limit: provider.capabilities.perDayLimit, resetAt: dayStart + 86_400_000 },
     { key: recipientMinuteKey, start: Math.floor(epoch / 2_000) * 2_000, limit: 1, resetAt: Math.floor(epoch / 2_000) * 2_000 + 2_000 }
   ];
   if (!job.replyingToRecipient) {
@@ -128,7 +128,7 @@ async function reserveRate(store: MessagingStore, job: OutboxJob, provider: Mess
   let retryAt = 0;
   for (const check of checks) {
     if (check.limit <= 0) continue;
-    const count = await store.incrementWindow(check.key, new Date(check.start));
+    const count = await store.incrementWindow(check.key, new Date(check.start), check.limit);
     if (count > check.limit) retryAt = Math.max(retryAt, check.resetAt);
   }
   return retryAt;
@@ -154,25 +154,25 @@ export async function flushOutbox(options: FlushOutboxOptions): Promise<{ sent: 
     const job = await store.claimOutbox(dueJob.id, now);
     if (!job) continue;
     counts.claimed += 1;
-    const providers = options.providers;
-    const provider = providers?.[job.provider] ?? providers?.default;
-    if (!provider) throw new Error(`No messaging provider registered for ${job.provider}`);
-    const recipient = job.recipientHandle ?? job.destination;
-
-    if (job.targetType === "direct" && await store.isOptedOut(recipient)) {
-      await store.suppressOutbox(job.id, "recipient_opted_out");
-      counts.suppressed += 1;
-      continue;
-    }
-
-    const retryAt = await reserveRate(store, job, provider, now);
-    if (retryAt > now.getTime()) {
-      await store.retryOutbox(job.id, "rate_limited", new Date(retryAt), false);
-      counts.retried += 1;
-      continue;
-    }
-
     try {
+      const providers = options.providers;
+      const provider = providers?.[job.provider] ?? providers?.default;
+      if (!provider) throw new Error(`No messaging provider registered for ${job.provider}`);
+      const recipient = job.recipientHandle ?? job.destination;
+
+      if (job.targetType === "direct" && await store.isOptedOut(recipient)) {
+        await store.suppressOutbox(job.id, "recipient_opted_out");
+        counts.suppressed += 1;
+        continue;
+      }
+
+      const retryAt = await reserveRate(store, job, provider, now);
+      if (retryAt > now.getTime()) {
+        await store.retryOutbox(job.id, "rate_limited", new Date(retryAt), false);
+        counts.retried += 1;
+        continue;
+      }
+
       const result = job.targetType === "group"
         ? await provider.sendToGroup?.(job.destination, job.text, job.idempotencyKey)
         : await provider.sendText(job.destination, job.text, job.idempotencyKey);

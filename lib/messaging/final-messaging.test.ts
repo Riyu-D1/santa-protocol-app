@@ -8,6 +8,8 @@ import { twilioSignature } from "./adapters/twilio-signature";
 import { inboundJobForEvent, runMessagingJobs } from "./jobs";
 import { broadcast, createOutboxJob, flushOutbox } from "./outbox";
 import { createFinalMessagingProvider, finalMessagingProviderName } from "./registry";
+import { FakeDatabaseClient } from "../db/fake";
+import { createDatabaseMessagingStore } from "./store";
 import { MemoryMessagingStore } from "./testing/memory-store";
 import { normaliseHandle, type InboundEvent, type MessagingProvider } from "./types";
 import { handleProviderWebhook } from "./webhook-final";
@@ -176,6 +178,75 @@ describe("durable messaging outbox", () => {
     const jobs = [...store.outboxJobs.values()];
     expect(jobs).toHaveLength(1);
     expect(jobs[0]).toMatchObject({ targetType: "direct", destination: "+15550000002", idempotencyKey: "draw-broadcast:fanout:0" });
+  });
+});
+
+
+describe("WS-A database-backed messaging store", () => {
+  it("maps the real WS-A outbox schema and refuses to re-claim future retries", async () => {
+    const store = createDatabaseMessagingStore(new FakeDatabaseClient());
+    const now = new Date("2026-12-12T12:00:00Z");
+    const job = {
+      ...outboxJob("database-key"),
+      gameId: "11111111-1111-1111-1111-111111111111"
+    };
+
+    expect(await store.insertOutbox(job)).toBe("inserted");
+    expect(await store.insertOutbox(job)).toBe("duplicate");
+    const due = await store.listDueOutbox(now, 10);
+    expect(due[0]).toMatchObject({
+      id: job.id,
+      targetType: "direct",
+      destination: "+15550000001",
+      text: "hello",
+      status: "queued"
+    });
+
+    const claimed = await store.claimOutbox(job.id, now);
+    expect(claimed?.status).toBe("sending");
+    const future = new Date("2026-12-12T12:05:00Z");
+    await store.retryOutbox(job.id, "rate_limited", future, false);
+    expect(await store.claimOutbox(job.id, now)).toBeNull();
+    expect((await store.claimOutbox(job.id, future))?.status).toBe("sending");
+
+    await store.suppressOutbox(job.id, "recipient_opted_out");
+    expect((await store.listDueOutbox(future, 10))).toHaveLength(0);
+  });
+
+  it("maps inbound jobs onto WS-A payload_json/status values atomically", async () => {
+    const store = createDatabaseMessagingStore(new FakeDatabaseClient());
+    const now = new Date("2026-12-12T12:00:00Z");
+    const job = inboundJobForEvent({
+      type: "message.received",
+      provider: "fake",
+      providerEventId: "event-1",
+      providerMessageId: "message-1",
+      group: false,
+      senderHandle: "+15550000001",
+      text: "JOIN",
+      media: []
+    }, 0, now);
+
+    expect(await store.insertInboundJob(job)).toBe("inserted");
+    expect(await store.insertInboundJob(job)).toBe("duplicate");
+    const claimed = await store.claimInboundJob(job.id, now);
+    expect(claimed).toMatchObject({ status: "processing", providerEventId: "event-1" });
+    await store.completeInboundJob(job.id);
+    expect(await store.listDueInboundJobs(now, 10)).toEqual([]);
+  });
+
+  it("uses WS-A send_windows counters without consuming extra quota after the cap", async () => {
+    const db = new FakeDatabaseClient();
+    const store = createDatabaseMessagingStore(db);
+    const start = new Date("2026-12-12T12:00:00Z");
+
+    expect(await store.incrementWindow("provider:minute:fake", start, 2)).toBe(1);
+    expect(await store.incrementWindow("provider:minute:fake", start, 2)).toBe(2);
+    expect(await store.incrementWindow("provider:minute:fake", start, 2)).toBe(3);
+    expect(await store.incrementWindow("provider:minute:fake", start, 2)).toBe(3);
+    const rows = await db.selectMany("send_windows", {});
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ scope: "provider", key: "minute:fake", count: 2 });
   });
 });
 

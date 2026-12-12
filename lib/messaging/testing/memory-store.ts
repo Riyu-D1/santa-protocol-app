@@ -9,7 +9,7 @@ function errorMessage(error: unknown): string {
 }
 
 export class MemoryMessagingStore implements MessagingStore {
-  readonly webhookEvents = new Map<string, { eventId: string; messageId?: string; type: string }>();
+  readonly webhookEvents = new Map<string, { eventId: string; messageId?: string; type: string; status?: string; attempts?: number; lastError?: string }>();
   readonly inboundJobs = new Map<string, InboundJob>();
   readonly outboxJobs = new Map<string, OutboxJob>();
   readonly scheduledTasks = new Map<string, ScheduledTask>();
@@ -22,6 +22,20 @@ export class MemoryMessagingStore implements MessagingStore {
     if (input.messageId && [...this.webhookEvents.values()].some((event) => event.messageId === input.messageId)) return "duplicate" as const;
     this.webhookEvents.set(input.eventId, { ...input });
     return "claimed" as const;
+  }
+
+  async markWebhookEventProcessed(eventId: string) {
+    const event = this.webhookEvents.get(eventId);
+    if (event) event.status = "processed";
+  }
+
+  async markWebhookEventFailed(eventId: string, error: string) {
+    const event = this.webhookEvents.get(eventId);
+    if (event) {
+      event.status = "failed";
+      event.attempts = (event.attempts ?? 0) + 1;
+      event.lastError = error;
+    }
   }
 
   async insertInboundJob(job: InboundJob) {
@@ -40,9 +54,9 @@ export class MemoryMessagingStore implements MessagingStore {
       .map(clone);
   }
 
-  async claimInboundJob(id: string) {
+  async claimInboundJob(id: string, now = new Date()) {
     const job = this.inboundJobs.get(id);
-    if (!job || job.status !== "queued") return null;
+    if (!job || job.status !== "queued" || job.runAt > now.toISOString()) return null;
     job.status = "processing";
     job.updatedAt = new Date().toISOString();
     return clone(job);
@@ -82,9 +96,9 @@ export class MemoryMessagingStore implements MessagingStore {
       .map(clone);
   }
 
-  async claimOutbox(id: string) {
+  async claimOutbox(id: string, now = new Date()) {
     const job = this.outboxJobs.get(id);
-    if (!job || job.status !== "queued") return null;
+    if (!job || job.status !== "queued" || job.nextAttemptAt > now.toISOString()) return null;
     job.status = "sending";
     job.updatedAt = new Date().toISOString();
     return clone(job);
@@ -116,6 +130,14 @@ export class MemoryMessagingStore implements MessagingStore {
     job.updatedAt = new Date().toISOString();
   }
 
+  async insertScheduledTask(task: ScheduledTask) {
+    if (this.scheduledTasks.has(task.id) || [...this.scheduledTasks.values()].some((candidate) => candidate.dedupeKey === task.dedupeKey)) {
+      return "duplicate" as const;
+    }
+    this.scheduledTasks.set(task.id, clone(task));
+    return "inserted" as const;
+  }
+
   async listDueScheduledTasks(now: Date, limit: number) {
     return [...this.scheduledTasks.values()]
       .filter((task) => task.status === "queued" && task.runAt <= now.toISOString())
@@ -124,9 +146,9 @@ export class MemoryMessagingStore implements MessagingStore {
       .map(clone);
   }
 
-  async claimScheduledTask(id: string) {
+  async claimScheduledTask(id: string, now = new Date()) {
     const task = this.scheduledTasks.get(id);
-    if (!task || task.status !== "queued") return null;
+    if (!task || task.status !== "queued" || task.runAt > now.toISOString()) return null;
     task.status = "processing";
     task.updatedAt = new Date().toISOString();
     return clone(task);
@@ -150,9 +172,12 @@ export class MemoryMessagingStore implements MessagingStore {
     task.updatedAt = new Date().toISOString();
   }
 
-  async incrementWindow(key: string) {
-    const count = (this.windows.get(key) ?? 0) + 1;
-    this.windows.set(key, count);
+  async incrementWindow(key: string, windowStart: Date, limit?: number) {
+    const compositeKey = `${key}@${windowStart.toISOString()}`;
+    const current = this.windows.get(compositeKey) ?? 0;
+    if (limit !== undefined && current >= limit) return current + 1;
+    const count = current + 1;
+    this.windows.set(compositeKey, count);
     return count;
   }
 

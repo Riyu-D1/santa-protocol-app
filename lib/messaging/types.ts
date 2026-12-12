@@ -1,3 +1,5 @@
+import { normaliseHandle as canonicalNormaliseHandle, maskHandle as canonicalMaskHandle } from "../trust/handles";
+
 export type MessagingProviderName = "linq" | "twilio" | "fake" | "console";
 
 export interface MessagingCapabilities {
@@ -96,18 +98,9 @@ export interface MessagingProvider {
 }
 
 export function normaliseHandle(handle: string): string {
-  const trimmed = handle.trim();
-  if (trimmed.includes("@")) return trimmed.toLowerCase();
-  const plus = trimmed.startsWith("+") ? "+" : "";
-  const digits = trimmed.replace(/[^0-9]/g, "");
-  return `${plus}${digits}`;
+  return canonicalNormaliseHandle(handle);
 }
 
 export function maskHandle(handle: string): string {
-  const normalised = normaliseHandle(handle);
-  if (normalised.includes("@")) {
-    const [name, domain] = normalised.split("@");
-    return `${name.slice(0, 1)}***@${domain ?? ""}`;
-  }
-  return normalised.length > 4 ? `••••${normalised.slice(-4)}` : "••••";
+  return canonicalMaskHandle(handle);
 }

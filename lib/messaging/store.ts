@@ -1,6 +1,8 @@
-import { randomUUID, createHash } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import type { DatabaseClient, DbFilter } from "../db/client";
 import { redactText } from "../linq/privacy";
+import { handleHash as trustHandleHash } from "../trust/handles";
+import { isOptedOut as trustIsOptedOut } from "../trust/opt-outs";
 import { hashPhone } from "../trust/phone-crypto";
 import type { InboundEvent, MessagingProviderName } from "./types";
 
@@ -56,6 +58,8 @@ export interface ScheduledTask {
 
 export interface MessagingStore {
   claimWebhookEvent(input: { eventId: string; messageId?: string; type: string }): Promise<"claimed" | "duplicate">;
+  markWebhookEventProcessed(eventId: string): Promise<void>;
+  markWebhookEventFailed(eventId: string, error: string): Promise<void>;
   insertInboundJob(job: InboundJob): Promise<"inserted" | "duplicate">;
   listDueInboundJobs(now: Date, limit: number): Promise<InboundJob[]>;
   claimInboundJob(id: string, now: Date): Promise<InboundJob | null>;
@@ -69,12 +73,13 @@ export interface MessagingStore {
   retryOutbox(id: string, error: string, nextAttemptAt: Date | null, incrementAttempt: boolean): Promise<void>;
   suppressOutbox(id: string, reason: string): Promise<void>;
 
+  insertScheduledTask(task: ScheduledTask): Promise<"inserted" | "duplicate">;
   listDueScheduledTasks(now: Date, limit: number): Promise<ScheduledTask[]>;
   claimScheduledTask(id: string, now: Date): Promise<ScheduledTask | null>;
   completeScheduledTask(id: string): Promise<void>;
   failScheduledTask(id: string, error: string, nextRunAt: Date | null): Promise<void>;
 
-  incrementWindow(key: string, windowStart: Date): Promise<number>;
+  incrementWindow(key: string, windowStart: Date, limit?: number): Promise<number>;
   isOptedOut(handle: string): Promise<boolean>;
   logOutbound?(job: OutboxJob, providerMessageId: string): Promise<void>;
 }
@@ -91,58 +96,89 @@ function requiredUpdateWhere(db: ConditionalDatabaseClient) {
 }
 
 function iso(row: unknown, key: string): string {
-  return String((row as Record<string, unknown>)[key]);
+  return String((row as Record<string, unknown>)[key] ?? "");
+}
+
+function payloadObject(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null ? { ...(value as Record<string, unknown>) } : {};
+}
+
+function mergePayload(row: unknown, patch: Record<string, unknown>): Record<string, unknown> {
+  const current = typeof row === "object" && row !== null ? payloadObject((row as Record<string, unknown>).payload_json) : {};
+  return { ...current, ...patch };
 }
 
 function mapOutbox(row: unknown): OutboxJob {
   const r = row as Record<string, unknown>;
+  const payload = payloadObject(r.payload_json);
+  const databaseStatus = String(r.status);
+  const suppressed = payload.suppressed === true;
   return {
     id: String(r.id),
     gameId: typeof r.game_id === "string" ? r.game_id : undefined,
-    targetType: r.target_type === "group" ? "group" : "direct",
-    destination: String(r.destination ?? r.chat_id ?? ""),
-    recipientHandle: typeof r.recipient_handle === "string" ? r.recipient_handle : undefined,
-    text: String(r.text ?? ""),
-    provider: String(r.provider ?? "console") as MessagingProviderName,
+    targetType: payload.target_type === "group" ? "group" : "direct",
+    destination: String(r.chat_id ?? payload.destination ?? ""),
+    recipientHandle: typeof payload.recipient_handle === "string" ? payload.recipient_handle : undefined,
+    text: String(payload.text ?? ""),
+    provider: String(r.provider ?? payload.provider ?? "console") as MessagingProviderName,
     idempotencyKey: String(r.idempotency_key),
-    status: String(r.status) as OutboxStatus,
+    status: (suppressed ? "suppressed" : databaseStatus) as OutboxStatus,
     attempts: Number(r.attempts ?? 0),
     nextAttemptAt: iso(r, "next_attempt_at") || iso(r, "not_before"),
-    replyingToRecipient: r.replying_to_recipient === true,
-    lastError: typeof r.last_error === "string" ? r.last_error : undefined,
+    replyingToRecipient: payload.replying_to_recipient === true,
+    lastError: typeof payload.last_error === "string" ? payload.last_error : undefined,
     createdAt: iso(r, "created_at"),
     updatedAt: iso(r, "updated_at")
   };
 }
 
-function outboxRow(job: OutboxJob): Record<string, unknown> {
+function outboxRow(job: OutboxJob, recipientHash: (handle: string) => string): Record<string, unknown> {
   return {
     id: job.id,
     game_id: job.gameId ?? null,
-    target_type: job.targetType,
-    destination: job.destination,
-    recipient_handle: job.recipientHandle ?? null,
-    text: job.text,
-    provider: job.provider,
-    idempotency_key: job.idempotencyKey,
-    status: job.status,
+    chat_id: job.destination,
+    payload_json: {
+      target_type: job.targetType,
+      recipient_handle: job.recipientHandle ?? null,
+      text: job.text,
+      replying_to_recipient: job.replyingToRecipient,
+      last_error: job.lastError ?? null,
+      suppressed: job.status === "suppressed"
+    },
+    not_before: job.nextAttemptAt,
+    status: job.status === "suppressed" ? "dead" : job.status,
     attempts: job.attempts,
+    idempotency_key: job.idempotencyKey,
     next_attempt_at: job.nextAttemptAt,
-    replying_to_recipient: job.replyingToRecipient,
-    last_error: job.lastError ?? null,
+    claimed_at: null,
+    provider: job.provider,
+    recipient_hash: recipientHash(job.recipientHandle ?? job.destination),
     created_at: job.createdAt,
     updated_at: job.updatedAt
   };
 }
 
+function mapInboundStatus(status: string): InboundJobStatus {
+  if (status === "claimed") return "processing";
+  if (status === "done") return "processed";
+  return status as InboundJobStatus;
+}
+
+function databaseInboundStatus(status: InboundJobStatus): string {
+  if (status === "processing") return "claimed";
+  if (status === "processed") return "done";
+  return status;
+}
+
 function mapInbound(row: unknown): InboundJob {
   const r = row as Record<string, unknown>;
+  const payload = payloadObject(r.payload_json);
   return {
     id: String(r.id),
     provider: String(r.provider) as MessagingProviderName,
-    providerEventId: String(r.provider_event_id),
-    event: r.event_json as InboundEvent,
-    status: String(r.status) as InboundJobStatus,
+    providerEventId: String(payload.provider_event_id ?? r.dedupe_key),
+    event: payload.event as InboundEvent,
+    status: mapInboundStatus(String(r.status)),
     attempts: Number(r.attempts ?? 0),
     runAt: iso(r, "run_at"),
     dedupeKey: String(r.dedupe_key),
@@ -156,9 +192,12 @@ function inboundRow(job: InboundJob): Record<string, unknown> {
   return {
     id: job.id,
     provider: job.provider,
-    provider_event_id: job.providerEventId,
-    event_json: job.event,
-    status: job.status,
+    game_id: null,
+    payload_json: {
+      provider_event_id: job.providerEventId,
+      event: job.event
+    },
+    status: databaseInboundStatus(job.status),
     attempts: job.attempts,
     run_at: job.runAt,
     dedupe_key: job.dedupeKey,
@@ -168,6 +207,18 @@ function inboundRow(job: InboundJob): Record<string, unknown> {
   };
 }
 
+function mapTaskStatus(status: string): ScheduledTask["status"] {
+  if (status === "claimed") return "processing";
+  if (status === "done") return "processed";
+  return status as ScheduledTask["status"];
+}
+
+function databaseTaskStatus(status: ScheduledTask["status"]): string {
+  if (status === "processing") return "claimed";
+  if (status === "processed") return "done";
+  return status;
+}
+
 function mapTask(row: unknown): ScheduledTask {
   const r = row as Record<string, unknown>;
   return {
@@ -175,9 +226,9 @@ function mapTask(row: unknown): ScheduledTask {
     gameId: typeof r.game_id === "string" ? r.game_id : undefined,
     kind: String(r.kind),
     runAt: iso(r, "run_at"),
-    status: String(r.status) as ScheduledTask["status"],
-    dedupeKey: String(r.dedupe_key),
-    payload: (r.payload_json ?? {}) as Record<string, unknown>,
+    status: mapTaskStatus(String(r.status)),
+    dedupeKey: String(r.dedupe_key ?? ""),
+    payload: payloadObject(r.payload_json),
     attempts: Number(r.attempts ?? 0),
     lastError: typeof r.last_error === "string" ? r.last_error : undefined,
     createdAt: iso(r, "created_at"),
@@ -185,8 +236,30 @@ function mapTask(row: unknown): ScheduledTask {
   };
 }
 
+function scheduledTaskRow(task: ScheduledTask): Record<string, unknown> {
+  return {
+    id: task.id,
+    game_id: task.gameId ?? null,
+    kind: task.kind,
+    run_at: task.runAt,
+    status: databaseTaskStatus(task.status),
+    dedupe_key: task.dedupeKey || null,
+    payload_json: task.payload,
+    attempts: task.attempts,
+    last_error: task.lastError ?? null,
+    created_at: task.createdAt,
+    updated_at: task.updatedAt
+  };
+}
+
 function isUnique(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error && (error as { code?: unknown }).code === "23505";
+}
+
+function windowParts(key: string): { scope: string; key: string } {
+  const separator = key.indexOf(":");
+  if (separator < 0) return { scope: "provider", key };
+  return { scope: key.slice(0, separator), key: key.slice(separator + 1) };
 }
 
 export function createDatabaseMessagingStore(db: ConditionalDatabaseClient): MessagingStore {
@@ -205,6 +278,23 @@ export function createDatabaseMessagingStore(db: ConditionalDatabaseClient): Mes
         if (isUnique(error)) return "duplicate";
         throw error;
       }
+    },
+
+    async markWebhookEventProcessed(eventId) {
+      await db.updateByColumn("webhook_events", "event_id", eventId, {
+        status: "processed",
+        processed_at: new Date().toISOString()
+      });
+    },
+
+    async markWebhookEventFailed(eventId, error) {
+      const current = await db.selectOneBy("webhook_events", "event_id", eventId);
+      const attempts = Number((current as Record<string, unknown> | null)?.attempts ?? 0) + 1;
+      await db.updateByColumn("webhook_events", "event_id", eventId, {
+        status: "failed",
+        attempts,
+        payload_json: mergePayload(current, { last_error: error })
+      });
     },
 
     async insertInboundJob(job) {
@@ -230,9 +320,10 @@ export function createDatabaseMessagingStore(db: ConditionalDatabaseClient): Mes
     },
 
     async claimInboundJob(id, now) {
-      const updated = await updateWhere()("inbound_jobs", { status: "processing", updated_at: now.toISOString() }, [
+      const updated = await updateWhere()("inbound_jobs", { status: "claimed", updated_at: now.toISOString() }, [
         { column: "id", operator: "eq", value: id },
-        { column: "status", operator: "eq", value: "queued" }
+        { column: "status", operator: "eq", value: "queued" },
+        { column: "run_at", operator: "lte", value: now.toISOString() }
       ]);
       if (!updated) return null;
       const row = await db.selectById("inbound_jobs", id);
@@ -240,7 +331,7 @@ export function createDatabaseMessagingStore(db: ConditionalDatabaseClient): Mes
     },
 
     async completeInboundJob(id) {
-      await db.updateById("inbound_jobs", id, { status: "processed", updated_at: new Date().toISOString() });
+      await db.updateById("inbound_jobs", id, { status: "done", updated_at: new Date().toISOString() });
     },
 
     async failInboundJob(id, error, nextRunAt) {
@@ -249,7 +340,7 @@ export function createDatabaseMessagingStore(db: ConditionalDatabaseClient): Mes
       await db.updateById("inbound_jobs", id, {
         status: nextRunAt ? "queued" : "dead",
         attempts,
-        run_at: nextRunAt?.toISOString() ?? null,
+        run_at: nextRunAt?.toISOString() ?? (current as Record<string, unknown> | null)?.run_at,
         last_error: error,
         updated_at: new Date().toISOString()
       });
@@ -257,7 +348,7 @@ export function createDatabaseMessagingStore(db: ConditionalDatabaseClient): Mes
 
     async insertOutbox(job) {
       try {
-        await db.insert("outbox", outboxRow(job));
+        await db.insert("outbox", outboxRow(job, trustHandleHash));
         return "inserted";
       } catch (error) {
         if (isUnique(error)) return "duplicate";
@@ -280,31 +371,54 @@ export function createDatabaseMessagingStore(db: ConditionalDatabaseClient): Mes
     async claimOutbox(id, now) {
       const updated = await updateWhere()("outbox", { status: "sending", claimed_at: now.toISOString(), updated_at: now.toISOString() }, [
         { column: "id", operator: "eq", value: id },
-        { column: "status", operator: "eq", value: "queued" }
+        { column: "status", operator: "eq", value: "queued" },
+        { column: "next_attempt_at", operator: "lte", value: now.toISOString() }
       ]);
       if (!updated) return null;
       const row = await db.selectById("outbox", id);
       return row ? mapOutbox(row) : null;
     },
 
-    async markOutboxSent(id) {
-      await db.updateById("outbox", id, { status: "sent", updated_at: new Date().toISOString() });
+    async markOutboxSent(id, providerMessageId) {
+      const current = await db.selectById("outbox", id);
+      await db.updateById("outbox", id, {
+        status: "sent",
+        payload_json: mergePayload(current, { provider_message_id: providerMessageId, last_error: null }),
+        updated_at: new Date().toISOString()
+      });
     },
 
     async retryOutbox(id, error, nextAttemptAt, incrementAttempt) {
       const current = await db.selectById("outbox", id);
       const attempts = Number((current as Record<string, unknown> | null)?.attempts ?? 0) + (incrementAttempt ? 1 : 0);
+      const nextAt = nextAttemptAt?.toISOString() ?? null;
       await db.updateById("outbox", id, {
         status: nextAttemptAt ? "queued" : "dead",
         attempts,
-        next_attempt_at: nextAttemptAt?.toISOString() ?? null,
-        last_error: error,
+        not_before: nextAt ?? (current as Record<string, unknown> | null)?.not_before,
+        next_attempt_at: nextAt,
+        payload_json: mergePayload(current, { last_error: error }),
         updated_at: new Date().toISOString()
       });
     },
 
     async suppressOutbox(id, reason) {
-      await db.updateById("outbox", id, { status: "suppressed", last_error: reason, updated_at: new Date().toISOString() });
+      const current = await db.selectById("outbox", id);
+      await db.updateById("outbox", id, {
+        status: "dead",
+        payload_json: mergePayload(current, { suppressed: true, last_error: reason }),
+        updated_at: new Date().toISOString()
+      });
+    },
+
+    async insertScheduledTask(task) {
+      try {
+        await db.insert("scheduled_tasks", scheduledTaskRow(task));
+        return "inserted";
+      } catch (error) {
+        if (isUnique(error)) return "duplicate";
+        throw error;
+      }
     },
 
     async listDueScheduledTasks(now, limit) {
@@ -320,9 +434,10 @@ export function createDatabaseMessagingStore(db: ConditionalDatabaseClient): Mes
     },
 
     async claimScheduledTask(id, now) {
-      const updated = await updateWhere()("scheduled_tasks", { status: "processing", updated_at: now.toISOString() }, [
+      const updated = await updateWhere()("scheduled_tasks", { status: "claimed", updated_at: now.toISOString() }, [
         { column: "id", operator: "eq", value: id },
-        { column: "status", operator: "eq", value: "queued" }
+        { column: "status", operator: "eq", value: "queued" },
+        { column: "run_at", operator: "lte", value: now.toISOString() }
       ]);
       if (!updated) return null;
       const row = await db.selectById("scheduled_tasks", id);
@@ -330,7 +445,7 @@ export function createDatabaseMessagingStore(db: ConditionalDatabaseClient): Mes
     },
 
     async completeScheduledTask(id) {
-      await db.updateById("scheduled_tasks", id, { status: "processed", updated_at: new Date().toISOString() });
+      await db.updateById("scheduled_tasks", id, { status: "done", updated_at: new Date().toISOString() });
     },
 
     async failScheduledTask(id, error, nextRunAt) {
@@ -339,29 +454,55 @@ export function createDatabaseMessagingStore(db: ConditionalDatabaseClient): Mes
       await db.updateById("scheduled_tasks", id, {
         status: nextRunAt ? "queued" : "dead",
         attempts,
-        run_at: nextRunAt?.toISOString() ?? null,
+        run_at: nextRunAt?.toISOString() ?? (current as Record<string, unknown> | null)?.run_at,
         last_error: error,
         updated_at: new Date().toISOString()
       });
     },
 
-    async incrementWindow(key, windowStart) {
-      await db.insert("send_windows", {
-        id: randomUUID(),
-        window_key: key,
-        window_start: windowStart.toISOString()
-      });
-      return db.count("send_windows", [
-        { column: "window_key", operator: "eq", value: key },
-        { column: "window_start", operator: "eq", value: windowStart.toISOString() }
-      ]);
+    async incrementWindow(key, windowStart, limit) {
+      const parts = windowParts(key);
+      const start = windowStart.toISOString();
+      for (;;) {
+        try {
+          const inserted = await db.insert("send_windows", {
+            id: randomUUID(),
+            scope: parts.scope,
+            key: parts.key,
+            window_start: start,
+            count: 1,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          }) as { count?: number };
+          return Number(inserted.count ?? 1);
+        } catch (error) {
+          if (!isUnique(error)) throw error;
+        }
+        const rows = await db.selectMany("send_windows", {
+          filters: [
+            { column: "scope", operator: "eq", value: parts.scope },
+            { column: "key", operator: "eq", value: parts.key },
+            { column: "window_start", operator: "eq", value: start }
+          ],
+          limit: 1
+        });
+        const row = rows[0] as { id?: string; count?: number } | undefined;
+        if (!row?.id) throw new Error("send_windows row missing after unique-key race");
+        const currentCount = Number(row.count ?? 0);
+        if (limit !== undefined && currentCount >= limit) return currentCount + 1;
+        const updated = await updateWhere()("send_windows", { count: currentCount + 1, updated_at: new Date().toISOString() }, [
+          { column: "id", operator: "eq", value: row.id },
+          { column: "count", operator: "eq", value: currentCount }
+        ]);
+        if (updated) return currentCount + 1;
+        // A concurrent flusher won the compare-and-set; reread and retry.
+      }
     },
 
     async isOptedOut(handle) {
-      const salt = process.env.HANDLE_HASH_SALT ?? "development-only-handle-salt";
-      const hash = createHash("sha256").update(`${salt}:${handle}`).digest("hex");
-      const row = await db.selectOneBy("opt_outs", "handle_hash", hash).catch(() => null);
-      if (row) return true;
+      if (await trustIsOptedOut(handle, db)) return true;
+      // Transitional compatibility with the pre-privacy suppression table; the
+      // canonical final table is opt_outs above.
       const suppressionHash = hashPhone(handle);
       const suppression = await db.selectOneBy("suppression_list", "handle_hash", suppressionHash).catch(() => null) as { removed_at?: string | null } | null;
       return Boolean(suppression && !suppression.removed_at);

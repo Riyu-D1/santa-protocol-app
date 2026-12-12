@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { redactLogText } from "../../trust/logging";
 import {
   MessagingWebhookError,
   maskHandle,
@@ -23,7 +24,10 @@ export function createConsoleAdapter(): MessagingProvider {
     capabilities,
     normaliseHandle,
     async sendText(to, text) {
-      console.log("[messaging:console]", { to: maskHandle(to), text });
+      console.log("[messaging:console]", {
+        to: maskHandle(to),
+        text: process.env.NODE_ENV === "production" ? redactLogText(text) : text
+      });
       return { providerMessageId: `console-${randomUUID()}`, chatRef: normaliseHandle(to) };
     },
     verifyWebhook() {

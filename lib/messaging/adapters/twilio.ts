@@ -76,7 +76,7 @@ export function createTwilioAdapter(options: TwilioAdapterOptions = {}): Messagi
     verifyWebhook(rawBody, headers, url) {
       const authToken = (env.TWILIO_WEBHOOK_AUTH_TOKEN ?? env.TWILIO_AUTH_TOKEN)?.trim();
       if (!authToken) throw new MessagingWebhookError("Twilio auth token is not configured", "webhook_not_configured", 500);
-      const webhookUrl = url ?? env.TWILIO_WEBHOOK_URL;
+      const webhookUrl = env.TWILIO_WEBHOOK_URL ?? url;
       if (!webhookUrl) throw new MessagingWebhookError("Twilio webhook URL is unavailable for signature validation", "missing_url", 500);
       const signature = headers.get("x-twilio-signature");
       const params = new URLSearchParams(rawBody);

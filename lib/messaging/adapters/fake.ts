@@ -25,7 +25,7 @@ export interface FakeMessagingAdapter extends MessagingProvider {
 
 export function createFakeAdapter(options: { env?: Record<string, string | undefined>; groups?: boolean; polls?: boolean } = {}): FakeMessagingAdapter {
   const env = options.env ?? process.env;
-  const groups = options.groups ?? env.FAKE_GROUPS !== "false";
+  const groups = options.groups ?? env.FAKE_NATIVE_GROUPS !== "false";
   const polls = options.polls ?? groups;
   const sent: FakeSentMessage[] = [];
   const capabilities: MessagingCapabilities = {

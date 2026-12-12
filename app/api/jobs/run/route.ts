@@ -1,12 +1,13 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { closeDuePolls, recoverOpenGames } from "@/lib/agents/conductor";
 import { runDueJobs } from "@/lib/jobs";
 import "@/lib/jobs/handlers";
 import { flushOutbox as flushLegacyOutbox } from "@/lib/linq/outbound";
 import { reprocessStaleWebhookEvents } from "@/lib/linq/reaper";
-import { runMessagingJobs } from "@/lib/messaging/jobs";
+import { createScheduledTaskHandler, runMessagingJobs } from "@/lib/messaging/jobs";
 import { getMessagingRuntime } from "@/lib/messaging/runtime";
-import { purgeExpiredPersonalData } from "@/lib/trust";
+import { purgeExpiredPersonalData, runRetentionSweep } from "@/lib/trust";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,17 +31,40 @@ async function settled<T>(task: () => Promise<T>): Promise<{ result?: T; error?:
   }
 }
 
+async function ensureDailyRetentionTask(store: ReturnType<typeof getMessagingRuntime>["store"], now = new Date()) {
+  const day = now.toISOString().slice(0, 10);
+  return store.insertScheduledTask({
+    id: randomUUID(),
+    kind: "retention.sweep",
+    runAt: `${day}T00:00:00.000Z`,
+    status: "queued",
+    dedupeKey: `retention.sweep:${day}`,
+    payload: {},
+    attempts: 0,
+    createdAt: now.toISOString(),
+    updatedAt: now.toISOString()
+  });
+}
+
+const scheduledTaskHandler = createScheduledTaskHandler({
+  "retention.sweep": async () => {
+    await runRetentionSweep();
+  }
+});
+
 async function run(request: Request) {
   if (!authorised(request)) return NextResponse.json({ ok: false, error: "unauthorised" }, { status: 401 });
 
   const runtime = getMessagingRuntime();
   const started = Date.now();
+  const retentionSchedule = await settled(() => ensureDailyRetentionTask(runtime.store));
   const [messaging, legacyOutbox, legacyJobs, closedPolls, recoveredOpenGames, webhookReaper, purge] = await Promise.all([
     settled(() => runMessagingJobs({
       store: runtime.store,
       provider: runtime.provider,
       batchSize: 25,
-      deadlineMs: 45_000
+      deadlineMs: 45_000,
+      handleScheduledTask: scheduledTaskHandler
     })),
     settled(() => flushLegacyOutbox({ limit: 30 })),
     settled(() => runDueJobs()),
@@ -50,7 +74,7 @@ async function run(request: Request) {
     settled(() => purgeExpiredPersonalData())
   ]);
 
-  const parts = { messaging, legacyOutbox, legacyJobs, closedPolls, recoveredOpenGames, webhookReaper, purge };
+  const parts = { retentionSchedule, messaging, legacyOutbox, legacyJobs, closedPolls, recoveredOpenGames, webhookReaper, purge };
   const errors = Object.fromEntries(Object.entries(parts).flatMap(([key, value]) => value.error ? [[key, value.error]] : []));
   return NextResponse.json({
     ok: Object.keys(errors).length === 0,

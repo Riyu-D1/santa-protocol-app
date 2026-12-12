@@ -1,26 +1,35 @@
 # WS-B messaging integration requirements
 
-This branch implements the final messaging boundary without owning WS-A schema or WS-C conversation code. The exact contracts are in `lib/messaging/types.ts`; the legacy `lib/messaging/provider.ts` interface remains only because the pre-existing conductor/outbound modules still consume it.
+This branch implements the final messaging boundary against the WS-A schema now merged into `public-v1`. The exact provider contracts are in `lib/messaging/types.ts`; the legacy `lib/messaging/provider.ts` interface remains only because pre-existing conductor/outbound modules still consume it.
 
-## Required WS-A schema/helpers
+## WS-A schema mapping
 
-`createDatabaseMessagingStore` is written against these final tables. Until they exist, use `MemoryMessagingStore` in tests/rehearsal; production job running is intentionally not claimed as complete.
+`createDatabaseMessagingStore` uses the real merged tables rather than parallel messaging tables:
 
-- `inbound_jobs`: `id`, `provider`, `provider_event_id`, `event_json`, `status` (`queued/processing/processed/failed/dead`), `attempts`, `run_at`, unique `dedupe_key`, `last_error`, timestamps. Index `(status, run_at)`.
-- final `outbox` shape: `id`, nullable `game_id`, `target_type`, `destination`, nullable `recipient_handle`, `text`, `provider`, unique `idempotency_key`, `status` (`queued/sending/sent/failed/dead/suppressed`), `attempts`, `next_attempt_at`, `claimed_at`, `replying_to_recipient`, `last_error`, timestamps. Index `(status, next_attempt_at)`.
-- `scheduled_tasks`: `id`, nullable `game_id`, `kind`, `run_at`, `status` (`queued/processing/processed/failed/dead`), unique `dedupe_key`, `payload_json`, `attempts`, `last_error`, timestamps. Index `(status, run_at)`.
-- `send_windows`: append-only fixed-window events with `id`, `window_key`, `window_start`, `created_at`. Index `(window_key, window_start)`. WS-A may replace this with atomic counter rows if `MessagingStore.incrementWindow` keeps the same atomic reservation semantics.
-- final `opt_outs`: salted SHA-256 `handle_hash` plus opt-in/out timestamps. The store also reads the already merged transitional `suppression_list` table so STOP protection works before that migration lands.
+- `inbound_jobs`: provider, `dedupe_key`, `run_at`, attempts and `last_error` map directly. The normalised `InboundEvent` and provider event id are stored inside `payload_json` because the physical table intentionally has one JSON payload column. Database status `claimed` maps to the messaging-layer `processing`; `done` maps to `processed`.
+- `outbox`: `chat_id`, `idempotency_key`, `attempts`, `not_before`, `next_attempt_at`, `claimed_at`, `provider` and `recipient_hash` map directly. Final-message fields (`target_type`, text, recipient handle, reply state, provider message id and last error) are stored in `payload_json` because the WS-A physical outbox is intentionally generic.
+- `scheduled_tasks`: kind, `dedupe_key`, `run_at`, attempts, `payload_json` and `last_error` map directly with the same `claimed/done` status mapping as inbound jobs.
+- `send_windows`: counter rows use `(scope, key, window_start)`. Claims use conditional count compare-and-set updates; callers pass a limit so over-limit reservations do not consume extra quota.
+- `opt_outs`: checked through the canonical `lib/trust/opt-outs` helper before every direct send. The legacy `suppression_list` is also checked temporarily for rows written before the privacy migration.
 
-`DatabaseClient.updateWhere` is present on latest `public-v1` and is used for atomic `queued -> processing/sending` claims. Do not replace it with read-then-write.
+`DatabaseClient.updateWhere` is required and used for due-aware atomic `queued -> claimed/sending` transitions. The claim includes `run_at/next_attempt_at <= now`, so a row requeued for backoff cannot be immediately reclaimed by a parallel worker.
+
+## Remaining WS-A schema gap
+
+The merged `outbox.game_id` column is still `NOT NULL`. The final product needs compliant direct sends that can occur before/after a game context exists (for example HELP/STOP/DELETE ME), while the final spec also says all outbound goes through the durable outbox. WS-A must either make `outbox.game_id` nullable or provide a blessed system-game row. Until then, production insertion of a no-game direct job is rejected by the database constraint. Game-scoped traffic is unaffected.
 
 ## Required WS-C integration
 
-Register a conversation-engine `processInbound` implementation with `runMessagingJobs`. The default is a compatibility bridge that replays only legacy Linq raw payloads through the old processor; it is not the final engine and deliberately errors for other providers. The engine should consume `InboundEvent` values from `lib/messaging/types.ts` directly and emit messages only through `createMessenger(...).dm/broadcast`.
+Register a conversation-engine `processInbound` implementation with `runMessagingJobs`. The default is a compatibility bridge that replays only legacy Linq raw payloads through the old processor; it is not the final engine and deliberately errors for other providers. The engine should consume `InboundEvent` values from `lib/messaging/types.ts` directly and emit game messages only through `createMessenger(...).dm/broadcast`.
+
+The Guardian integration boundary is still owned by WS-C: existing outbound traffic remains Guardian-checked in `lib/linq/outbound`, while the new engine must run the same fail-closed Guardian check before calling the final messenger. Do not bypass `createMessenger` with direct provider calls.
+
+`MessagingStore.insertScheduledTask` is the scheduler write API for nudges, auto-finish and other future game work. Register task kinds with `createScheduledTaskHandler`; unknown kinds fail safely instead of being silently dropped.
 
 ## Operational notes
 
-- Webhook routes are fast-ack: verify/normalise, atomically dedupe in `webhook_events`, insert `inbound_jobs`, return, then opportunistically sweep with Next `after()`. `/api/jobs/run` is the durable catch-up sweep protected by `CRON_SECRET`.
+- Webhook routes are fast-ack: verify/normalise, atomically dedupe in `webhook_events`, insert `inbound_jobs`, return, then opportunistically sweep with Next `after()`. `/api/jobs/run` is the durable catch-up sweep protected by `CRON_SECRET` and processes inbound jobs, outbox jobs and scheduled tasks within a 45 second messaging budget.
+- `/api/jobs/run` ensures one `retention.sweep` scheduled task per UTC day and its handler invokes the privacy migration's `privacy_retention_sweep` through `runRetentionSweep()`.
 - Twilio responses use empty TwiML. Twilio signature validation uses the exact request URL; if a proxy rewrites it, set `TWILIO_WEBHOOK_URL` to the public URL configured in Twilio.
 - Linq `sendText` expects an existing Linq chat reference because Linq does not provide handle-directed sends for an already established direct chat in the ported client. WS-C should persist provider chat references when onboarding inbound players.
-- `lib/linq/track.ts` and its external merryshipmas call are removed. The legacy processor still accepts an injected `track` dependency for old tests, but does nothing by default.
+- `lib/linq/track.ts` and its external merryshipmas call are removed upstream/in this branch lineage. No replacement tracking exists.

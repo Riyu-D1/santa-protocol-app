@@ -24,6 +24,15 @@ export async function legacyLinqInboundProcessor(event: InboundEvent): Promise<v
   throw new Error("WS-C integration missing: no conversation-engine inbound processor is registered for this provider");
 }
 
+
+export function createScheduledTaskHandler(handlers: Record<string, ScheduledTaskHandler>): ScheduledTaskHandler {
+  return async (task) => {
+    const handler = handlers[task.kind];
+    if (!handler) throw new Error(`No scheduled task handler registered for ${task.kind}`);
+    await handler(task);
+  };
+}
+
 export interface RunMessagingJobsOptions {
   store: MessagingStore;
   provider: MessagingProvider;
@@ -81,13 +90,16 @@ export async function runMessagingJobs(options: RunMessagingJobsOptions): Promis
     try {
       await processInbound(job.event, job);
       await options.store.completeInboundJob(job.id);
+      await options.store.markWebhookEventProcessed(job.providerEventId);
       counts.inboundProcessed += 1;
     } catch (error) {
       const attempts = job.attempts + 1;
       const dead = attempts >= 8;
       await options.store.failInboundJob(job.id, errorText(error), dead ? null : new Date(now.getTime() + backoffMs(attempts)));
-      if (dead) counts.inboundDead += 1;
-      else counts.inboundRetried += 1;
+      if (dead) {
+        await options.store.markWebhookEventFailed(job.providerEventId, errorText(error));
+        counts.inboundDead += 1;
+      } else counts.inboundRetried += 1;
     }
   }
 
