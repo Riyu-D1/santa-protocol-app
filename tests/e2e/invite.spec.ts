@@ -1,0 +1,80 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { e2eJoinNumber } from "./fixture-env";
+
+const screenshotDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "screenshots");
+
+function watchProblems(page: Page): string[] {
+  const problems: string[] = [];
+  page.on("pageerror", (error) => {
+    problems.push(error.message);
+  });
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(message.text());
+  });
+  return problems;
+}
+
+async function noteLayout(page: Page, testInfo: TestInfo, label: string): Promise<void> {
+  const box = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth
+  }));
+  const overflows = box.scrollWidth > box.clientWidth + 1;
+  testInfo.annotations.push({
+    type: overflows ? "horizontal-scroll" : "layout",
+    description: `${label}: ${box.scrollWidth}px content, ${box.clientWidth}px wide`
+  });
+  expect(overflows).toBe(false);
+}
+
+async function saveShot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
+  await page.screenshot({
+    path: path.join(screenshotDir, `${name}-${testInfo.project.name}.png`),
+    fullPage: true
+  });
+}
+
+test("invite page renders a labelled MOCK game with one-tap join and contact card links", async ({ page }, testInfo) => {
+  const problems = watchProblems(page);
+  await page.goto("/j/MOCK");
+
+  await expect(page.getByRole("heading", { name: "MOCK North Pole desk" })).toBeVisible();
+  await expect(page.getByText("MOCK fixture")).toBeVisible();
+  await expect(page.getByText("players joined")).toBeVisible();
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Join MOCK North Pole desk");
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/j\/MOCK\/opengraph-image/);
+
+  const join = page.getByTestId("join-sms-link");
+  await expect(join).toBeVisible();
+  await expect(join).toHaveText("Text JOIN to Santa");
+  await expect(join).toHaveAttribute("href", `sms:${e2eJoinNumber}?&body=JOIN%20MOCK`);
+
+  const contact = page.getByTestId("save-contact-link");
+  await expect(contact).toBeVisible();
+  await expect(contact).toHaveAttribute("href", "/api/contact.vcf");
+  await expect(page.locator("body")).not.toContainText(e2eJoinNumber);
+
+  await noteLayout(page, testInfo, "invite-mock");
+  await saveShot(page, testInfo, "invite-mock");
+  expect(problems).toEqual([]);
+});
+
+test("contact card downloads as a vCard from the running app", async ({ page }) => {
+  const response = await page.request.get("/api/contact.vcf");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toContain("text/vcard");
+  expect(response.headers()["content-disposition"]).toBe('attachment; filename="santa.vcf"');
+  const body = await response.text();
+  expect(body).toContain("BEGIN:VCARD\r\nVERSION:3.0\r\n");
+  expect(body).toContain(`TEL;TYPE=CELL,VOICE:${e2eJoinNumber}\r\n`);
+  expect(body).toContain("END:VCARD\r\n");
+});
+
+test("malformed invite codes show the friendly not-found page", async ({ page }) => {
+  const response = await page.goto("/j/bad-code");
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "Game not found" })).toBeVisible();
+  await expect(page.getByText("Santa cannot find a game with that code.")).toBeVisible();
+});

@@ -101,3 +101,13 @@ W1 can call `onPaymentSucceeded`, `onPaymentCanceled`, `onPaymentExpired`, or `o
 - Reminder idempotency key: `game:<id>:treasurer:pot-reminder:<playerId>`. One reminder per process; W1's outbox dedupes the same key after restart. `card_message_id` stores the card message, the link message, or the demo text message.
 - Outbound still goes through `outbound.send()`. Until W1 implements it, `lib/agents/treasurer/stubs.ts` queues one local result per idempotency key and logs `STUB`. Conductor `handleEvent` is called the same way and logged `STUB` while it still throws `NotImplemented`.
 - Agentcard is not in this change. Stripe via Linq was not available in this session, so the demo path is what runs without `LINQ_API_KEY` and `DEMO_MODE=true`. No card numbers are stored.
+
+## Contracts (W11, 12 Dec)
+
+No schema or env changes. Two public routes are added for the invite slice: `/j/[code]`, which validates a game code before showing the one-tap JOIN page, and `GET /api/contact.vcf`, which returns the Santa vCard. Neither route exposes player names, handles, assignments or pairs.
+
+## W11
+
+- `lib/linq/invite.ts` exports pure link helpers (`inviteUrl`, `contactCardUrl`, the join SMS href builder and code normalisation) for a later outbound-integration branch. This branch deliberately does not wire them into outbound messages.
+- `/j/MOCK` is a labelled fixture only when `DEMO_MODE=true` and no real `MOCK` game is found, so Playwright can render the join page without database secrets. Real codes still require database validation; a database failure renders an explicit unavailable state rather than inventing a game.
+- The SMS href keeps the existing `sms:<E.164>?&body=<urlencoded>` compromise: Android reads `?body=` and iOS reads `&body=`. It still needs verification on physical demo phones.
