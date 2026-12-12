@@ -27,9 +27,9 @@ for, and it is the core integration requirement of this workstream.
 | Concurrency | `tests/concurrency/parallel-webhooks.test.ts` | 10 parallel events one game → serial-equivalent state; racing draws → exactly one winner; join/draw race → no torn state |
 | Concurrency | `tests/concurrency/outbox-idempotency.test.ts` | 5 parallel flushers never send a key twice; enqueue dedupe; mid-stream enqueues; retry caps at 8 attempts |
 | Property | `tests/properties/matchmaker.property.test.ts` | fast-check over the REAL matchmaker: no self-draw, bijection, exclusions both directions, seed determinism, impossible sets rejected, min size 3 |
-| Rehearsal | `scripts/rehearse.ts` → `docs/REHEARSAL.md` | full 6-player game: STOP, refused late joiner, wishlist forwarding after draw, CLOSE → FINISHED; 25 assertions |
+| Rehearsal | `scripts/rehearse.ts` → `docs/REHEARSAL.md` | full 6-player game: STOP, refused late joiner, wishlist forwarding after draw, CLOSE → FINISHED; 24 assertions (counted programmatically by the script) |
 | E2E spec | `tests/e2e/public-pages.spec.ts` | security headers, legal pages, landing compliance, public-route privacy scan, viewer-token gates, 404 hygiene |
-| Migration smoke | `tests/migration/smoke.test.ts` | all migrations apply in order to scratch Postgres; self-skips when no database is reachable |
+| Migration smoke | `tests/migration/smoke.test.ts` | all migrations apply in filename order to a throwaway database created per-run on a scratch Postgres server (Supabase roles mirrored, documented in-file); database dropped afterwards; loud self-skip when no scratch server is reachable or CREATEDB is unavailable |
 
 ## Integration requirement: rewiring to the real engine
 
@@ -95,7 +95,34 @@ HANDOFF/PR review:
   tests execute the real engine.
 - The reference engine implements a subset of commands (enough for the
   spec'd test surface). It is documentation, not a product.
-- Migration smoke skips locally without Postgres; CI runs it against a
-  postgres:16 service container.
 - `pnpm test:e2e` builds and boots the real Next app. Gated assertions skip
   while gaps are open; ungated ones are hard today.
+- Migration smoke needs a reachable scratch Postgres with CREATEDB; without
+  one it skips loudly, and applying migrations stays a human task.
+
+## Verified evidence (what has actually run, not aspirations)
+
+- Migration smoke ran against a real postgres:16 container on 2026-12-12:
+  every file in supabase/migrations/ applied cleanly in filename order to a
+  fresh throwaway database. One genuine integration finding surfaced:
+  migrations assume the Supabase role set (anon, authenticated,
+  service_role, ...) which vanilla Postgres lacks — the harness mirrors
+  those roles on the scratch server and documents that in-file.
+- `pnpm rehearse` is byte-for-byte deterministic across runs (world seeded
+  with 20261225; verified by identical sha256 of docs/REHEARSAL.md over two
+  consecutive runs). Assertions are counted programmatically — 24/24 at the
+  time of writing; the transcript footer always prints the real count.
+
+## Relationship to tests/integration/
+
+`tests/integration/` (merged from another workstream's scaffolding) is a
+SECOND in-memory harness modelling a poll-based game flow
+(OPEN/GROUPED/POLLING/LOCKED/MATCHED/DONE). It is not part of this quality
+harness: its states predate the final-spec lifecycle (OPEN -> DRAWN ->
+FINISHED with the budget poll behind a default-off flag). When WS-C lands,
+whichever model the real engine implements decides its fate: if the poll
+flow ships behind FEATURE_BUDGET_VOTE, `tests/integration/` should be
+rewired or retired; the spec-targeted harness in tests/regression,
+tests/concurrency and scripts/rehearse.ts is the authoritative one for the
+Definition of Done. Flagged here so the duplication is deliberate, not
+accidental.
