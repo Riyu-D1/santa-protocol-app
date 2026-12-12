@@ -20,6 +20,12 @@ Start with `AGENTS.md`, `CONTRACTS.md`, `WINDOWS.md`, `TEAM.md`, `APIS.md` and `
 
 The current home page is a scaffold placeholder. W5 replaces it with the public landing page.
 
+## AI replies (`lib/ai`)
+
+User-facing reply text goes through `reply()` in `lib/ai`. Nebius Token Factory is first, at `https://api.tokenfactory.nebius.com/v1/` (`NEBIUS_BASE_URL`). The model id is the live catalogue id in `NEBIUS_MODEL_ID` (the deprecated alias is `NEBIUS_TEXT_MODEL`). OpenAI (`OPENAI_MODEL`) is only the fallback after a 4 second timeout. Vision stays on `NEBIUS_VISION_MODEL`. Voice notes use `OPENAI_TRANSCRIBE_MODEL`.
+
+`GET /api/ai/telemetry` returns the latest real completions. `<NebiusModelBadge />` in `components/nebius/` renders `model-id | latency ms | tok/s` from that telemetry. Nothing in the badge is hardcoded.
+
 ## Luxor Power-Up: how to verify real execution
 
 The Gift Scout Luxor adapter lives in `lib/agents/giftscout/luxor/`. The public demo is `/luxor`, its API is `app/api/luxor/run/route.ts`, and the fixed guest script is written to the sandbox as `/home/tenki/giftscout-search.cjs`. The wish, budget and currency are written separately as `/home/tenki/giftscout-input.json`; user input is never interpolated into a shell command.
