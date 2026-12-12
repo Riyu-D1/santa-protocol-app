@@ -16,9 +16,23 @@ import { createCipheriv, createDecipheriv, createHmac, randomBytes, scryptSync }
 
 const devFallbackKey = "santa-protocol-dev-only-insecure-key";
 
+// scrypt is deliberately slow, so derived keys are memoised per process —
+// otherwise hot paths (suppression checks on every outbound flush) would
+// re-derive on every call.
+const derivedKeys = new Map<string, Buffer>();
+
 function keyMaterial(envValue: string | undefined, purpose: string): Buffer {
-  const secret = envValue && envValue.length > 0 ? envValue : devFallbackKey;
-  return scryptSync(secret, `santa-protocol:${purpose}`, 32);
+  const configured = envValue && envValue.length > 0 ? envValue : undefined;
+  if (!configured && process.env.NODE_ENV === "production") {
+    throw new Error("PHONE_ENC_KEY/PHONE_HASH_KEY must be set in production; refusing the public development fallback");
+  }
+  const secret = configured ?? devFallbackKey;
+  const cacheKey = `${purpose}:${secret}`;
+  const cached = derivedKeys.get(cacheKey);
+  if (cached) return cached;
+  const derived = scryptSync(secret, `santa-protocol:${purpose}`, 32);
+  derivedKeys.set(cacheKey, derived);
+  return derived;
 }
 
 export function phoneKeyIsDefault(): boolean {
@@ -27,12 +41,22 @@ export function phoneKeyIsDefault(): boolean {
 
 export function normalisePhone(phone: string): string {
   const trimmed = phone.trim();
+  // iMessage senders can be email addresses, not just phone numbers. Digit
+  // extraction would collide them ("a@x.com" and "b@y.com" both losing every
+  // distinguishing character), so non-phone handles hash as their full
+  // lowercase form.
+  if (trimmed.includes("@")) return trimmed.toLowerCase();
   const digits = trimmed.replace(/[^\d+]/g, "");
   return digits.startsWith("+") ? `+${digits.slice(1).replace(/\+/g, "")}` : digits;
 }
 
 export function last4(phone: string): string {
-  const digits = normalisePhone(phone).replace(/\D/g, "");
+  const normalised = normalisePhone(phone);
+  if (normalised.includes("@")) {
+    const local = normalised.split("@")[0] ?? "";
+    return local.slice(-4) || "0000";
+  }
+  const digits = normalised.replace(/\D/g, "");
   return digits.slice(-4) || "0000";
 }
 

@@ -38,3 +38,16 @@ describe("phone-crypto", () => {
     expect(last4("+1 (555) 010-1234")).toBe("1234");
   });
 });
+
+describe("email senders", () => {
+  it("hashes distinguish email addresses instead of colliding", () => {
+    expect(hashPhone("alice@example.com")).not.toBe(hashPhone("bob@example.com"));
+    expect(hashPhone("Alice@Example.com")).toBe(hashPhone("alice@example.com"));
+    expect(normalisePhone("alice@example.com")).toBe("alice@example.com");
+  });
+
+  it("encrypt/decrypt round-trips email handles", () => {
+    const encrypted = encryptPhone("alice@example.com");
+    expect(decryptPhone(encrypted)).toBe("alice@example.com");
+  });
+});
