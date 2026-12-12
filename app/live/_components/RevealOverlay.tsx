@@ -40,10 +40,10 @@ export function RevealOverlay({
   if (!open) return null;
 
   return (
-    <div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Reveal">
+    <div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Gifts revealed">
       <div className={styles.overlayCard}>
-        <p className={styles.revealWord}>Revealed</p>
-        <p>The draw is no longer secret.</p>
+        <p className={styles.revealWord}>Gifts revealed</p>
+        <p>Ho ho. Here&apos;s who is giving a gift to whom.</p>
         <div>
           {pairs.map((pair) => (
             <p key={`${pair.giverLabel}-${pair.receiverLabel}`} className={`${styles.pair} ${styles.pairIn}`}>

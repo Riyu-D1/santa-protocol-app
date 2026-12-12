@@ -2,14 +2,14 @@ export const allowedEmoji = ["🎅", "🎁", "🤫", "✅", "🎄"] as const;
 
 export const copy = {
   welcome:
-    "Santa Protocol · Conductor\nRight, you're in, and what a jolly start. I'll keep the secret bits in this DM; text STOP any time to leave.",
+    "Santa Protocol · Conductor\nRight, you're in, and what a jolly start. Next I'll ask you here what you'd like as a gift; text STOP any time to leave.",
   alreadyJoined:
-    "Santa Protocol · Conductor\nYou're already in, and I'm glad of the company. I'll keep the secret bits in this DM; text STOP any time to leave.",
+    "Santa Protocol · Conductor\nYou're already in, and I'm glad of the company. Next I'll ask you here what you'd like as a gift; text STOP any time to leave.",
   joinUnknown: "I couldn't find that game, I'm afraid. Text JOIN to start your own.",
   zeroSignupWelcome: (code: string) =>
-    `Santa Protocol · Conductor\nYou're hosting Secret Santa ${code}, and it's a jolly one. Friends text JOIN ${code} to this number; text STOP to leave. 🎅`,
+    `Santa Protocol · Conductor\nA jolly Secret Santa: you host ${code}. Friends join by texting JOIN ${code} to this number, then the group chat opens; text STOP to leave.`,
   joinReminder: (code: string) =>
-    `You're already in ${code}, and I'm glad of it. Friends join by texting JOIN ${code} to this number; text STOP to leave.`,
+    `You're already in ${code}, and I'm glad of it. Friends join by texting JOIN ${code} to this number, then the group chat opens; text STOP to leave.`,
   liveBoard: (url: string) => `The live board awaits: ${url}\nText STOP to leave.`,
   stopped: "You're out, with my thanks. No more Santa Protocol messages. 🎄",
   groupOpening: "Santa Protocol · Conductor\nThe crew is assembled, and I'm delighted. Budget poll is next; text STOP to leave.",

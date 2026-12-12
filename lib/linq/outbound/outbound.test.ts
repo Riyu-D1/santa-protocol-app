@@ -244,7 +244,7 @@ describe("[MOCK] outbound.send", () => {
       {
         gameId: game.id,
         chatId: "dm-chat",
-        parts: [{ type: "text", value: "Right, you're in. I'll use this DM for secret bits; text STOP any time to leave." }],
+        parts: [{ type: "text", value: copy.welcome }],
         idempotencyKey: "mock-guardian-live",
         agent: "conductor"
       },
