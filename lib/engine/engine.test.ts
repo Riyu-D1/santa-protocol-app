@@ -1,0 +1,304 @@
+import { describe, expect, it, vi } from "vitest";
+import { createConversationEngine } from "./engine";
+import { parseCommand } from "./commands";
+import { copy } from "./copy";
+import { InMemoryConversationStore } from "./memory-store";
+import type { BroadcastRequest, DirectMessageRequest, ScheduledTaskRequest } from "./types";
+import type { IdPort, MessagingPort, SchedulerPort } from "./ports";
+
+class TestIds implements IdPort {
+  private counter = 0;
+
+  id(kind: string): string {
+    this.counter += 1;
+    return `${kind}-${this.counter}`;
+  }
+
+  gameCode(): string {
+    this.counter += 1;
+    return `GAME${String(this.counter).padStart(2, "0")}`.slice(0, 6).replace(/[01OI]/g, "A");
+  }
+}
+
+class RecordingMessaging implements MessagingPort {
+  capabilities = { groups: false, maxGroupSize: 0 };
+  direct: DirectMessageRequest[] = [];
+  broadcasts: BroadcastRequest[] = [];
+
+  async sendDirect(message: DirectMessageRequest): Promise<void> {
+    this.direct.push({ ...message });
+  }
+
+  async broadcast(message: BroadcastRequest): Promise<void> {
+    this.broadcasts.push({ ...message });
+  }
+
+  textsFor(handle: string): string[] {
+    return this.direct.filter((message) => message.toHandle === handle).map((message) => message.text);
+  }
+}
+
+class RecordingScheduler implements SchedulerPort {
+  tasks: ScheduledTaskRequest[] = [];
+  async schedule(task: ScheduledTaskRequest): Promise<void> {
+    this.tasks.push({ ...task });
+  }
+}
+
+function harness(nowIso = "2026-12-01T12:00:00.000Z") {
+  const store = new InMemoryConversationStore();
+  const messaging = new RecordingMessaging();
+  const scheduler = new RecordingScheduler();
+  let now = new Date(nowIso);
+  const engine = createConversationEngine({
+    store,
+    messaging,
+    scheduler,
+    clock: { now: () => now },
+    ids: new TestIds(),
+    senderNumber: "+15550000000"
+  });
+  return {
+    store,
+    messaging,
+    scheduler,
+    engine,
+    setNow(value: string) {
+      now = new Date(value);
+    }
+  };
+}
+
+const HOST = "+15550000001";
+const ALICE = "+15550000002";
+const BOB = "+15550000003";
+const CAROL = "+15550000004";
+
+async function seedNamedGame(size = 3) {
+  const harnessValue = harness();
+  await harnessValue.engine.handleInbound({ handle: HOST, text: "JOIN" });
+  await harnessValue.engine.handleInbound({ handle: HOST, text: "Harriet" });
+  const game = [...harnessValue.store.games.values()][0];
+  const handles = [ALICE, BOB, CAROL].slice(0, size - 1);
+  const names = ["Alice", "Bob", "Carol"].slice(0, size - 1);
+  for (const [index, handle] of handles.entries()) {
+    await harnessValue.engine.handleInbound({ handle, text: `JOIN ${game.code}` });
+    await harnessValue.engine.handleInbound({ handle, text: names[index] });
+  }
+  return { ...harnessValue, game };
+}
+
+describe("command parser", () => {
+  it("parses command synonyms and ignores casing and edge punctuation", () => {
+    expect(parseCommand("  HELP!! ").intent).toBe("help");
+    expect(parseCommand("MY LIST").intent).toBe("wishes");
+    expect(parseCommand("who's in?").intent).toBe("players");
+    expect(parseCommand("let's go!!").intent).toBe("draw");
+    expect(parseCommand("we're ready").intent).toBe("draw");
+    expect(parseCommand("START THE DRAW").intent).toBe("draw");
+    expect(parseCommand("go ahead 🎅").intent).toBe("draw");
+  });
+
+  it("fuzzy-matches close command spellings without accepting negatives", () => {
+    expect(parseCommand("draaw").intent).toBe("draw");
+    expect(parseCommand("statsu").intent).toBe("status");
+    expect(parseCommand("nope not yet").intent).toBe("unknown");
+  });
+
+  it("parses names, wishes, budgets, dates and pair commands", () => {
+    expect(parseCommand("NAME Priya").args.name).toBe("Priya");
+    expect(parseCommand("wish a blue scarf").args.wish).toBe("a blue scarf");
+    expect(parseCommand("BUDGET £25")).toMatchObject({ intent: "budget", args: { amountMinor: 2500, currency: "GBP" } });
+    expect(parseCommand("DATE 24 December").args.datePhrase).toBe("24 December");
+    expect(parseCommand("EXCLUDE Alice and Bob").args).toMatchObject({ firstName: "Alice", secondName: "Bob" });
+  });
+});
+
+describe("entry and multi-game routing", () => {
+  it("does not create a game for unrecognised text and rate-limits the help reply", async () => {
+    const { engine, store, messaging, setNow } = harness();
+    await engine.handleInbound({ handle: HOST, text: "hi" });
+    await engine.handleInbound({ handle: HOST, text: "what is this?" });
+    expect(store.games.size).toBe(0);
+    expect(messaging.textsFor(HOST)).toEqual([copy.unknownNoGame]);
+    setNow("2026-12-01T13:01:00.000Z");
+    await engine.handleInbound({ handle: HOST, text: "hi again" });
+    expect(messaging.textsFor(HOST)).toHaveLength(2);
+  });
+
+  it("creates one host game, treats the next free text as a name, and repeats the code for bare JOIN", async () => {
+    const { engine, store, messaging } = harness();
+    await engine.handleInbound({ handle: HOST, text: "join" });
+    const game = [...store.games.values()][0];
+    expect(game.state).toBe("OPEN");
+    expect(game.code).toMatch(/^[A-HJ-NP-Z2-9]{6}$/);
+    expect(messaging.textsFor(HOST)[0]).toContain("What should we call you?");
+
+    await engine.handleInbound({ handle: HOST, text: "Harriet" });
+    const hostPlayer = [...store.players.values()].find((player) => player.handle === HOST);
+    expect(hostPlayer?.name).toBe("Harriet");
+
+    await engine.handleInbound({ handle: HOST, text: "JOIN" });
+    expect(store.games.size).toBe(1);
+    expect(messaging.textsFor(HOST).at(-1)).toContain(game.code);
+  });
+
+  it("refuses unknown or finished join codes without side effects", async () => {
+    const { engine, store, messaging } = harness();
+    await engine.handleInbound({ handle: ALICE, text: "JOIN ABCDEF" });
+    expect(store.games.size).toBe(0);
+    expect(store.players.size).toBe(0);
+    expect(messaging.textsFor(ALICE)).toEqual([copy.gameNotFound]);
+  });
+
+  it("routes explicit game codes and remembers a once-requested game choice", async () => {
+    const first = await seedNamedGame(3);
+    const secondHost = "+15550000005";
+    await first.engine.handleInbound({ handle: secondHost, text: "JOIN" });
+    const secondGame = [...first.store.games.values()].find((game) => game.hostHandle === secondHost);
+    expect(secondGame).toBeDefined();
+    await first.engine.handleInbound({ handle: ALICE, text: `JOIN ${secondGame!.code}` });
+
+    first.messaging.direct.length = 0;
+    await first.engine.handleInbound({ handle: ALICE, text: secondGame!.code });
+    expect(first.messaging.textsFor(ALICE)[0]).toContain(secondGame!.code);
+    await first.engine.handleInbound({ handle: ALICE, text: "STATUS" });
+    const statusGameIds = first.messaging.direct.filter((message) => message.text.includes("game is open")).map((message) => message.gameId);
+    expect(statusGameIds.at(-1)).toBe(secondGame!.id);
+  });
+});
+
+describe("lifecycle and permissions", () => {
+  it("lets only the host draw and fans out exactly one assignment DM per giver", async () => {
+    const { engine, store, messaging, game } = await seedNamedGame(3);
+    await engine.handleInbound({ handle: ALICE, text: "go ahead" });
+    expect((await store.getGame(game.id))?.state).toBe("OPEN");
+    expect(messaging.textsFor(ALICE).at(-1)).toBe(copy.hostOnly);
+
+    messaging.direct.length = 0;
+    messaging.broadcasts.length = 0;
+    await engine.handleInbound({ handle: HOST, text: "we're ready" });
+    expect((await store.getGame(game.id))?.state).toBe("DRAWN");
+    const assignments = await store.listAssignments(game.id);
+    expect(assignments).toHaveLength(3);
+    expect(new Set(assignments.map((entry) => entry.giverId)).size).toBe(3);
+    expect(assignments.every((entry) => entry.giverId !== entry.receiverId)).toBe(true);
+    const assignmentMessages = messaging.direct.filter((message) => message.idempotencyKey.includes(":assignment:"));
+    expect(assignmentMessages).toHaveLength(3);
+    expect(new Set(assignmentMessages.map((message) => message.playerId)).size).toBe(3);
+    expect(messaging.broadcasts.map((message) => message.text)).toEqual([copy.drawnBroadcast]);
+  });
+
+  it("honours exclusions in the persisted draw", async () => {
+    const { engine, store, game } = await seedNamedGame(3);
+    await engine.handleInbound({ handle: HOST, text: "EXCLUDE Alice Bob" });
+    expect(await store.listExclusions(game.id)).toHaveLength(1);
+    await engine.handleInbound({ handle: HOST, text: "DRAW" });
+    const assignments = await store.listAssignments(game.id);
+    const players = await store.listPlayers(game.id);
+    const byId = new Map(players.map((player) => [player.id, player]));
+    for (const assignment of assignments) {
+      const pair = [byId.get(assignment.giverId)?.name, byId.get(assignment.receiverId)?.name].sort().join(":");
+      expect(pair).not.toBe("Alice:Bob");
+    }
+  });
+
+  it("uses budget and exchange date in assignment messages and broadcasts post-draw changes", async () => {
+    const { engine, messaging, game } = await seedNamedGame(3);
+    await engine.handleInbound({ handle: HOST, text: "BUDGET £25" });
+    await engine.handleInbound({ handle: HOST, text: "DATE 24 December" });
+    await engine.handleInbound({ handle: HOST, text: "DRAW" });
+    const assignmentMessages = messaging.direct.filter((message) => message.idempotencyKey.includes(":assignment:"));
+    expect(assignmentMessages.every((message) => message.text.includes("£25"))).toBe(true);
+    expect(assignmentMessages.every((message) => message.text.includes("24 December 2026"))).toBe(true);
+
+    messaging.broadcasts.length = 0;
+    await engine.handleInbound({ handle: HOST, text: "BUDGET 30" });
+    expect(messaging.broadcasts.at(-1)?.text).toContain("£30");
+  });
+
+  it("forwards post-draw receiver wishlist updates only to that receiver's giver", async () => {
+    const { engine, store, messaging, game } = await seedNamedGame(3);
+    await engine.handleInbound({ handle: HOST, text: "DRAW" });
+    const alice = [...store.players.values()].find((player) => player.handle === ALICE);
+    const assignment = (await store.listAssignments(game.id)).find((entry) => entry.receiverId === alice?.id);
+    expect(assignment).toBeDefined();
+    const giver = await store.getPlayer(assignment!.giverId);
+    messaging.direct.length = 0;
+    await engine.handleInbound({ handle: ALICE, text: "WISH a paperback mystery" });
+    const forwards = messaging.direct.filter((message) => message.text.includes("paperback mystery"));
+    expect(forwards).toHaveLength(1);
+    expect(forwards[0].playerId).toBe(giver?.id);
+  });
+
+  it("refuses late joiners after the draw", async () => {
+    const { engine, messaging, game } = await seedNamedGame(3);
+    await engine.handleInbound({ handle: HOST, text: "DRAW" });
+    await engine.handleInbound({ handle: CAROL, text: `JOIN ${game.code}` });
+    expect(messaging.textsFor(CAROL).at(-1)).toBe(copy.joinClosed);
+  });
+
+  it("requires YES within ten minutes before cancellation", async () => {
+    const { engine, store, messaging, game, setNow } = await seedNamedGame(3);
+    await engine.handleInbound({ handle: HOST, text: "CANCEL" });
+    expect((await store.getGame(game.id))?.state).toBe("OPEN");
+    setNow("2026-12-01T12:11:00.000Z");
+    await engine.handleInbound({ handle: HOST, text: "YES" });
+    expect((await store.getGame(game.id))?.state).toBe("OPEN");
+    expect(messaging.textsFor(HOST).at(-1)).toBe(copy.cancelExpired);
+
+    await engine.handleInbound({ handle: HOST, text: "CANCEL" });
+    await engine.handleInbound({ handle: HOST, text: "YES" });
+    expect((await store.getGame(game.id))?.state).toBe("CANCELLED");
+  });
+
+  it("closes a drawn game through the simplified lifecycle", async () => {
+    const { engine, store, game } = await seedNamedGame(3);
+    await engine.handleInbound({ handle: HOST, text: "DRAW" });
+    await engine.handleInbound({ handle: HOST, text: "CLOSE" });
+    expect((await store.getGame(game.id))?.state).toBe("FINISHED");
+  });
+});
+
+describe("compliance commands and scheduling", () => {
+  it("handles STOP and START globally and suppresses messages while opted out", async () => {
+    const { engine, messaging } = await seedNamedGame(3);
+    messaging.direct.length = 0;
+    await engine.handleInbound({ handle: ALICE, text: "STOP" });
+    expect(messaging.textsFor(ALICE)).toEqual([copy.stopConfirm]);
+    await engine.handleInbound({ handle: ALICE, text: "STATUS" });
+    expect(messaging.textsFor(ALICE)).toHaveLength(1);
+    await engine.handleInbound({ handle: ALICE, text: "START" });
+    expect(messaging.textsFor(ALICE).at(-1)).toBe(copy.startConfirm);
+  });
+
+  it("schedules host and unnamed-player nudges", async () => {
+    const { engine, scheduler } = harness();
+    await engine.handleInbound({ handle: HOST, text: "JOIN" });
+    const gameTasks = scheduler.tasks.filter((task) => task.kind === "open-game-host-nudge");
+    expect(gameTasks).toHaveLength(1);
+    expect(Date.parse(gameTasks[0].runAt) - Date.parse("2026-12-01T12:00:00.000Z")).toBe(48 * 60 * 60 * 1000);
+  });
+
+  it("uses optional constrained AI only after deterministic parsing misses", async () => {
+    const base = harness();
+    const classify = vi.fn(async (text: string) => text === "shall we crack on" ? { ...parseCommand("DRAW"), confidence: "ai" as const } : null);
+    const engine = createConversationEngine({
+      store: base.store,
+      messaging: base.messaging,
+      ai: { classify },
+      clock: { now: () => new Date("2026-12-01T12:00:00.000Z") },
+      ids: new TestIds()
+    });
+    await engine.handleInbound({ handle: HOST, text: "JOIN" });
+    await engine.handleInbound({ handle: HOST, text: "Harriet" });
+    const game = [...base.store.games.values()][0];
+    for (const [handle, name] of [[ALICE, "Alice"], [BOB, "Bob"]] as const) {
+      await engine.handleInbound({ handle, text: `JOIN ${game.code}` });
+      await engine.handleInbound({ handle, text: name });
+    }
+    await engine.handleInbound({ handle: HOST, text: "shall we crack on" });
+    expect(classify).toHaveBeenCalledWith("shall we crack on");
+    expect((await base.store.getGame(game.id))?.state).toBe("DRAWN");
+  });
+});

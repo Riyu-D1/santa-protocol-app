@@ -18,8 +18,9 @@ import type {
   GuardianVerdict,
 } from './types';
 
-const REVEALED_STATES = new Set(['REVEALED', 'CLOSED']);
+const REVEALED_STATES = new Set(['DRAWN', 'REVEALED', 'CLOSED', 'FINISHED']);
 const PRE_DRAW_STATES = new Set(['DRAFT', 'OPEN', 'POLLING', 'LOCKED']);
+const TERMINAL_UNREVEALED_STATES = new Set(['CANCELLED', 'EXPIRED']);
 const ASSIGNMENT_REQUIRED_STATES = new Set([
   'DRAWN',
   'INTERVIEWING',
@@ -27,6 +28,7 @@ const ASSIGNMENT_REQUIRED_STATES = new Set([
   'READY',
   'REVEALED',
   'CLOSED',
+  'FINISHED',
 ]);
 
 function block(ruleId: GuardianRuleId, reason: string): GuardianVerdict {
@@ -150,7 +152,12 @@ function validateInputAndContext(
   }
 
   const state = stateOf(context);
-  if (state && !PRE_DRAW_STATES.has(state) && !ASSIGNMENT_REQUIRED_STATES.has(state)) {
+  if (
+    state &&
+    !PRE_DRAW_STATES.has(state) &&
+    !ASSIGNMENT_REQUIRED_STATES.has(state) &&
+    !TERMINAL_UNREVEALED_STATES.has(state)
+  ) {
     return 'game state is malformed';
   }
 

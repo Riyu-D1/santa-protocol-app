@@ -1,0 +1,144 @@
+export type EngineGameState = "OPEN" | "DRAWN" | "FINISHED" | "CANCELLED";
+export type EnginePlayerState = "ACTIVE" | "LEFT";
+
+export interface EngineGame {
+  id: string;
+  code: string;
+  name: string;
+  hostHandle: string;
+  state: EngineGameState;
+  budgetMinor: number | null;
+  currency: string;
+  exchangeDate: string | null;
+  playerCap: number;
+  version: number;
+  drawAnnouncedAt: string | null;
+  drawnAt: string | null;
+  finishedAt: string | null;
+  cancelledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EnginePlayer {
+  id: string;
+  gameId: string;
+  handle: string;
+  name: string | null;
+  state: EnginePlayerState;
+  isHost: boolean;
+  lastInteractionAt: string;
+  nameSetAt: string | null;
+  joinedAt: string;
+  leftAt: string | null;
+  remindedNoNameAt: string | null;
+}
+
+export interface EngineAssignment {
+  gameId: string;
+  giverId: string;
+  receiverId: string;
+  seed: string;
+}
+
+export interface EngineExclusion {
+  gameId: string;
+  playerAId: string;
+  playerBId: string;
+}
+
+export interface EngineInboundMessage {
+  handle: string;
+  text: string;
+  providerMessageId?: string;
+  receivedAt?: string;
+}
+
+export interface DirectMessageRequest {
+  gameId: string | null;
+  playerId: string | null;
+  toHandle: string;
+  text: string;
+  idempotencyKey: string;
+}
+
+export interface BroadcastRequest {
+  gameId: string;
+  text: string;
+  idempotencyKey: string;
+  recipients?: Array<{ playerId: string; handle: string; name: string | null }>;
+}
+
+export type CommandIntent =
+  | "help"
+  | "stop"
+  | "start"
+  | "leave"
+  | "join"
+  | "name"
+  | "wish"
+  | "wishes"
+  | "clearWishes"
+  | "players"
+  | "status"
+  | "deleteMe"
+  | "budget"
+  | "date"
+  | "exclude"
+  | "include"
+  | "kick"
+  | "remind"
+  | "draw"
+  | "reopen"
+  | "cancel"
+  | "confirmCancel"
+  | "renameGame"
+  | "close"
+  | "routeGame"
+  | "unknown";
+
+export interface ParsedCommand {
+  intent: CommandIntent;
+  args: {
+    code?: string;
+    name?: string;
+    wish?: string;
+    amountMinor?: number;
+    currency?: string;
+    datePhrase?: string;
+    firstName?: string;
+    secondName?: string;
+    raw?: string;
+  };
+  confidence: "exact" | "synonym" | "fuzzy" | "ai";
+  matchedText: string;
+}
+
+export interface EngineAction {
+  type: "direct" | "broadcast" | "blocked" | "schedule" | "log";
+  text?: string;
+  toHandle?: string;
+  gameId?: string;
+  detail?: string;
+}
+
+export interface EngineResult {
+  handled: boolean;
+  intent: CommandIntent;
+  gameId?: string;
+  actions: EngineAction[];
+}
+
+export interface GuardianDecision {
+  verdict: "allow" | "rewrite" | "block";
+  text: string;
+  reason?: string;
+}
+
+export interface ScheduledTaskRequest {
+  gameId: string;
+  kind: "open-game-host-nudge" | "unnamed-player-nudge" | "auto-finish";
+  runAt: string;
+  dedupeKey: string;
+  playerId?: string;
+}

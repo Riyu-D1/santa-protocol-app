@@ -11,6 +11,7 @@ export {
   type InterviewerOptions
 } from "./interview";
 export { bubbleText } from "./messages";
+export { appendWishItem, normaliseWishText } from "./wishes";
 export { deliver, recordedIntents, resetRecordedIntents } from "./outbound-stub";
 export {
   NEBIUS_REPLY_TIMEOUT_MS,
