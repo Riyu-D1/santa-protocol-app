@@ -14,6 +14,12 @@ const hits = new Map<string, number[]>();
 
 type ReplyFn = (input: AiReplyInput) => Promise<AiReplyResult>;
 
+interface RateLimitResult {
+  allowed: boolean;
+  remaining: number;
+  retryAfterSeconds: number;
+}
+
 async function replySafely(input: AiReplyInput): Promise<AiReplyResult> {
   try {
     return await conductorReply(input);
@@ -22,15 +28,46 @@ async function replySafely(input: AiReplyInput): Promise<AiReplyResult> {
   }
 }
 
-export function rateLimitAllows(key: string, now = Date.now()): boolean {
-  const recent = (hits.get(key) ?? []).filter((at) => now - at < WINDOW_MS);
+function consumeRateLimit(key: string, now = Date.now()): RateLimitResult {
+  const earliest = now - WINDOW_MS;
+  const recent = (hits.get(key) ?? []).filter((at) => at > earliest);
   if (recent.length >= LIMIT) {
     hits.set(key, recent);
-    return false;
+    return {
+      allowed: false,
+      remaining: 0,
+      retryAfterSeconds: Math.max(1, Math.ceil((recent[0] + WINDOW_MS - now) / 1000))
+    };
   }
+
   recent.push(now);
   hits.set(key, recent);
-  return true;
+  if (hits.size > 500) {
+    for (const [bucketKey, timestamps] of hits) {
+      const active = timestamps.filter((at) => at > earliest);
+      if (active.length === 0) hits.delete(bucketKey);
+      else hits.set(bucketKey, active);
+    }
+  }
+  return { allowed: true, remaining: LIMIT - recent.length, retryAfterSeconds: 0 };
+}
+
+export function rateLimitAllows(key: string, now = Date.now()): boolean {
+  return consumeRateLimit(key, now).allowed;
+}
+
+export function resetBrainRateLimitForTests(): void {
+  hits.clear();
+}
+
+function rateHeaders(rate: RateLimitResult): HeadersInit {
+  const headers: HeadersInit = {
+    "cache-control": "no-store",
+    "ratelimit-limit": String(LIMIT),
+    "ratelimit-remaining": String(rate.remaining)
+  };
+  if (rate.retryAfterSeconds > 0) headers["retry-after"] = String(rate.retryAfterSeconds);
+  return headers;
 }
 
 export async function runBrainSandbox(message: string, reply: ReplyFn = replySafely) {
@@ -48,7 +85,7 @@ export async function runBrainSandbox(message: string, reply: ReplyFn = replySaf
   const sender = await players.create(
     {
       game_id: game.id,
-      handle: "+15550000000",
+      handle: "MOCK:brain-sandbox",
       display_name: "MOCK Brain Elf",
       dm_chat_id: "mock-brain-dm",
       state: "CONSENTED",
@@ -74,7 +111,7 @@ export async function runBrainSandbox(message: string, reply: ReplyFn = replySaf
       onTelemetry: (item) => telemetry.push(item),
       outboundSend: async (intent) => {
         outbound.push(intent);
-        return { status: "sent" as const, messageId: "mock-brain-outbound" };
+        return { status: "sent" as const, messageId: "MOCK:not-sent" };
       }
     }
   );
@@ -101,24 +138,25 @@ function clientKey(request: Request): string {
 }
 
 export async function POST(request: Request) {
-  if (!rateLimitAllows(clientKey(request))) {
-    return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  const rate = consumeRateLimit(clientKey(request));
+  if (!rate.allowed) {
+    return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: rateHeaders(rate) });
   }
 
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "invalid_json" }, { status: 400 });
+    return NextResponse.json({ error: "invalid_json" }, { status: 400, headers: rateHeaders(rate) });
   }
   const message = typeof body === "object" && body !== null && "message" in body ? (body as { message?: unknown }).message : null;
   if (typeof message !== "string" || !message.trim() || message.length > 1000) {
-    return NextResponse.json({ error: "message_required" }, { status: 400 });
+    return NextResponse.json({ error: "message_required" }, { status: 400, headers: rateHeaders(rate) });
   }
 
   try {
-    return NextResponse.json(await runBrainSandbox(message.trim()));
+    return NextResponse.json(await runBrainSandbox(message.trim()), { headers: rateHeaders(rate) });
   } catch {
-    return NextResponse.json({ error: "brain_unavailable" }, { status: 503 });
+    return NextResponse.json({ error: "brain_unavailable" }, { status: 503, headers: rateHeaders(rate) });
   }
 }
