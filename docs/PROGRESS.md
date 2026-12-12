@@ -16,14 +16,22 @@ On a clean checkout of `main`/`public-v1` baseline before transformation:
 - [ ] WS-C conversation engine, commands, simplified lifecycle, routing and copy
 - [ ] WS-D web/privacy/security/admin/design surfaces
 - [ ] WS-E regression/property/concurrency/rehearsal/e2e/CI gates
-- [ ] Existing workstream PR contents selectively integrated or superseded
+- [x] Existing workstream PR contents selectively integrated or superseded
 - [ ] Repo cleanup and final docs
 - [ ] `pnpm verify` green
 - [ ] One draft PR `public-v1 -> main`
 
 ## Verification log
 
-No final-gate verification has run yet. Claims above are baseline only.
+2026-12-12 integration checkpoint after merging the four pre-existing implementation branches into `public-v1`:
+
+- `pnpm lint` passed.
+- `pnpm typecheck` passed.
+- `pnpm test` passed: 547 tests in 76 files.
+
+This is not a final Definition-of-Done pass: the final simplified lifecycle, exact provider interface, command engine, viewer-token privacy, security headers, cleanup and rehearsal gates are still open.
+
+No final-gate verification has run yet. Claims above are integration checkpoints only.
 
 ## Measured results
 
