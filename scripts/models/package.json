@@ -1,0 +1,15 @@
+{
+  "name": "santa-workshop-models",
+  "private": true,
+  "type": "module",
+  "description": "Builds public/models/*.glb from CC0 sources. Not part of the app bundle.",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "4.3.0",
+    "@gltf-transform/extensions": "4.3.0",
+    "@gltf-transform/functions": "4.3.0",
+    "pngjs": "7.0.0"
+  }
+}

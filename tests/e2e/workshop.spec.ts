@@ -38,6 +38,12 @@ test("elf workshop plays the mock game", async ({ page }, testInfo) => {
   }
   if (testInfo.project.name === "desktop") {
     await expect(stage).toHaveAttribute("data-mode", "scene", { timeout: 15_000 });
+    // The canvas runs from under the top bar to the bottom of the viewport: no empty band.
+    const box = await stage.boundingBox();
+    const viewport = page.viewportSize();
+    expect(box && viewport ? Math.abs(box.y + box.height - viewport.height) : Infinity).toBeLessThanOrEqual(1);
+    const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+    expect(pageHeight).toBeLessThanOrEqual((viewport?.height ?? 0) + 1);
   }
   const total = await stage.getAttribute("data-total");
   expect(Number(total)).toBeGreaterThan(5);

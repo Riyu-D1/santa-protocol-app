@@ -1,20 +1,27 @@
 /* The workshop stage is the page: full width, about 80vh, paper background. */
 .workshop {
   position: relative;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
 }
 
 .stage {
   position: relative;
   width: 100%;
-  min-height: max(560px, 80vh);
+  min-height: 560px;
   overflow: hidden;
   background: var(--paper);
   color: var(--ink);
 }
 
+/*
+ * The 3D stage takes every pixel the top bar leaves, down to the bottom of the viewport.
+ * The page is a 100dvh flex column, so there is no empty band under the canvas.
+ */
 .stage[data-mode="scene"],
 .stage[data-mode="loading"] {
-  height: max(560px, 80vh);
+  flex: 1 0 auto;
 }
 
 /* The 2D version sizes to its content instead of holding an empty 80vh. */

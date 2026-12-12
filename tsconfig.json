@@ -38,6 +38,7 @@
   "exclude": [
     "node_modules",
     "tests/e2e/.output",
-    "skills/r3f/validation"
+    "skills/r3f/validation",
+    "scripts/models"
   ]
 }
