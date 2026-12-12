@@ -73,7 +73,6 @@ describe("[MOCK] POST /api/linq/webhook processing", () => {
         player_id: expect.any(String)
       }
     ]);
-    expect(track).toHaveBeenCalledTimes(1);
     expect(db.rows("webhook_events")[0]).toMatchObject({ status: "processed" });
     expect(db.rows("messages")).toHaveLength(1);
   });
@@ -104,73 +103,6 @@ describe("[MOCK] POST /api/linq/webhook processing", () => {
     expect(second.body).toMatchObject({ duplicate: true });
     expect(await db.count("players")).toBe(1);
     expect(outboundSend).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not track seeded or mock players", async () => {
-    const db = new MockMemoryDatabaseClient();
-    const game = await games.create({ code: "TEST", name: "MOCK webhook game", state: "OPEN" }, db);
-    await players.create(
-      {
-        game_id: game.id,
-        handle: "+15550000001",
-        display_name: "MOCK Seed",
-        dm_chat_id: "dm-chat-1",
-        state: "CONSENTED",
-        is_outside_user: false,
-        joined_via: "manual"
-      },
-      db
-    );
-    const payload = inboundJoinPayload("evt-seeded-1");
-    payload.data.parts = [{ type: "text", value: "hello" }];
-    const rawBody = JSON.stringify(payload);
-    const track = vi.fn();
-
-    const result = await handleLinqWebhook(rawBody, signedHeaders(rawBody, "evt-seeded-1"), {
-      secret,
-      db,
-      processInline: true,
-      track,
-      conductor: vi.fn(async () => undefined),
-      outboundSend: vi.fn(async () => ({ status: "sent" as const }))
-    });
-
-    expect(result.status).toBe(200);
-    expect(track).not.toHaveBeenCalled();
-  });
-
-
-  it("does not track inbound messages when DEMO_MODE is enabled", async () => {
-    const db = new MockMemoryDatabaseClient();
-    const game = await games.create({ code: "TEST", name: "Webhook game", state: "OPEN" }, db);
-    await players.create(
-      {
-        game_id: game.id,
-        handle: "+15550000001",
-        display_name: "Player One",
-        dm_chat_id: "dm-chat-1",
-        state: "CONSENTED",
-        joined_via: "manual"
-      },
-      db
-    );
-    const payload = inboundJoinPayload("evt-demo-track-1");
-    payload.data.parts = [{ type: "text", value: "hello" }];
-    const rawBody = JSON.stringify(payload);
-    const track = vi.fn();
-
-    const result = await handleLinqWebhook(rawBody, signedHeaders(rawBody, "evt-demo-track-1"), {
-      secret,
-      db,
-      processInline: true,
-      demoMode: true,
-      track,
-      conductor: vi.fn(async () => undefined),
-      outboundSend: vi.fn(async () => ({ status: "sent" as const }))
-    });
-
-    expect(result.status).toBe(200);
-    expect(track).not.toHaveBeenCalled();
   });
 
   it("returns Nebius hot-path telemetry in webhook JSON for generated replies", async () => {

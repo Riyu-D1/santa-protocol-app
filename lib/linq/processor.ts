@@ -7,7 +7,7 @@ import { copy } from "../agents/conductor/copy";
 import type { AiReplyResult, ConductorAiTelemetry } from "../agents/conductor/ai-reply";
 import { send, sendSystemText } from "./outbound";
 import type { LinqClient } from "./client";
-import { isSeededOrMockPlayer, findGameByGroupChatId, findPlayerContextByChat, findPlayerInGame } from "./lookup";
+import { findGameByGroupChatId, findPlayerContextByChat, findPlayerInGame } from "./lookup";
 import {
   isStopOrLeaveText,
   normaliseWebhookPayload,
@@ -19,7 +19,6 @@ import {
 } from "./normalise";
 import { redactText } from "./privacy";
 import { deliverIntents } from "./deliver-intents";
-import { trackShipmasUser } from "./track";
 import { fanoutPrefix, getMessagingProvider, type MessagingProvider } from "../messaging";
 import { checkRateLimit, handleTrustKeyword, isSuppressed, moderateText, rateLimitedText } from "../trust";
 
@@ -84,13 +83,6 @@ async function ignoreUnimplemented(call: () => Promise<unknown>): Promise<void> 
   }
 }
 
-function fireAndForgetTrack(sender: string, deps: ProcessWebhookDependencies): void {
-  const track = deps.track ?? trackShipmasUser;
-  try {
-    void Promise.resolve(track(sender)).catch(() => {});
-  } catch {
-  }
-}
 
 function displayNameForHandle(handle: string): string {
   const suffix = handle.replace(/\D/g, "").slice(-4) || "0000";
@@ -372,14 +364,6 @@ async function processInboundMessage(event: NormalisedMessageEvent, deps: Proces
   const groupGame = event.isGroup ? await findGameByGroupChatId(event.chatId, db) : null;
   const groupPlayer = groupGame ? await findPlayerInGame(groupGame.id, event.senderHandle, db) : null;
   const existingContext = event.isGroup ? null : await findPlayerContextByChat(event.chatId, event.senderHandle, db);
-  const demoMode = deps.demoMode ?? process.env.DEMO_MODE === "true";
-  const trackingGame = joinGame ?? existingContext?.game ?? groupGame ?? null;
-  const trackingPlayer = existingContext?.player ?? groupPlayer ?? null;
-
-  if (!demoMode && !isSeededOrMockPlayer(trackingGame, trackingPlayer)) {
-    fireAndForgetTrack(event.senderHandle, deps);
-  }
-
   // Trust keywords (STOP/START/HELP/DELETE ME) run before any game logic and
   // apply globally, whether or not the sender is in a game.
   const trustSendText = async (input: { chatId: string; text: string }) => {
