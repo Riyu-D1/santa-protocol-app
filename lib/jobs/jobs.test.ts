@@ -121,3 +121,51 @@ describe("runDueJobs", () => {
     expect(ran).toBe(1);
   });
 });
+
+describe("runDueJobs stale-running recovery", () => {
+  it("requeues jobs whose runner died after claiming them", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const now = new Date("2026-12-01T00:00:00Z");
+    await enqueueJob("test.stuck", {}, { idempotencyKey: "js1", runAt: now, db });
+    // Simulate a crashed runner: claimed but never finished, long ago.
+    await db.updateById("jobs", db.rows("jobs")[0].id as string, { status: "running" });
+    // updateById stamps a fresh updated_at; overwrite it directly to age the claim.
+    db.rows("jobs")[0].updated_at = new Date(now.getTime() - 30 * 60_000).toISOString();
+    let ran = 0;
+    const result = await runDueJobs({
+      db,
+      now: () => now,
+      handlers: {
+        "test.stuck": async () => {
+          ran += 1;
+        }
+      }
+    });
+    expect(ran).toBe(1);
+    expect(result.ran).toBe(1);
+  });
+
+  it("does not touch jobs that started running recently", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const now = new Date();
+    await enqueueJob("test.busy", {}, { idempotencyKey: "js2", runAt: now, db });
+    await db.updateById("jobs", db.rows("jobs")[0].id as string, { status: "running" });
+    const result = await runDueJobs({
+      db,
+      handlers: { "test.busy": async () => undefined }
+    });
+    expect(result.ran).toBe(0);
+  });
+});
+
+describe("enqueueJob revival", () => {
+  it("re-queues a done job when fresh work arrives under the same key", async () => {
+    const db = new MockMemoryDatabaseClient();
+    await enqueueJob("test.revive", {}, { idempotencyKey: "jr1", db });
+    await db.updateById("jobs", db.rows("jobs")[0].id as string, { status: "done" });
+    const again = await enqueueJob("test.revive", {}, { idempotencyKey: "jr1", db });
+    expect(again.outcome).toBe("queued");
+    expect(db.rows("jobs")[0].status).toBe("queued");
+    expect(db.rows("jobs")).toHaveLength(1);
+  });
+});

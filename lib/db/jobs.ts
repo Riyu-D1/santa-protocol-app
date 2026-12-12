@@ -26,8 +26,20 @@ async function enqueue(input: JobInsert, client?: DatabaseClient): Promise<Enque
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;
     const existing = await db.selectOneBy("jobs", "idempotency_key", values.idempotency_key);
-    if (existing) return { outcome: "duplicate", job: jobSchema.parse(existing) };
-    throw error;
+    if (!existing) throw error;
+    const parsed = jobSchema.parse(existing);
+    // A terminal job row must not block fresh work under the same key: reset it
+    // to queued so e.g. a game that loses and regains its third player gets a
+    // real retry rather than a dead dedupe hit.
+    if (parsed.status === "done" || parsed.status === "dead") {
+      const revived = await base.update(
+        parsed.id,
+        { status: "queued", attempts: 0, run_at: values.run_at, last_error: null, payload_json: values.payload_json ?? parsed.payload_json },
+        db
+      );
+      if (revived) return { outcome: "queued", job: revived };
+    }
+    return { outcome: "duplicate", job: parsed };
   }
 }
 
@@ -60,6 +72,24 @@ async function claim(id: string, client?: DatabaseClient): Promise<boolean> {
   return updated > 0;
 }
 
+/**
+ * Jobs stuck in `running` past the stale threshold: the instance that claimed
+ * them died mid-execution. Resetting them to queued lets the next drain retry
+ * (or eventually dead-letter) instead of losing them forever. Safe because
+ * handlers are idempotent.
+ */
+async function requeueStaleRunning(staleBefore: Date, client?: DatabaseClient): Promise<number> {
+  return casUpdate(
+    "jobs",
+    { status: "queued" },
+    [
+      { column: "status", operator: "eq", value: "running" },
+      { column: "updated_at", operator: "lt", value: staleBefore.toISOString() }
+    ],
+    client
+  );
+}
+
 async function countByStatus(status: Job["status"], client?: DatabaseClient): Promise<number> {
   return (client ?? getDatabaseClient()).count("jobs", [{ column: "status", operator: "eq", value: status }]);
 }
@@ -69,5 +99,6 @@ export const jobs = {
   enqueue,
   listDue,
   claim,
+  requeueStaleRunning,
   countByStatus
 };

@@ -56,9 +56,13 @@ export function backoffMs(attempts: number): number {
   return Math.min(30_000 * 2 ** Math.max(0, attempts - 1), 15 * 60_000);
 }
 
+const STALE_RUNNING_MS = 10 * 60_000;
+
 export async function runDueJobs(deps: JobQueueDependencies = {}): Promise<{ ran: number; failed: number; dead: number }> {
   const db = deps.db;
   const now = deps.now?.() ?? new Date();
+  // Recover jobs whose runner died after claiming them before looking for work.
+  await jobsTable.requeueStaleRunning(new Date(now.getTime() - STALE_RUNNING_MS), db);
   const due = await jobsTable.listDue(now, 20, db);
   let ran = 0;
   let failed = 0;
