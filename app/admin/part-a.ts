@@ -19,6 +19,7 @@ const NEXT_STATE: Record<GameState, GameState | null> = {
   REVEALED: "CLOSED",
   CLOSED: null,
   CANCELLED: null,
+  FINISHED: null,
   EXPIRED: null
 };
 

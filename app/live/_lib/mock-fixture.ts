@@ -34,6 +34,12 @@ function game(state: Game["state"]): Game {
     is_demo: true,
     ref_code: "mock-ref-not-a-player",
     referred_by_game_id: null,
+    host_handle: null,
+    version: 1,
+    finished_at: null,
+    cancelled_at: null,
+    viewer_token_hash: null,
+    purged_at: null,
     created_at: AT,
     updated_at: LATER
   };
@@ -50,6 +56,8 @@ const players: Player[] = [
     consented_at: AT,
     is_outside_user: false,
     joined_via: "sms_link",
+    handle_normalised: null,
+    name_set_at: null,
     created_at: AT,
     updated_at: AT
   },
@@ -63,6 +71,8 @@ const players: Player[] = [
     consented_at: AT,
     is_outside_user: false,
     joined_via: "sms_link",
+    handle_normalised: null,
+    name_set_at: null,
     created_at: AT,
     updated_at: AT
   },
@@ -76,6 +86,8 @@ const players: Player[] = [
     consented_at: AT,
     is_outside_user: false,
     joined_via: "manual",
+    handle_normalised: null,
+    name_set_at: null,
     created_at: AT,
     updated_at: AT
   }

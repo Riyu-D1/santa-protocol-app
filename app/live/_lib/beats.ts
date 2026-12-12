@@ -160,6 +160,7 @@ const PHASE_BY_STATE: Record<GameState, ScenePhase> = {
   REVEALED: "Revealed",
   CLOSED: "Closed",
   CANCELLED: "Closed",
+  FINISHED: "Closed",
   EXPIRED: "Closed"
 };
 

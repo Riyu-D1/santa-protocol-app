@@ -14,7 +14,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { z, type ZodType } from "zod";
+import { z, type ZodType, ZodTypeDef } from "zod";
 import { signLinqWebhookBodyForTest } from "../lib/linq/signature";
 import type { AgentName, GameState } from "../lib/types/enums";
 import {
@@ -368,13 +368,13 @@ function requireGameId(context: RehearsalContext): string {
   return context.gameId;
 }
 
-function parseRows<Output>(schema: ZodType<Output>, value: unknown, table: string): Output[] {
+function parseRows<Output>(schema: ZodType<Output, ZodTypeDef, unknown>, value: unknown, table: string): Output[] {
   const parsed = z.array(schema).safeParse(value ?? []);
   if (!parsed.success) throw new BeatError(`unexpected database shape (${table})`);
   return parsed.data;
 }
 
-function parseRow<Output>(schema: ZodType<Output>, value: unknown, table: string): Output | null {
+function parseRow<Output>(schema: ZodType<Output, ZodTypeDef, unknown>, value: unknown, table: string): Output | null {
   if (value === null || value === undefined) return null;
   const parsed = schema.safeParse(value);
   if (!parsed.success) throw new BeatError(`unexpected database shape (${table})`);
@@ -390,7 +390,7 @@ async function readGame(context: RehearsalContext, gameId: string): Promise<Game
 async function listGameRows<Output>(
   context: RehearsalContext,
   table: string,
-  schema: ZodType<Output>,
+  schema: ZodType<Output, ZodTypeDef, unknown>,
   gameId: string
 ): Promise<Output[]> {
   const { data, error } = await requireSupabase(context).from(table).select("*").eq("game_id", gameId);

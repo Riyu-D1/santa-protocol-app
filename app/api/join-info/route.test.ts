@@ -21,6 +21,12 @@ function game(overrides: Partial<Game> = {}): Game {
     is_demo: false,
     ref_code: "ref-flat-four",
     referred_by_game_id: null,
+    host_handle: null,
+    version: 1,
+    finished_at: null,
+    cancelled_at: null,
+    viewer_token_hash: null,
+    purged_at: null,
     created_at: "2026-12-12T10:00:00.000Z",
     updated_at: "2026-12-12T10:00:00.000Z",
     ...overrides

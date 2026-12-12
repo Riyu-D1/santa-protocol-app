@@ -27,6 +27,7 @@ export const TRANSITIONS: Readonly<Record<GameState, readonly GameState[]>> = {
   REVEALED: ["CLOSED"],
   CLOSED: [],
   CANCELLED: [],
+  FINISHED: [],
   EXPIRED: []
 };
 
