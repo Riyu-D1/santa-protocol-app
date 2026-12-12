@@ -1,5 +1,8 @@
 node_modules/
-.env
-.env.local
 .next/
 .vercel/
+coverage/
+qa/
+.env*
+!.env.example
+*.tsbuildinfo
