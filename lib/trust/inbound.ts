@@ -61,13 +61,24 @@ export async function handleTrustKeyword(event: TrustEventLike, deps: TrustHandl
     return true;
   }
 
-  // delete_me: confirm first (after erasure we must not and cannot text them),
-  // then scrub. Suppression is added inside erasePersonalDataByPhone.
-  await deps.sendText({ chatId: event.chatId, text: deletedText });
+  // delete_me: erase first, then confirm. Suppression is written inside
+  // erasePersonalDataByPhone, and the confirmation travels the system text
+  // path (which does not consult suppression), so ordering this way never
+  // blocks the farewell — and a failed erasure never produces a false
+  // confirmation.
   try {
     await erasePersonalDataByPhone(event.senderHandle, deps.db);
+    await deps.sendText({ chatId: event.chatId, text: deletedText });
   } catch (error) {
     console.error("[trust] delete-me erasure failed", { error: error instanceof Error ? error.name : "unknown" });
+    try {
+      await deps.sendText({
+        chatId: event.chatId,
+        text: "Something went wrong erasing your data — please try DELETE ME again in a few minutes."
+      });
+    } catch {
+      // Nothing more we can do from here; the failure is logged above.
+    }
   }
   return true;
 }

@@ -40,8 +40,10 @@ export async function erasePersonalDataByPhone(phone: string, db?: DatabaseClien
   for (const player of playerRows) {
     gamesTouched.add(player.game_id);
     playersErased += 1;
+    // The tombstone embeds the player id so a repeat join-and-delete cycle in
+    // the same game never collides with the unique (game_id, handle) index.
     await client.updateById("players", player.id, {
-      handle: `deleted:${hash.slice(0, 24)}`,
+      handle: `deleted:${hash.slice(0, 16)}:${player.id}`,
       display_name: tombstoneName,
       dm_chat_id: null,
       state: "LEFT"
@@ -60,16 +62,25 @@ export async function erasePersonalDataByPhone(phone: string, db?: DatabaseClien
         vision_summary: null
       });
     }
-  }
 
-  const inboundMessages = (await client.selectMany("messages", {
-    filters: [{ column: "direction", operator: "eq", value: "in" }],
-    limit: 2000
-  })) as Array<{ id: string; player_id: string | null }>;
-  const playerIds = new Set(playerRows.map((player) => player.id));
-  for (const message of inboundMessages) {
-    if (message.player_id && playerIds.has(message.player_id)) {
+    // Messages are queried per player, so large unrelated histories in other
+    // games can never crowd out the rows being scrubbed.
+    const playerMessages = (await client.selectMany("messages", {
+      filters: [{ column: "player_id", operator: "eq", value: player.id }],
+      limit: 2000
+    })) as Array<{ id: string }>;
+    for (const message of playerMessages) {
       await client.updateById("messages", message.id, { body_redacted: "[deleted]", player_id: null });
+    }
+
+    // Gift suggestions derived from this person's wishlist are copies of their
+    // personal data (as receiver or as the giver the ideas were tailored for).
+    const ideas = (await client.selectMany("gift_ideas", {
+      filters: [{ column: "receiver_id", operator: "eq", value: player.id }],
+      limit: 500
+    })) as Array<{ id: string }>;
+    for (const idea of ideas) {
+      await client.updateById("gift_ideas", idea.id, { title: "[deleted]", why: "[deleted]", url: null });
     }
   }
 
@@ -105,15 +116,26 @@ export async function purgeExpiredPersonalData(
   const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000).toISOString();
   const fallbackCutoff = new Date(now.getTime() - (retentionDays + 30) * 24 * 60 * 60 * 1000).toISOString();
 
-  // Null-filtering is not expressive in the DatabaseClient interface, so the
-  // purged_at check happens in code below. Fine at expected volume (games are
-  // purged once and then skipped forever).
-  const candidates = (await client.selectMany("games", { limit: 1000 }).catch(() => [])) as Array<{
-    id: string;
-    exchange_date: string | null;
-    created_at: string;
-    purged_at?: string | null;
-  }>;
+  // Null-filtering is not expressive in the DatabaseClient interface, so games
+  // are paged by created_at cursor (oldest first) and the purged_at check
+  // happens in code. Pages cover the whole table within one sweep, so purged
+  // rows never permanently crowd out unpurged ones behind a select cap.
+  const pageSize = 500;
+  const candidates: Array<{ id: string; exchange_date: string | null; created_at: string; purged_at?: string | null }> = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < 200; page += 1) {
+    const filters = [
+      { column: "created_at", operator: "lt" as const, value: fallbackCutoff },
+      ...(cursor ? [{ column: "created_at", operator: "gt" as const, value: cursor }] : [])
+    ];
+    const rows = (await client
+      .selectMany("games", { filters, orderBy: { column: "created_at", ascending: true }, limit: pageSize })
+      .catch(() => [])) as Array<{ id: string; exchange_date: string | null; created_at: string; purged_at?: string | null }>;
+    candidates.push(...rows);
+    if (rows.length < pageSize) break;
+    cursor = rows[rows.length - 1]?.created_at ?? null;
+    if (!cursor) break;
+  }
 
   let gamesPurged = 0;
   let playersScrubbed = 0;
@@ -130,11 +152,11 @@ export async function purgeExpiredPersonalData(
     })) as Array<{ id: string; handle: string }>;
 
     for (const player of playerRows) {
-      if (player.handle.startsWith("deleted:")) continue;
+      if (player.handle.startsWith("deleted:") || player.handle.startsWith("purged:")) continue;
       const hash = hashPhone(player.handle);
       playersScrubbed += 1;
       await client.updateById("players", player.id, {
-        handle: `purged:${hash.slice(0, 24)}`,
+        handle: `purged:${hash.slice(0, 16)}:${player.id}`,
         display_name: tombstoneName,
         dm_chat_id: null
       });
@@ -154,12 +176,36 @@ export async function purgeExpiredPersonalData(
       }
     }
 
+    const ideas = (await client.selectMany("gift_ideas", {
+      filters: [{ column: "game_id", operator: "eq", value: game.id }],
+      limit: 2000
+    })) as Array<{ id: string }>;
+    for (const idea of ideas) {
+      await client.updateById("gift_ideas", idea.id, { title: "[purged]", why: "[purged]", url: null });
+    }
+
     const messages = (await client.selectMany("messages", {
       filters: [{ column: "game_id", operator: "eq", value: game.id }],
       limit: 2000
     })) as Array<{ id: string }>;
     for (const message of messages) {
       await client.updateById("messages", message.id, { body_redacted: "[purged]" });
+    }
+
+    const outboxRows = (await client.selectMany("outbox", {
+      filters: [{ column: "game_id", operator: "eq", value: game.id }],
+      limit: 2000
+    })) as Array<{ id: string }>;
+    for (const row of outboxRows) {
+      await client.updateById("outbox", row.id, { payload_json: { purged: true } });
+    }
+
+    // Incomplete reads (a game big enough to hit a select cap) must not be
+    // marked purged — leave purged_at null so the next sweep finishes them.
+    const hitCap = playerRows.length >= 500 || ideas.length >= 2000 || messages.length >= 2000 || outboxRows.length >= 2000;
+    if (hitCap) {
+      console.error("[trust] purge hit a read cap; game left for next sweep", { gameId: game.id });
+      continue;
     }
 
     await client.updateById("games", game.id, { purged_at: now.toISOString() });
