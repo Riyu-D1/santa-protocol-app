@@ -36,3 +36,11 @@ No final-gate verification has run yet. Claims above are integration checkpoints
 ## Measured results
 
 No load or latency measurement has been accepted yet. Existing scaffolding measurements in unmerged PRs are not counted toward the final Definition of Done.
+
+2026-12-12 WS-A/privacy/quality integration checkpoint:
+
+- Merged `public-v1-ws-a-core` into `public-v1`; lint, typecheck and 549 tests passed after conflict resolution.
+- Merged `public-v1-ws-privacy` into `public-v1`; lint, typecheck and 572 tests passed after opt-out schema alignment.
+- Merged `public-v1-ws-e-quality` into `public-v1`; lint, typecheck and 623 tests passed (1 migration smoke test skipped locally without scratch Postgres).
+- `pnpm rehearse` passes 25/25 assertions against the documented reference-engine binding; this is not yet evidence against the production engine and must be rewired after WS-B/WS-C land.
+- `main` remains untouched.
