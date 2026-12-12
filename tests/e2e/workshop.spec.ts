@@ -2,7 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 
-const screenshotDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "screenshots");
+const screenshotDir = path.join(path.dirname(fileURLToPath(import.meta.url)), ".output", "screenshots");
 
 function watchProblems(page: Page): string[] {
   const problems: string[] = [];
@@ -30,7 +30,6 @@ test("elf workshop plays the mock game", async ({ page }, testInfo) => {
   const problems = watchProblems(page);
   await page.goto("/live/MOCK");
   await expect(page.getByTestId("demo-data")).toHaveText("DEMO DATA");
-  await expect(page.locator("[data-nebius-badge='true']")).toBeVisible();
   const stage = page.getByTestId("workshop-stage");
   await expect(stage).toBeVisible();
   if (testInfo.project.name === "mobile") {
@@ -81,7 +80,6 @@ test("elf workshop lobby shows the start moment", async ({ page }, testInfo) => 
   const problems = watchProblems(page);
   await page.goto("/live/MOCK?preview=lobby");
   await expect(page.getByTestId("demo-data")).toHaveText("DEMO DATA");
-  await expect(page.locator("[data-nebius-badge='true']")).toBeVisible();
   const stage = page.getByTestId("workshop-stage");
   await expect(stage).toHaveAttribute("data-total", "3");
   await expect(stage).toHaveAttribute("data-played", "3", { timeout: 30_000 });

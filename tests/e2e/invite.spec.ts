@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { e2eJoinNumber } from "./fixture-env";
 
-const screenshotDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "screenshots");
+const screenshotDir = path.join(path.dirname(fileURLToPath(import.meta.url)), ".output", "screenshots");
 
 function watchProblems(page: Page): string[] {
   const problems: string[] = [];
