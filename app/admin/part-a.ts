@@ -17,7 +17,9 @@ const NEXT_STATE: Record<GameState, GameState | null> = {
   COLLECTING: "READY",
   READY: "REVEALED",
   REVEALED: "CLOSED",
-  CLOSED: null
+  CLOSED: null,
+  CANCELLED: null,
+  EXPIRED: null
 };
 
 export type DemoCall =

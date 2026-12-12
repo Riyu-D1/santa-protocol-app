@@ -56,7 +56,8 @@ export async function handleLinqWebhook(
     {
       eventId: verification.eventId,
       messageId: inboundMessageIdForDedupe(payload),
-      type: eventType
+      type: eventType,
+      payload: payload as Record<string, unknown>
     },
     deps.db
   );

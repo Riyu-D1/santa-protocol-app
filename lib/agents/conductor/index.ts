@@ -16,6 +16,12 @@ import { copy } from "./copy";
 import { conductorReply, conductorReplyCacheKey, type AiReplyResult, type ConductorAiTelemetry } from "./ai-reply";
 import { redactText } from "../../linq/privacy";
 import { deliverIntents } from "../../linq/deliver-intents";
+import { canTransitionGame, transitionGame } from "../../game/state-machine";
+import { enqueueJob } from "../../jobs";
+import { casUpdate } from "../../db/cas";
+import { isUniqueViolation } from "../../db/errors";
+
+export { canTransitionGame };
 
 export interface ConductorDependencies {
   db?: DatabaseClient;
@@ -38,23 +44,6 @@ export interface ConductorDependencies {
   onTelemetry?: (telemetry: ConductorAiTelemetry) => void;
 }
 
-const stateOrder: GameState[] = [
-  "DRAFT",
-  "OPEN",
-  "POLLING",
-  "LOCKED",
-  "DRAWN",
-  "INTERVIEWING",
-  "COLLECTING",
-  "READY",
-  "REVEALED",
-  "CLOSED"
-];
-
-export function canTransitionGame(from: GameState, to: GameState): boolean {
-  return stateOrder.indexOf(to) > stateOrder.indexOf(from);
-}
-
 function isNotImplemented(error: unknown): boolean {
   return typeof error === "object" && error !== null && "name" in error && (error as { name?: unknown }).name === "NotImplemented";
 }
@@ -65,8 +54,8 @@ async function activePlayers(gameId: string, db?: DatabaseClient): Promise<Playe
 
 async function updateGameState(game: Game, to: GameState, deps: ConductorDependencies): Promise<Game | null> {
   if (game.state === to) return game;
-  if (!canTransitionGame(game.state, to)) return null;
-  return games.update(game.id, { state: to }, deps.db);
+  const result = await transitionGame(game.id, to, { db: deps.db, agent: "conductor" });
+  return result.outcome === "advanced" ? result.game : null;
 }
 
 async function sendGroupText(game: Game, text: string, purpose: string, deps: ConductorDependencies): Promise<void> {
@@ -83,7 +72,7 @@ async function sendGroupText(game: Game, text: string, purpose: string, deps: Co
   );
 }
 
-async function startPollingIfReady(game: Game, deps: ConductorDependencies): Promise<void> {
+export async function startPollingIfReady(game: Game, deps: ConductorDependencies): Promise<void> {
   if (game.state !== "OPEN") return;
   const joined = await activePlayers(game.id, deps.db);
   if (joined.length < 3) return;
@@ -127,19 +116,34 @@ async function startPollingIfReady(game: Game, deps: ConductorDependencies): Pro
     pollMessageId = poll.messageId;
     const closesAt = new Date(now.getTime() + 10 * 60 * 1000).toISOString();
 
-    await polls.create(
-      {
-        game_id: game.id,
-        purpose: "budget",
-        linq_message_id: poll.messageId,
-        options_json: poll.optionIds.map((optionId, index) => ({
-          option_id: optionId,
-          text: budgetOptions[index] ?? `Option ${index + 1}`,
-          votes: 0
-        })),
-        closes_at: closesAt
-      },
-      deps.db
+    let createdPoll;
+    try {
+      createdPoll = await polls.create(
+        {
+          game_id: game.id,
+          purpose: "budget",
+          linq_message_id: poll.messageId,
+          options_json: poll.optionIds.map((optionId, index) => ({
+            option_id: optionId,
+            text: budgetOptions[index] ?? `Option ${index + 1}`,
+            votes: 0
+          })),
+          closes_at: closesAt
+        },
+        deps.db
+      );
+    } catch (error) {
+      // A concurrent auto-start runner won the insert race (one budget poll per
+      // game is enforced in Postgres). Its poll row is the canonical one; the
+      // duplicate Linq poll message is harmless because votes key off the row.
+      if (!isUniqueViolation(error)) throw error;
+      createdPoll = (await polls.listByGame(game.id, deps.db)).find((row) => row.purpose === "budget");
+    }
+    if (!createdPoll) return;
+    await enqueueJob(
+      "poll.close",
+      { game_id: game.id, poll_id: createdPoll.id },
+      { idempotencyKey: `poll:${createdPoll.id}:close`, runAt: new Date(closesAt), db: deps.db }
     );
     await messageLog.create(
       {
@@ -156,7 +160,12 @@ async function startPollingIfReady(game: Game, deps: ConductorDependencies): Pro
     );
   }
   if (!pollMessageId) return;
-  await games.update(game.id, { state: "POLLING", budget_poll_message_id: pollMessageId }, deps.db);
+  await transitionGame(game.id, "POLLING", {
+    db: deps.db,
+    agent: "conductor",
+    reason: "budget poll sent",
+    patch: { budget_poll_message_id: pollMessageId }
+  });
 }
 
 export async function recoverOpenGames(deps: ConductorDependencies = {}): Promise<number> {
@@ -181,18 +190,42 @@ function budgetFromOption(text: string): number | null {
   return Math.round(Number(match[1]) * 100);
 }
 
-async function closePoll(game: Game, poll: Poll, deps: ConductorDependencies): Promise<void> {
-  if (poll.result_option_id) return;
-  const winner = [...poll.options_json].sort((a, b) => b.votes - a.votes)[0];
-  if (!winner) return;
-  const budget = budgetFromOption(winner.text);
-
-  await polls.update(poll.id, { result_option_id: winner.option_id }, deps.db);
-  await games.update(
-    game.id,
-    { state: "LOCKED", ...(budget === null ? {} : { budget_minor: budget }) },
-    deps.db
-  );
+export async function closePoll(game: Game, poll: Poll, deps: ConductorDependencies): Promise<void> {
+  let winnerOptionId = poll.result_option_id;
+  if (!winnerOptionId) {
+    const winner = [...poll.options_json].sort((a, b) => b.votes - a.votes)[0];
+    if (!winner) return;
+    // Compare-and-set claim: exactly one concurrent closer wins; the other sees
+    // zero rows updated and stops before sending duplicate messages or re-locking.
+    const claimed = await casUpdate(
+      "polls",
+      { result_option_id: winner.option_id },
+      [
+        { column: "id", operator: "eq", value: poll.id },
+        { column: "result_option_id", operator: "is_null", value: null }
+      ],
+      deps.db
+    );
+    if (claimed === 0) return;
+    winnerOptionId = winner.option_id;
+  }
+  // A game already past POLLING finished closing (possibly in an earlier
+  // crashed-and-retried attempt); there is nothing left to do. Re-read because
+  // callers often hold a stale game row.
+  const currentState = (await games.getById(game.id, deps.db))?.state;
+  if (currentState !== "POLLING") return;
+  // Past this point the result is durable. Everything below is idempotent
+  // (CAS transitions, idempotency-keyed outbound), so a retry after a crash
+  // between the claim and the lock finishes the close instead of abandoning
+  // the game in POLLING.
+  const winnerText = poll.options_json.find((option) => option.option_id === winnerOptionId)?.text ?? "";
+  const budget = budgetFromOption(winnerText);
+  await transitionGame(game.id, "LOCKED", {
+    db: deps.db,
+    agent: "conductor",
+    reason: "budget poll closed",
+    ...(budget === null ? {} : { patch: { budget_minor: budget } })
+  });
   const updated = await games.getById(game.id, deps.db);
   if (updated) {
     await sendGroupText(updated, copy.pollClosed, "poll-closed", deps);
@@ -476,8 +509,20 @@ export async function handleEvent(event: InternalEvent, deps: ConductorDependenc
         count: joined.length,
         client: deps.db
       });
-      // Create the group chat and send the budget poll in this request. On failure the game stays
-      // OPEN and the cron's recoverOpenGames retries it.
+      // Create the group chat and send the budget poll in this request. The
+      // durable game.autostart job is the retry record: if this inline attempt
+      // fails (or this instance dies mid-flight), the job queue retries with
+      // backoff and the cron sweep drains it, so no game ever needs a manual tick.
+      // Only enqueue once the game can actually start: a job enqueued at one or
+      // two players would drain as a no-op and the dedupe key would then block
+      // the retry that matters.
+      if (joined.length >= 3) {
+        await enqueueJob(
+          "game.autostart",
+          { game_id: game.id },
+          { idempotencyKey: `game:${game.id}:autostart`, db: deps.db }
+        );
+      }
       try {
         await startPollingIfReady(game, deps);
       } catch (error) {

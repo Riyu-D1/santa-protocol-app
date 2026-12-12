@@ -48,6 +48,8 @@ function applyDefaults(table: string, row: RowData): RowData {
     withIds.received_at ??= now;
     withIds.status ??= "received";
     withIds.processed_at ??= null;
+    withIds.payload_json ??= null;
+    withIds.attempts ??= 0;
   }
   return withIds;
 }

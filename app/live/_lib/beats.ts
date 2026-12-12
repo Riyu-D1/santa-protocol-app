@@ -158,7 +158,9 @@ const PHASE_BY_STATE: Record<GameState, ScenePhase> = {
   COLLECTING: "Payments",
   READY: "Payments",
   REVEALED: "Revealed",
-  CLOSED: "Closed"
+  CLOSED: "Closed",
+  CANCELLED: "Closed",
+  EXPIRED: "Closed"
 };
 
 /**

@@ -24,6 +24,13 @@ import { fanoutPrefix, getMessagingProvider, type MessagingProvider } from "../m
 
 export interface ProcessWebhookDependencies {
   db?: DatabaseClient;
+  /**
+   * True when the payload is being re-run by the sweeper after a crash rather
+   * than processed live. Replays must fail safe: never restore consent and
+   * never apply approximate vote deltas (either could have already happened in
+   * the crashed first attempt).
+   */
+  isReplay?: boolean;
   conductor?: typeof conductorHandleEvent;
   interviewer?: typeof interviewerHandleDm;
   treasurer?: typeof treasurerOnPaymentSucceeded;
@@ -139,7 +146,9 @@ async function handleJoin(
       },
       db
     );
-  } else if (!player.dm_chat_id || player.state === "LEFT") {
+  } else if (!player.dm_chat_id || (player.state === "LEFT" && !deps.isReplay)) {
+    // On replay a LEFT player is never moved back to CONSENTED: the STOP may
+    // have been processed after this JOIN was received, and opt-outs always win.
     player = await players.update(
       player.id,
       {
@@ -476,6 +485,11 @@ async function processPollVote(event: NormalisedPollVoteEvent, deps: ProcessWebh
     const exactVotes = tallyByOption.get(option.option_id);
     if (exactVotes !== undefined) return { ...option, votes: exactVotes };
     if (exactTally) return option;
+    // Without Linq's exact tally the stored count is only a running delta, so
+    // applying it twice corrupts it. On replay the delta is skipped: a missed
+    // vote only delays the close to the deadline, while a doubled vote can
+    // close the poll before everyone has voted.
+    if (deps.isReplay) return option;
     if (option.option_id !== event.optionId) return option;
     const delta = event.op === "add" ? 1 : -1;
     return { ...option, votes: Math.max(0, option.votes + delta) };

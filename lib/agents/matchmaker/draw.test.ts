@@ -40,13 +40,8 @@ function expectNoValidDraw(call: () => unknown): void {
 }
 
 describe('matchmaker draw', () => {
-  test('two players draw each other', () => {
-    const result = draw(['a', 'b'], [], 'seed-two');
-    expect(result.pairs).toEqual([
-      { giver: 'a', receiver: 'b' },
-      { giver: 'b', receiver: 'a' },
-    ]);
-    expect(result.seed).toBe('seed-two');
+  test('throws NO_VALID_DRAW for two players (a two-player draw is never secret)', () => {
+    expectNoValidDraw(() => draw(['a', 'b'], [], 'seed-two'));
   });
 
   test('returns pairs in input player order', () => {
@@ -170,7 +165,7 @@ describe('matchmaker property tests', () => {
   test('property: random valid inputs without exclusions always produce complete valid draws', () => {
     fc.assert(
       fc.property(
-        fc.uniqueArray(playerId, { minLength: 2, maxLength: 20 }),
+        fc.uniqueArray(playerId, { minLength: 3, maxLength: 20 }),
         fc.string({ minLength: 1, maxLength: 24 }),
         (players, seed) => {
           expectValidDraw(draw(players, [], seed), players);
@@ -209,7 +204,7 @@ describe('matchmaker property tests', () => {
   test('property: the same random input and seed is always deterministic', () => {
     fc.assert(
       fc.property(
-        fc.uniqueArray(playerId, { minLength: 2, maxLength: 15 }),
+        fc.uniqueArray(playerId, { minLength: 3, maxLength: 15 }),
         fc.string({ minLength: 1, maxLength: 24 }),
         (players, seed) => {
           expect(draw(players, [], seed)).toEqual(draw(players, [], seed));

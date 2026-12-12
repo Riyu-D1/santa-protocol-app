@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { closeDuePolls, recoverOpenGames } from "@/lib/agents/conductor";
 import { flushOutbox } from "@/lib/linq/outbound";
+import { runDueJobs } from "@/lib/jobs";
+import "@/lib/jobs/handlers";
+import { reprocessStaleWebhookEvents } from "@/lib/linq/reaper";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,10 +15,13 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: false, error: "unauthorised" }, { status: 401 });
   }
 
-  const [closedPolls, recoveredOpenGames, outbox] = await Promise.all([
+  // Cron is only the sweep backstop: everything here also runs event-driven.
+  const [closedPolls, recoveredOpenGames, outbox, jobs, webhookReaper] = await Promise.all([
     closeDuePolls(),
     recoverOpenGames(),
-    flushOutbox({ limit: 30 })
+    flushOutbox({ limit: 30 }),
+    runDueJobs(),
+    reprocessStaleWebhookEvents()
   ]);
-  return NextResponse.json({ ok: true, closedPolls, recoveredOpenGames, outbox });
+  return NextResponse.json({ ok: true, closedPolls, recoveredOpenGames, outbox, jobs, webhookReaper });
 }
