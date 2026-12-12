@@ -50,3 +50,12 @@ No load or latency measurement has been accepted yet. Existing scaffolding measu
 - Merged `public-v1-ws-d-web` into `public-v1`; lint, typecheck and 623 tests passed (1 migration smoke test skipped locally without scratch Postgres).
 - `pnpm build` passed after the merge.
 - WS-D evidence reported 25/26 Playwright tests passing with 1 skip; orchestrator end-to-end verification remains part of the final gate.
+
+2026-12-12 integration gap list after WS-A/privacy/WS-D/WS-E merges:
+
+- WS-B messaging branch is still in flight: provider interface/adapters, fast-ack durable webhook intake, `/api/jobs/run`, outbox atomic claim/backoff/rate limiting, fixture tests.
+- WS-C conversation-engine branch is still in flight: final command routing, multi-game semantics, OPEN -> DRAWN -> FINISHED behaviour, copy, deterministic core without AI.
+- Quality harness still uses the documented reference-engine binding; after WS-B/WS-C merge it must be rewired to production engine/fake provider/FakeDatabaseClient before D1-D4 can be claimed.
+- Legacy Nebius/OpenAI/Luxor code remains in core agent modules until WS-C integration and orchestrator cleanup; public sponsor surfaces and tracking endpoint have already been removed.
+- Migration smoke requires a scratch Postgres server. A local Docker attempt in the orchestrator environment was rate-limited by Docker Hub, so SQL verification currently relies on the WS-A/WS-E child-session scratch-container reports plus CI.
+- Final remaining gates: full `pnpm verify`, seeded public-route privacy scan, provider fixture rehearsals, repo cleanup/docs refresh, final report and one draft `public-v1 -> main` PR.
