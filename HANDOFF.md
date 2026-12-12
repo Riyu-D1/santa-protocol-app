@@ -30,6 +30,11 @@ Shared UUID-table helpers exported from `lib/db/` have `create`, `createMany`, `
 
 - `app/page.tsx` is only the W0 placeholder and is explicitly yours to replace.
 - Folder placeholders exist for the web surfaces owned by W5.
+- Live view and dashboard reads (`b/w5-live`): landing still owns `app/globals.css`, `app/layout.tsx` and `tailwind.config.ts`, so `/live` and `/dashboard` set the DESIGN.md token names in `app/live/live.module.css` and load Doto, Geist and Geist Mono with `next/font` in those layouts only.
+- Dependencies added for this slice: `motion`, `canvas-confetti`. Dev: `@playwright/test`, `@types/canvas-confetti`.
+- `GET /api/join-info` returns `{ joinNumber, openGameCode, referral, mock, database }`. `?ref=` adds `referral: { gameName }` only. No player names, handles or pairs. Unknown ref or a database miss returns `referral: null` and the normal payload.
+- `GET /api/dashboard/state?game=<code>` and `GET /api/dashboard/stream?game=<code>` return the masked public view. Code `MOCK` is a labelled fixture when that code is not in the database (`?moment=block|paid|reveal`). Referrals on that view are still real database counts, or 0 when the database is unavailable.
+- Assignments are a count only until the game state is `REVEALED` or `CLOSED`.
 
 ## Deployment
 

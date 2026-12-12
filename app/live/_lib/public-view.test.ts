@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import { mockPublicView, mockRecords } from "./mock-fixture";
+import { assertPublicSafe, emptyReferrals, toPublicView } from "./public-view";
+
+const referrals = { ...emptyReferrals, source: "database" as const };
+
+describe("public live view", () => {
+  it("masks phones and hides pairs before reveal", () => {
+    const view = mockPublicView("block", referrals);
+    assertPublicSafe(view);
+    expect(view.mock).toBe(true);
+    expect(view.revealed).toBe(false);
+    expect(view.pairs).toBeNull();
+    expect(view.assignmentCount).toBe(3);
+    expect(view.blocks[0]?.ruleId).toBe("G1");
+    expect(view.leaksBlocked).toBe(1);
+    const json = JSON.stringify(view);
+    expect(json).not.toContain("+447700900111");
+    expect(json).not.toContain("checkout");
+    expect(json).not.toContain("giver_id");
+    expect(json).toContain("+44 •••• •• 111");
+    expect(json).not.toContain("gives to");
+    expect(view.players.map((player) => player.label)).toEqual(["Ada", "Ben", "Chi"]);
+  });
+
+  it("shows pairs only after reveal", () => {
+    const hidden = toPublicView(mockRecords("board", referrals));
+    expect(hidden.pairs).toBeNull();
+    const revealed = mockPublicView("reveal", referrals);
+    assertPublicSafe(revealed);
+    expect(revealed.revealed).toBe(true);
+    expect(revealed.pairs).toEqual([
+      { giverLabel: "Ada", receiverLabel: "Ben" },
+      { giverLabel: "Ben", receiverLabel: "Chi" },
+      { giverLabel: "Chi", receiverLabel: "Ada" }
+    ]);
+  });
+
+  it("labels demo payments as mock without inventing a referral count", () => {
+    const view = mockPublicView("paid", referrals);
+    expect(view.payments.some((payment) => payment.status === "succeeded" && payment.mock)).toBe(true);
+    expect(view.referrals).toEqual(referrals);
+  });
+});
