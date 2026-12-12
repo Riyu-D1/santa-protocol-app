@@ -1,12 +1,351 @@
-import { NotImplementedError, type InternalEvent } from "../../types";
+import { assignments, exclusions, games, messages as messageLog, payments, players, polls, wishes, type DatabaseClient } from "../../db";
+import type { Game, GameState, InternalEvent, Player, Poll } from "../../types";
+import { draw as matchmakerDraw } from "../matchmaker";
+import { createInterviewer, startInterview as interviewerStartInterview } from "../interviewer";
+import { requestPot as treasurerRequestPot } from "../treasurer";
+import { reveal as santaReveal } from "../santa";
+import { createGameChat } from "../../linq/groups";
+import { createPoll } from "../../linq/polls";
+import { send } from "../../linq/outbound";
+import { copy } from "./copy";
+import { conductorReply, conductorReplyCacheKey, type AiReplyResult, type ConductorAiTelemetry } from "./ai-reply";
+import { redactText } from "../../linq/privacy";
+import { deliverIntents } from "../../linq/deliver-intents";
 
-export function shouldAnswerGroupMessage(text: string): boolean {
-  void text;
-  return false;
+export interface ConductorDependencies {
+  db?: DatabaseClient;
+  createGameChat?: typeof createGameChat;
+  createPoll?: typeof createPoll;
+  outboundSend?: typeof send;
+  draw?: typeof matchmakerDraw;
+  startInterview?: typeof interviewerStartInterview;
+  requestPot?: typeof treasurerRequestPot;
+  reveal?: typeof santaReveal;
+  now?: () => Date;
+  reply?: (input: {
+    system: string;
+    messages: Array<{ role: "user" | "assistant" | "system"; content: string }>;
+    maxTokens?: number;
+  }) => Promise<AiReplyResult>;
+  onTelemetry?: (telemetry: ConductorAiTelemetry) => void;
 }
 
-export async function handleEvent(event: InternalEvent, deps?: unknown): Promise<void> {
-  void event;
-  void deps;
-  throw new NotImplementedError("lib/agents/conductor", "handleEvent");
+const stateOrder: GameState[] = [
+  "DRAFT",
+  "OPEN",
+  "POLLING",
+  "LOCKED",
+  "DRAWN",
+  "INTERVIEWING",
+  "COLLECTING",
+  "READY",
+  "REVEALED",
+  "CLOSED"
+];
+
+export function canTransitionGame(from: GameState, to: GameState): boolean {
+  return stateOrder.indexOf(to) > stateOrder.indexOf(from);
+}
+
+function isNotImplemented(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "name" in error && (error as { name?: unknown }).name === "NotImplemented";
+}
+
+async function activePlayers(gameId: string, db?: DatabaseClient): Promise<Player[]> {
+  return (await players.listByGame(gameId, db)).filter((player) => player.state !== "LEFT");
+}
+
+async function updateGameState(game: Game, to: GameState, deps: ConductorDependencies): Promise<Game | null> {
+  if (game.state === to) return game;
+  if (!canTransitionGame(game.state, to)) return null;
+  return games.update(game.id, { state: to }, deps.db);
+}
+
+async function sendGroupText(game: Game, text: string, purpose: string, deps: ConductorDependencies): Promise<void> {
+  if (!game.group_chat_id) return;
+  await (deps.outboundSend ?? send)(
+    {
+      gameId: game.id,
+      chatId: game.group_chat_id,
+      parts: [{ type: "text", value: text }],
+      idempotencyKey: `game:${game.id}:conductor:${purpose}`,
+      agent: "conductor"
+    },
+    { db: deps.db }
+  );
+}
+
+async function startPollingIfReady(game: Game, deps: ConductorDependencies): Promise<void> {
+  if (game.state !== "OPEN" || game.group_chat_id) return;
+  const joined = await activePlayers(game.id, deps.db);
+  if (joined.length < 3) return;
+
+  const chatId = await (deps.createGameChat ?? createGameChat)(
+    game.id,
+    joined.map((player) => player.id),
+    copy.groupOpening,
+    { db: deps.db }
+  );
+  await games.update(game.id, { group_chat_id: chatId }, deps.db);
+  const now = deps.now?.() ?? new Date();
+  const budgetOptions = ["$10", "$20", "$30"];
+  await (deps.outboundSend ?? send)(
+    {
+      gameId: game.id,
+      chatId,
+      parts: [{ type: "text", value: copy.pollIntro }],
+      idempotencyKey: `game:${game.id}:conductor:budget-poll-question`,
+      agent: "conductor"
+    },
+    { db: deps.db }
+  );
+  const poll = await (deps.createPoll ?? createPoll)(chatId, copy.pollIntro, budgetOptions, { skipQuestion: true });
+  const closesAt = new Date(now.getTime() + 10 * 60 * 1000).toISOString();
+
+  await polls.create(
+    {
+      game_id: game.id,
+      purpose: "budget",
+      linq_message_id: poll.messageId,
+      options_json: poll.optionIds.map((optionId, index) => ({
+        option_id: optionId,
+        text: budgetOptions[index] ?? `Option ${index + 1}`,
+        votes: 0
+      })),
+      closes_at: closesAt
+    },
+    deps.db
+  );
+  await messageLog.create(
+    {
+      game_id: game.id,
+      chat_id: chatId,
+      direction: "out",
+      linq_message_id: poll.messageId,
+      kind: "poll",
+      body_redacted: redactText(copy.pollIntro),
+      agent: "conductor",
+      guardian_verdict: "allowed"
+    },
+    deps.db
+  );
+  await games.update(game.id, { state: "POLLING", budget_poll_message_id: poll.messageId }, deps.db);
+}
+
+function budgetFromOption(text: string): number | null {
+  const match = /(?:\$|£)?\s*(\d+(?:\.\d{2})?)/.exec(text);
+  if (!match) return null;
+  return Math.round(Number(match[1]) * 100);
+}
+
+async function closePoll(game: Game, poll: Poll, deps: ConductorDependencies): Promise<void> {
+  if (poll.result_option_id) return;
+  const winner = [...poll.options_json].sort((a, b) => b.votes - a.votes)[0];
+  if (!winner) return;
+  const budget = budgetFromOption(winner.text);
+
+  await polls.update(poll.id, { result_option_id: winner.option_id }, deps.db);
+  await games.update(
+    game.id,
+    { state: "LOCKED", ...(budget === null ? {} : { budget_minor: budget }) },
+    deps.db
+  );
+  const updated = await games.getById(game.id, deps.db);
+  if (updated) {
+    await sendGroupText(updated, copy.pollClosed, "poll-closed", deps);
+    await handleEvent({ type: "game.locked", game_id: game.id }, deps);
+  }
+}
+
+export async function closeDuePolls(deps: ConductorDependencies = {}): Promise<number> {
+  const now = deps.now?.() ?? new Date();
+  let closed = 0;
+  for (const game of await games.listByState("POLLING", deps.db)) {
+    for (const poll of await polls.listByGame(game.id, deps.db)) {
+      if (!poll.result_option_id && new Date(poll.closes_at).getTime() <= now.getTime()) {
+        await closePoll(game, poll, deps);
+        closed += 1;
+      }
+    }
+  }
+  return closed;
+}
+
+async function handleGameLocked(gameId: string, deps: ConductorDependencies): Promise<void> {
+  const db = deps.db;
+  let game = await games.getById(gameId, db);
+  if (!game) return;
+  if (game.state === "POLLING") {
+    game = await updateGameState(game, "LOCKED", deps);
+  }
+  if (!game || game.state !== "LOCKED") return;
+  if ((await assignments.countByGame(gameId, db)) > 0) {
+    const recovered = await updateGameState(game, "DRAWN", deps);
+    if (recovered) await sendGroupText(recovered, copy.namesDrawn, "names-drawn", deps);
+    await handleEvent({ type: "game.drawn", game_id: gameId }, deps);
+    return;
+  }
+
+  const joined = await activePlayers(gameId, db);
+  if (joined.length < 3) return;
+  const draw = deps.draw ?? matchmakerDraw;
+  let result;
+  try {
+    result = draw(
+      joined.map((player) => player.id),
+      (await exclusions.listByGame(gameId, db)).map((exclusion) => ({ player_a: exclusion.player_a, player_b: exclusion.player_b })),
+      game.id
+    );
+  } catch (error) {
+    if (isNotImplemented(error)) return;
+    throw error;
+  }
+
+  await assignments.createMany(
+    result.pairs.map((pair) => ({
+      game_id: gameId,
+      giver_id: pair.giver,
+      receiver_id: pair.receiver,
+      seed: result.seed
+    })),
+    db
+  );
+  const updated = await games.update(gameId, { state: "DRAWN" }, db);
+  if (updated) await sendGroupText(updated, copy.namesDrawn, "names-drawn", deps);
+  await handleEvent({ type: "game.drawn", game_id: gameId }, deps);
+}
+
+async function runStartInterview(gameId: string, playerId: string, deps: ConductorDependencies): Promise<unknown> {
+  if (deps.startInterview) return deps.startInterview(gameId, playerId);
+  const interviewer = createInterviewer({
+    client: deps.db,
+    deliver: (intents) => deliverIntents(intents, { db: deps.db, outboundSend: deps.outboundSend })
+  });
+  return interviewer.startInterview(gameId, playerId);
+}
+
+async function handleGameDrawn(gameId: string, deps: ConductorDependencies): Promise<void> {
+  const db = deps.db;
+  const game = await games.getById(gameId, db);
+  if (!game) return;
+  if (game.state === "DRAWN") {
+    const updated = await updateGameState(game, "INTERVIEWING", deps);
+    if (!updated) return;
+    await sendGroupText(updated, copy.interviewsStarted, "interviews-started", deps);
+  }
+
+  for (const player of await activePlayers(gameId, db)) {
+    try {
+      await runStartInterview(gameId, player.id, deps);
+    } catch (error) {
+      if (!isNotImplemented(error)) throw error;
+    }
+  }
+}
+
+async function moveToCollectingIfReady(gameId: string, deps: ConductorDependencies): Promise<void> {
+  const db = deps.db;
+  const game = await games.getById(gameId, db);
+  if (!game || game.state !== "INTERVIEWING") return;
+  const joined = await activePlayers(gameId, db);
+  const wishedPlayerIds = new Set((await wishes.listByGame(gameId, db)).map((wish) => wish.player_id));
+  if (joined.length === 0 || joined.some((player) => !wishedPlayerIds.has(player.id))) return;
+
+  const updated = await updateGameState(game, "COLLECTING", deps);
+  if (!updated) return;
+  await sendGroupText(updated, copy.collecting, "collecting", deps);
+  try {
+    if (deps.requestPot) await deps.requestPot(gameId);
+    else {
+      await treasurerRequestPot(gameId, {
+        client: deps.db,
+        send: (intent) => (deps.outboundSend ?? send)(intent, { db: deps.db }),
+        notifyConductor: (event) => handleEvent(event, deps)
+      });
+    }
+  } catch (error) {
+    if (!isNotImplemented(error)) throw error;
+  }
+}
+
+async function handlePaymentSucceeded(gameId: string, deps: ConductorDependencies): Promise<void> {
+  const db = deps.db;
+  const game = await games.getById(gameId, db);
+  if (!game || game.state !== "COLLECTING") return;
+  const joined = await activePlayers(gameId, db);
+  const successfulPayers = new Set(
+    (await payments.listByGame(gameId, db))
+      .filter((payment) => payment.purpose === "pot" && payment.status === "succeeded")
+      .map((payment) => payment.player_id)
+  );
+  if (joined.length === 0 || joined.some((player) => !successfulPayers.has(player.id))) return;
+
+  const updated = await updateGameState(game, "READY", deps);
+  if (!updated) return;
+  await sendGroupText(updated, copy.ready, "ready", deps);
+  await handleEvent({ type: "game.ready_to_reveal", game_id: gameId }, deps);
+}
+
+export function shouldAnswerGroupMessage(text: string): boolean {
+  return /\?/.test(text) || /^\s*(when|what|how|can|do|is|are)\b/i.test(text);
+}
+
+async function answerGroupMessage(
+  event: Extract<InternalEvent, { type: "group.message" }>,
+  deps: ConductorDependencies
+): Promise<void> {
+  if (!shouldAnswerGroupMessage(event.text)) return;
+  const game = await games.getById(event.game_id, deps.db);
+  if (!game?.group_chat_id || game.group_chat_id !== event.chat_id) return;
+
+  const result = await (deps.reply ?? conductorReply)({
+    system:
+      "You are the Santa Protocol Conductor. Answer in British English, at most two short sentences, plain text, at most one approved emoji, never reveal Secret Santa pairs, and mention texting STOP only when useful.",
+    messages: [{ role: "user", content: event.text }],
+    maxTokens: 120
+  });
+  deps.onTelemetry?.(result.telemetry);
+  await (deps.outboundSend ?? send)(
+    {
+      gameId: game.id,
+      chatId: event.chat_id,
+      parts: [{ type: "text", value: result.text }],
+      idempotencyKey: conductorReplyCacheKey(game.id, event.sender_player_id, event.text),
+      agent: "conductor"
+    },
+    { db: deps.db }
+  );
+}
+
+export async function handleEvent(event: InternalEvent, deps: ConductorDependencies = {}): Promise<void> {
+  if (event.type === "player.joined") {
+    const game = await games.getById(event.game_id, deps.db);
+    if (game) await startPollingIfReady(game, deps);
+    return;
+  }
+  if (event.type === "group.message") {
+    await answerGroupMessage(event, deps);
+    return;
+  }
+  if (event.type === "poll.vote") return;
+  if (event.type === "game.locked") {
+    await handleGameLocked(event.game_id, deps);
+    return;
+  }
+  if (event.type === "game.drawn") {
+    await handleGameDrawn(event.game_id, deps);
+    return;
+  }
+  if (event.type === "wish.updated") {
+    await moveToCollectingIfReady(event.game_id, deps);
+    return;
+  }
+  if (event.type === "payment.succeeded") {
+    await handlePaymentSucceeded(event.game_id, deps);
+    return;
+  }
+  if (event.type === "game.ready_to_reveal") {
+    const game = await games.getById(event.game_id, deps.db);
+    if (game?.state === "READY") await (deps.reveal ?? santaReveal)(event.game_id, { db: deps.db, send: deps.outboundSend });
+  }
 }

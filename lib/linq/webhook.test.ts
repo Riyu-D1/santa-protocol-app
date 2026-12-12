@@ -173,6 +173,62 @@ describe("[MOCK] POST /api/linq/webhook processing", () => {
     expect(track).not.toHaveBeenCalled();
   });
 
+  it("returns Nebius hot-path telemetry in webhook JSON for generated replies", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create(
+      { code: "TEST", name: "MOCK webhook game", state: "OPEN", group_chat_id: "group-chat-1" },
+      db
+    );
+    const player = await players.create(
+      {
+        game_id: game.id,
+        handle: "+15550000001",
+        display_name: "Mock Player",
+        dm_chat_id: "dm-chat-1",
+        state: "CONSENTED",
+        joined_via: "manual"
+      },
+      db
+    );
+    const payload = inboundJoinPayload("evt-hot-1");
+    payload.data.chat = { id: "group-chat-1", is_group: true };
+    payload.data.parts = [{ type: "text", value: "When does the poll close?" }];
+    const rawBody = JSON.stringify(payload);
+    const telemetry = {
+      provider: "nebius" as const,
+      model: "mock-nebius-model",
+      latencyMs: 380,
+      tokensPerSec: 61,
+      promptTokens: 24,
+      completionTokens: 12,
+      at: new Date().toISOString()
+    };
+    const outboundSend = vi.fn(async () => ({ status: "sent" as const, messageId: "outbound-hot" }));
+
+    const result = await handleLinqWebhook(rawBody, signedHeaders(rawBody, "evt-hot-1"), {
+      secret,
+      db,
+      processInline: true,
+      track: vi.fn(),
+      outboundSend,
+      reply: vi.fn(async () => ({ text: "The poll closes at the deadline. Text STOP to leave.", telemetry }))
+    });
+
+    expect(result.status).toBe(200);
+    expect(result.body.ai).toEqual({
+      provider: "nebius",
+      model: "mock-nebius-model",
+      latencyMs: 380,
+      tokensPerSec: 61
+    });
+    expect(outboundSend).toHaveBeenCalledTimes(1);
+    expect(player.id).toBeTruthy();
+  });
+
+
+
+
+
   it("records a valid referral code from JOIN on the new game", async () => {
     const db = new MockMemoryDatabaseClient();
     const referrer = await games.create(
