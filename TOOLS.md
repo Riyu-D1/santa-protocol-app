@@ -48,7 +48,8 @@
 |---|---|---|
 | Nebius Token Factory | vision on photos (Power-Up) | https://docs.tokenfactory.nebius.com |
 | OpenAI audio transcription | voice notes | https://platform.openai.com/docs/api-reference/audio |
-| Shelled AI | Power-Up build proof | https://app.shelled.ai |
+| Luxor Agent Cloud | Power-Up: Gift Scout sandbox browser | https://luxor.ai/docs/sandbox/sdk |
+| Shelled AI | optional Power-Up build proof | https://app.shelled.ai |
 | Linq voice + OpenAI/Grok Voice/ElevenLabs over SIP | stretch: Santa answers a call | https://docs.linqapp.com/channel/voice/llms.txt |
 | Devin | the parallel build windows | https://devin.ai |
 

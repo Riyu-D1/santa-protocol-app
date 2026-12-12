@@ -59,7 +59,15 @@ Anything marked **VERIFY** has not been confirmed against a live call. Nothing h
 - Docs: https://platform.openai.com/docs . Use for Conductor wording, Gift Scout, transcription of voice notes (`POST /v1/audio/transcriptions`, https://platform.openai.com/docs/api-reference/audio). Model ids go in env vars; choose from the dashboard at the venue (**VERIFY**).
 - Nebius vision does **not** handle audio, so voice notes go to OpenAI transcription first.
 
-## Shelled AI (Power-Up: "Build with Shelled")
+## Luxor Agent Cloud (Power-Up: Gift Scout gets its own computer)
+- What: cloud sandboxes (small Linux VMs) that agents drive. Docs: https://luxor.ai/docs/sandbox/sdk , sessions https://luxor.ai/docs/sandbox/sessions , keys https://luxor.ai/docs/account/api-keys
+- SDK: `npm install @luxorai/sandbox`; `new LuxorSandbox()` reads `LUXOR_API_KEY` (must start `lx_`). Default base URL `https://api.luxor.ai`.
+- Use: `const s = await sandbox.create({ cpuCores: 2, memoryMb: 4096, allowOutbound: true, maxDurationMs: 600000, metadata: { app: "santa-protocol" } })`, write a headless Playwright script with the file ops, `s.exec("node", { args: ["search.js"] })`, read JSON back, then terminate the session. Default lifetime is 30 min if no max duration is set.
+- Don't pass long-lived secrets through `env` (the docs say env is plaintext).
+- Cost: needs a card on file to unlock $100 of credits. Riyansh adds the card himself only after checking the price. Until `LUXOR_API_KEY` is set, Gift Scout uses its plain LLM list.
+- Power-Up proof: log the session id, the shop URLs it opened and a screenshot taken inside the sandbox; name the code path (`lib/agents/giftscout/luxor/`) in the README.
+
+## Shelled AI (optional, only if Mann builds a real slice in Shelled) (Power-Up: "Build with Shelled")
 - Shelled is a **build tool**, not an API: an agent team (Omni routes to Architect, Coder, Tester, Reviewer, Deployer) at https://app.shelled.ai , marketing at https://shelled.com and https://shelled.ai/harness . No developer API docs found.
 - Requirements from the rules: **build proof** plus a **private 3-line feedback note** (what worked, what broke). Exact proof format: **VERIFY at venue / in the app**.
 - Plan: use Shelled for one real slice of the build (suggest W5 web or a test-writing task), capture screenshots of the plan, ticket list and the resulting PR/preview, and keep 3 lines of notes as you go.
