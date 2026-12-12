@@ -200,21 +200,25 @@ export async function send(intent: OutboundIntent, deps: OutboundDependencies = 
   ]);
 
   let verdict: GuardianResult;
-  try {
-    verdict = guardian(
-      {
-        gameId: intent.gameId,
-        chatId: intent.chatId,
-        chatKind,
-        recipientPlayerIds: recipients.map((player) => player.id),
-        text: originalText,
-        attachments: intent.parts.filter((part) => part.type !== "text"),
-        agent: intent.agent
-      },
-      context
-    );
-  } catch {
-    verdict = { verdict: "block", ruleId: "G7", reason: "Guardian unavailable; fail closed" };
+  if (recipients.length === 0 || (chatKind === "dm" && recipients.length !== 1)) {
+    verdict = { verdict: "block", ruleId: "G7", reason: "Guardian recipient context is incomplete; fail closed" };
+  } else {
+    try {
+      verdict = guardian(
+        {
+          gameId: intent.gameId,
+          chatId: intent.chatId,
+          chatKind,
+          recipientPlayerIds: recipients.map((player) => player.id),
+          text: originalText,
+          attachments: intent.parts.filter((part) => part.type !== "text"),
+          agent: intent.agent
+        },
+        context
+      );
+    } catch {
+      verdict = { verdict: "block", ruleId: "G7", reason: "Guardian unavailable; fail closed" };
+    }
   }
 
   await recordGuardianEvent(intent, verdict, originalText, db);
