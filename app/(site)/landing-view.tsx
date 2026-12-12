@@ -26,10 +26,36 @@ const flakes = [
   { left: "92%", delay: "-3s", duration: "11s", size: 3 }
 ];
 
-const poweredBy = [
-  { name: "Linq", role: "iMessage", labelled: false },
-  { name: "Nebius", role: "AI", labelled: false },
-  { name: "Luxor", role: "sandbox", labelled: true }
+const faqs = [
+  {
+    question: "Do I need an app or an account?",
+    answer:
+      "No. Everything happens in your normal text messages. If you can send a text, you can play."
+  },
+  {
+    question: "Does everyone need the same kind of phone?",
+    answer:
+      "No. Santa Protocol works over ordinary SMS and iMessage, so mixed groups are fine."
+  },
+  {
+    question: "Who can see my wishlist and my answers?",
+    answer:
+      "Only you and Santa. Answers are collected in your private messages and never posted to the group."
+  },
+  {
+    question: "Who sees who drew whom?",
+    answer:
+      "Nobody but the person drawing. Matches are sent privately and never shown in the group or on the live board."
+  },
+  {
+    question: "What if I need to drop out?",
+    answer:
+      "Text LEAVE any time before the draw and the game carries on without you. After the draw, tell your host."
+  },
+  {
+    question: "How do I stop the messages?",
+    answer: "Reply STOP to any message and we will never text you again. Reply START to opt back in."
+  }
 ] as const;
 
 export function LandingView({ smsHref, qrDataUrl, maskedNumber, referralName }: LandingViewProps) {
@@ -72,7 +98,7 @@ export function LandingView({ smsHref, qrDataUrl, maskedNumber, referralName }: 
                 </span>
               </h1>
               <p className="mt-6 max-w-xl text-pretty text-lg leading-7 text-ink md:text-xl">
-                Secret Santa run entirely by AI elves over iMessage.
+                Secret Santa run entirely by text message. No app, no sign-up, no passwords.
               </p>
               <LandingJoin
                 smsHref={smsHref}
@@ -141,32 +167,25 @@ export function LandingView({ smsHref, qrDataUrl, maskedNumber, referralName }: 
           </p>
         </section>
 
-        <section className="bg-snow" aria-labelledby="powered-heading">
-          <div className="mx-auto max-w-page px-5 py-16 md:px-10 md:py-20">
-            <h2 id="powered-heading" className="text-base leading-6 text-grey">
-              Powered by
+        <section className="bg-snow" aria-labelledby="faq-heading">
+          <div className="mx-auto max-w-page px-5 py-16 md:px-10 md:py-24">
+            <h2 id="faq-heading" className="text-2xl font-medium tracking-[-0.02em] text-ink md:text-3xl">
+              Questions people actually ask
             </h2>
-            <ul className="mt-8 grid gap-8 sm:grid-cols-3">
-              {poweredBy.map((mark) => (
-                <li key={mark.name} className="border-t border-line pt-4">
-                  <p className="text-lg font-medium tracking-[-0.02em] text-ink">{mark.name}</p>
-                  <p className="mt-1 flex items-center gap-2 text-base leading-6 text-grey">
-                    <span>{mark.role}</span>
-                    {mark.labelled ? (
-                      <span className="rounded-full border border-line px-2 py-0.5 font-mono text-[11px] font-medium uppercase tracking-[0.05em]">
-                        Labelled
-                      </span>
-                    ) : null}
-                  </p>
-                </li>
+            <dl className="mt-10 grid gap-x-10 gap-y-8 md:grid-cols-2">
+              {faqs.map((faq) => (
+                <div key={faq.question} className="border-t border-line pt-4">
+                  <dt className="text-lg font-medium tracking-[-0.02em] text-ink">{faq.question}</dt>
+                  <dd className="mt-2 max-w-md text-base leading-6 text-grey">{faq.answer}</dd>
+                </div>
               ))}
-            </ul>
+            </dl>
           </div>
         </section>
       </main>
       <footer className="border-t border-line bg-snow">
         <div className="mx-auto flex max-w-page flex-col gap-4 px-5 py-8 text-base leading-6 text-grey md:flex-row md:flex-wrap md:items-center md:justify-between md:px-10">
-          <p>Built for Merry Shipmas</p>
+          <p>Secret Santa, sorted over text message.</p>
           <a
             href="https://github.com/Riyu-D1/santa-protocol-app"
             className="landing-link underline decoration-line underline-offset-4"

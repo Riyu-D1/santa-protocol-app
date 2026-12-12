@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - public-v1
 
 jobs:
   verify:
@@ -22,3 +23,4 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm build

@@ -1,67 +1,79 @@
-# Santa Protocol (app)
+# Santa Protocol
 
-Multi-agent Secret Santa run in iMessage via Linq. Built at Merry Shipmas, 12 Dec 2026.
+Secret Santa run entirely over text messages. No app, no sign-up, no passwords.
 
-## Development
+One person (the host) texts **JOIN** to the Santa number and gets a 4-letter game code. Everyone else scans a QR code or taps a link and texts `JOIN <CODE>`. Once three or more people are in, the group picks a budget by poll, names are drawn privately, and everyone gets gift ideas and gentle reminders up to the exchange date. A live board at `/live/<CODE>` shows progress — never the pairs.
+
+## Stack
+
+- Next.js (App Router) + TypeScript, deployed on Vercel
+- Supabase Postgres (tables: games, players, outbox, messages, polls, assignments, exclusions, gift_ideas, payments, webhook_events, agent_events)
+- Pluggable messaging providers behind `lib/messaging` (`linq`, `twilio`, `fake` — selected with `MESSAGING_PROVIDER`)
+- Pluggable AI behind `lib/ai` — any OpenAI-compatible endpoint (`AI_BASE_URL` / `AI_API_KEY` / `AI_MODEL`); every AI feature has a non-AI fallback
+
+## Quick start
 
 ```sh
 pnpm install
+cp .env.example .env.local   # fill in values; never commit real secrets
 pnpm dev
-pnpm lint
-pnpm typecheck
-pnpm test
 ```
 
-Copy `.env.example` to `.env.local` and ask the relevant owner to add real values through the approved secret settings. Never commit env values.
-
-## Shared contracts
-
-Start with `AGENTS.md`, `CONTRACTS.md`, `WINDOWS.md`, `TEAM.md`, `APIS.md` and `DESIGN.md`. Shared database and event types live in `lib/types/`; server-side database helpers live in `lib/db/`. Only W0 edits those folders and `supabase/migrations/`.
-
-The current home page is a scaffold placeholder. W5 replaces it with the public landing page.
-
-## Elf Workshop (`/live/[code]`)
-The live page is a full-width React Three Fiber scene (`app/live/_components/workshop/`), loaded with `next/dynamic` and `ssr: false` so three.js stays in an async chunk. Mobile, low-power devices and `prefers-reduced-motion` get the 2D version (`Workshop2D.tsx`). Every beat comes from a real `agent_events` row or `view.revealed`; MOCK games carry a DEMO DATA badge.
-
-Assets: every 3D prop, bot, tree and gift is built procedurally in code. No third-party models, textures, HDRs or fonts are loaded, so there is nothing to credit under CC-BY.
-
-Run `E2E_PORT=3217 pnpm test:e2e` when port 3000 is busy.
-
-## AI replies (`lib/ai`)
-
-User-facing reply text goes through `reply()` in `lib/ai`. Nebius Token Factory is first, at `https://api.tokenfactory.nebius.com/v1/` (`NEBIUS_BASE_URL`). The model id is the live catalogue id in `NEBIUS_MODEL_ID` (the deprecated alias is `NEBIUS_TEXT_MODEL`). OpenAI (`OPENAI_MODEL`) is only the fallback after a 4 second timeout. Vision stays on `NEBIUS_VISION_MODEL`. Voice notes use `OPENAI_TRANSCRIBE_MODEL`.
-
-`GET /api/ai/telemetry` returns the latest real completions. `<NebiusModelBadge />` in `components/nebius/` renders `model-id | latency ms | tok/s` from that telemetry. Nothing in the badge is hardcoded.
-
-## Luxor Power-Up: how to verify real execution
-
-The Gift Scout Luxor adapter lives in `lib/agents/giftscout/luxor/`. The public demo is `/luxor`, its API is `app/api/luxor/run/route.ts`, and the fixed guest script is written to the sandbox as `/home/tenki/giftscout-search.cjs`. The wish, budget and currency are written separately as `/home/tenki/giftscout-input.json`; user input is never interpolated into a shell command.
-
-Offline, or when `LUXOR_API_KEY` is missing or invalid, the demo uses the deterministic mock and labels it `SIMULATED (mock, no Luxor sandbox)`. This is the default in `.env.example`:
+Useful checks:
 
 ```sh
-LUXOR_MODE=mock
-pnpm dev
-# open http://localhost:3000/luxor
+pnpm lint         # eslint
+pnpm typecheck    # tsc --noEmit
+pnpm test         # vitest unit + integration tests
+pnpm build        # production build
 ```
 
-Use Node.js 22 or newer because `@luxorai/sandbox` declares that engine. To verify real execution, add the workspace key only to the server environment (never the browser, source, logs or chat), then run live:
+For local development without any real phone number, set `MESSAGING_PROVIDER=fake` — inbound texts can be injected through the fake provider's local inbox and nothing ever leaves your machine. See `docs/DEPLOY.md` for a full fresh deployment walkthrough.
 
-```sh
-LUXOR_API_KEY=lx_...   # server-side secret only
-LUXOR_MODE=live
-pnpm dev
-# open http://localhost:3000/luxor
-```
+## How people use it
 
-A live run shows a red `LIVE Luxor sandbox` badge, the real Luxor sandbox session id, and the step log with timings for `create_sandbox`, `write_script`, `write_input`, `exec_search`, `read_results` and `terminate`. The server log records the same session id, command names, exit codes and durations, never the API key. The adapter caps the whole run at 45 seconds and calls `session.close()` in `finally`; the guest VM itself is created with a 120 second maximum duration.
+The full text-command reference for hosts and players lives in [`docs/COMMANDS.md`](docs/COMMANDS.md). In short:
 
-30-second judge walkthrough:
+- `JOIN` — start a new game (you become the host)
+- `JOIN ABCD` — join the game with code ABCD
+- `START`, `STATUS`, `REMIND`, `CANCEL` — host controls
+- `WISHLIST …`, `ASK …` — player commands during the game
+- `STOP` / `START` / `HELP` / `DELETE ME` — privacy and consent, honoured on every provider
 
-1. Open `/luxor` (5s). Point out the pre-filled wish `likes hiking, hates clutter` and GBP 20 budget.
-2. Press `Run in Luxor sandbox` (5s). While it runs, explain that the only input channel is a JSON file and the script is fixed.
-3. When the result arrives (10s), show the `LIVE` badge, session id and timing for every step.
-4. Show the three cards and read the plain-English explanation: it names the runtime inside the VM, what it searched for, why the picks matched, and the product-data source (10s).
-5. If a judge wants proof of failure handling, stop outbound access or use the mock failure fixture in tests; the UI shows the first failed step, exit code, stderr summary, and whether cleanup terminated the session.
+## Configuration
 
-The product search inside the fixed script tries public sample catalogue endpoints and falls back to a curated catalogue embedded in that script. Treat prices and URLs as hackathon demo estimates, not a checkout integration.
+Every environment variable is documented in [`.env.example`](.env.example) with a clearly fake example value. Highlights:
+
+| Variable | Purpose |
+| --- | --- |
+| `MESSAGING_PROVIDER` | `linq`, `twilio` or `fake` (default for local dev) |
+| `AI_BASE_URL` / `AI_API_KEY` / `AI_MODEL` | Any OpenAI-compatible endpoint; AI is optional and always has a fallback |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | Database (service role is server-side only) |
+| `PAYMENTS_MODE` | `none` (default — nobody handles money) or `stripe` (off unless keys are set) |
+| `CRON_SECRET` | Protects the sweep endpoint |
+
+## Testing
+
+- `pnpm test` — unit tests (state machine, matching, keyword handling, provider parsing) plus integration tests that run a whole game through the isolated fake messaging provider in `tests/integration/`
+- `pnpm tsx scripts/load-test.ts` — simulates 1,000 games of 5 players through the fake provider and reports webhook latency percentiles and stuck-game count
+
+## Deploying
+
+[`docs/DEPLOY.md`](docs/DEPLOY.md) has the exact steps for a fresh Vercel + Supabase project, including every env var and the provider registration a human must do (US A2P 10DLC or UK sender rules). You never need paid services to develop or test: the `fake` provider and the `none` payments mode cover the full game loop.
+
+## Privacy and safety
+
+- We only ever text people who texted us first. Nobody can add another person's number.
+- The first message to anyone says who we are and how to stop (`Reply STOP to opt out`).
+- Phone numbers are stored hashed/encrypted; only the last 4 digits are ever shown.
+- `DELETE ME` erases a person's data; personal data is purged 60 days after the exchange date.
+
+## Project layout
+
+- `app/` — routes: landing page, `/live/[code]` board, API webhooks and cron
+- `lib/messaging/` — provider interface and adapters (`linq`, `twilio`, `fake`)
+- `lib/ai/` — OpenAI-compatible AI client with fallbacks
+- `lib/agents/` — game logic per role (conductor, matchmaker, gift scout, …)
+- `supabase/migrations/` — database migrations (apply to a branch or local DB, never straight to production)
+- `tests/` — vitest integration scaffolding; `scripts/` — rehearsal and load-test tooling
+- `PROGRESS.md` — running log of the public-v1 transformation: what's done, decisions, and what needs a human
