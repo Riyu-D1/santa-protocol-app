@@ -13,6 +13,8 @@ import type {
 import { checkOutbound, type GuardianContext } from "../../guardian";
 import { hashText, redactText } from "../privacy";
 
+export { sendSystemText, type SystemTextDependencies, type SystemTextMessage } from "./system";
+
 const maxSendsPerMinute = 30;
 const sendWindowMs = 60_000;
 const defaultRateLimitBackoffMs = 60_000;

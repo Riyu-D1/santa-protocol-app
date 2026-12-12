@@ -5,7 +5,7 @@ import { games, messages, payments, players, polls, type DatabaseClient } from "
 import type { Game, InternalEvent, Player } from "../types";
 import { copy } from "../agents/conductor/copy";
 import type { AiReplyResult, ConductorAiTelemetry } from "../agents/conductor/ai-reply";
-import { send } from "./outbound";
+import { send, sendSystemText } from "./outbound";
 import { createLinqClient, type LinqClient } from "./client";
 import { isSeededOrMockPlayer, findGameByGroupChatId, findPlayerContextByChat, findPlayerInGame } from "./lookup";
 import {
@@ -26,10 +26,12 @@ export interface ProcessWebhookDependencies {
   interviewer?: typeof interviewerHandleDm;
   treasurer?: typeof treasurerOnPaymentSucceeded;
   outboundSend?: typeof send;
+  systemTextSend?: typeof sendSystemText;
   track?: (sender: string) => unknown;
   demoMode?: boolean;
+  appUrl?: string | null;
   onAiTelemetry?: (telemetry: ConductorAiTelemetry) => void;
-  linq?: Pick<LinqClient, "getPoll">;
+  linq?: Partial<Pick<LinqClient, "getPoll" | "sendMessage">>;
   reply?: (input: {
     system: string;
     messages: Array<{ role: "user" | "assistant" | "system"; content: string }>;
@@ -99,13 +101,11 @@ async function logInbound(
 
 async function handleJoin(
   event: NormalisedMessageEvent,
-  code: string,
+  game: Game,
   refCode: string | undefined,
   deps: ProcessWebhookDependencies
 ): Promise<void> {
   const db = deps.db;
-  const game = await games.getByCode(code, db);
-  if (!game) return;
 
   if (refCode && !game.referred_by_game_id) {
     const referrer = await games.getByRefCode(refCode, db);
@@ -159,6 +159,152 @@ async function handleJoin(
   }
 }
 
+function inboundMessageKey(event: NormalisedMessageEvent): string {
+  return event.messageId || event.eventId || "missing-message-id";
+}
+
+function systemReplyIdempotencyKey(event: NormalisedMessageEvent, purpose: string): string {
+  return `linq:inbound:${inboundMessageKey(event)}:system:${purpose}`;
+}
+
+async function sendUnknownJoinReply(
+  event: NormalisedMessageEvent,
+  deps: ProcessWebhookDependencies,
+  context?: { game: Game; player: Player } | null
+): Promise<void> {
+  if (context) {
+    const db = deps.db;
+    let player = context.player;
+    if (!event.isGroup && player.dm_chat_id !== event.chatId) {
+      player = (await players.update(player.id, { dm_chat_id: event.chatId }, db)) ?? player;
+    }
+    await logInbound(context.game, player, event, db);
+    await (deps.outboundSend ?? send)(
+      {
+        gameId: context.game.id,
+        chatId: event.chatId,
+        parts: [{ type: "text", value: copy.joinUnknown }],
+        idempotencyKey: `game:${context.game.id}:conductor:unknown-join:${player.id}:${inboundMessageKey(event)}`,
+        agent: "conductor"
+      },
+      { db }
+    );
+    return;
+  }
+
+  const input = {
+    chatId: event.chatId,
+    text: copy.joinUnknown,
+    idempotencyKey: systemReplyIdempotencyKey(event, "unknown-join")
+  };
+  if (deps.systemTextSend) {
+    await deps.systemTextSend(input);
+    return;
+  }
+  const linq = deps.linq?.sendMessage ? (deps.linq as Pick<LinqClient, "sendMessage">) : undefined;
+  await sendSystemText(input, { linq });
+}
+
+function liveBoardUrl(game: Game, deps: ProcessWebhookDependencies): string | null {
+  const base = deps.appUrl === undefined ? process.env.NEXT_PUBLIC_APP_URL : deps.appUrl;
+  if (!base) return null;
+  try {
+    const url = new URL(`/live/${encodeURIComponent(game.code)}`, base);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function sendZeroSignupMessages(
+  game: Game,
+  player: Player,
+  event: NormalisedMessageEvent,
+  deps: ProcessWebhookDependencies
+): Promise<void> {
+  const outboundSend = deps.outboundSend ?? send;
+  const welcome = await outboundSend(
+    {
+      gameId: game.id,
+      chatId: event.chatId,
+      parts: [{ type: "text", value: copy.zeroSignupWelcome(game.code) }],
+      idempotencyKey: `game:${game.id}:conductor:zero-signup-welcome:${player.id}`,
+      agent: "conductor"
+    },
+    { db: deps.db }
+  );
+
+  const boardUrl = welcome?.status === "blocked" ? null : liveBoardUrl(game, deps);
+  if (!boardUrl) return;
+  await outboundSend(
+    {
+      gameId: game.id,
+      chatId: event.chatId,
+      parts: [{ type: "text", value: copy.liveBoard(boardUrl) }],
+      idempotencyKey: `game:${game.id}:conductor:zero-signup-live-board:${player.id}`,
+      agent: "conductor"
+    },
+    { db: deps.db }
+  );
+}
+
+async function handleZeroSignupJoin(event: NormalisedMessageEvent, deps: ProcessWebhookDependencies): Promise<void> {
+  const db = deps.db;
+  const displayName = displayNameForHandle(event.senderHandle);
+  const created = await games.createUnique(
+    {
+      name: `${displayName}'s Secret Santa`,
+      state: "OPEN",
+      is_demo: false,
+      currency: "usd",
+      budget_minor: 0,
+      rules_json: {}
+    },
+    db
+  );
+  const player = await players.create(
+    {
+      game_id: created.id,
+      handle: event.senderHandle,
+      display_name: displayName,
+      dm_chat_id: event.chatId,
+      state: "CONSENTED",
+      consented_at: new Date().toISOString(),
+      joined_via: "sms_link"
+    },
+    db
+  );
+  const game = await games.update(created.id, { organiser_player_id: player.id }, db);
+  if (!game) throw new Error("Zero-signup organiser update failed");
+
+  await logInbound(game, player, event, db);
+  await sendZeroSignupMessages(game, player, event, deps);
+  await invokeConductor({ type: "player.joined", game_id: game.id, player_id: player.id }, deps);
+}
+
+async function handleBareJoinReminder(
+  event: NormalisedMessageEvent,
+  context: { game: Game; player: Player },
+  deps: ProcessWebhookDependencies
+): Promise<void> {
+  const db = deps.db;
+  let player = context.player;
+  if (player.dm_chat_id !== event.chatId) {
+    player = (await players.update(player.id, { dm_chat_id: event.chatId }, db)) ?? player;
+  }
+  await logInbound(context.game, player, event, db);
+  await (deps.outboundSend ?? send)(
+    {
+      gameId: context.game.id,
+      chatId: event.chatId,
+      parts: [{ type: "text", value: copy.joinReminder(context.game.code) }],
+      idempotencyKey: `game:${context.game.id}:conductor:join-reminder:${player.id}:${inboundMessageKey(event)}`,
+      agent: "conductor"
+    },
+    { db }
+  );
+}
+
 async function handleStop(
   event: NormalisedMessageEvent,
   context: { game: Game; player: Player },
@@ -199,7 +345,8 @@ async function runInterviewerDm(
 async function processInboundMessage(event: NormalisedMessageEvent, deps: ProcessWebhookDependencies): Promise<void> {
   const db = deps.db;
   const join = parseJoinText(event.text);
-  const joinGame = join ? await games.getByCode(join.code, db) : null;
+  const codedJoin = join && join.code !== null ? join : null;
+  const joinGame = codedJoin ? await games.getByCode(codedJoin.code, db) : null;
   const groupGame = event.isGroup ? await findGameByGroupChatId(event.chatId, db) : null;
   const groupPlayer = groupGame ? await findPlayerInGame(groupGame.id, event.senderHandle, db) : null;
   const existingContext = event.isGroup ? null : await findPlayerContextByChat(event.chatId, event.senderHandle, db);
@@ -211,8 +358,15 @@ async function processInboundMessage(event: NormalisedMessageEvent, deps: Proces
     fireAndForgetTrack(event.senderHandle, deps);
   }
 
-  if (join) {
-    await handleJoin(event, join.code, join.refCode, deps);
+  if (join?.bare === true && !event.isGroup) {
+    if (existingContext) await handleBareJoinReminder(event, existingContext, deps);
+    else await handleZeroSignupJoin(event, deps);
+    return;
+  }
+
+  if (codedJoin && !event.isGroup) {
+    if (!joinGame) await sendUnknownJoinReply(event, deps, existingContext);
+    else await handleJoin(event, joinGame, codedJoin.refCode, deps);
     return;
   }
 
@@ -238,7 +392,10 @@ async function processInboundMessage(event: NormalisedMessageEvent, deps: Proces
     return;
   }
 
-  if (!existingContext) return;
+  if (!existingContext) {
+    if (!isStopOrLeaveText(event.text)) await handleZeroSignupJoin(event, deps);
+    return;
+  }
   if (isStopOrLeaveText(event.text)) {
     await handleStop(event, existingContext, deps);
     return;
@@ -279,7 +436,9 @@ async function processPollVote(event: NormalisedPollVoteEvent, deps: ProcessWebh
 
   let exactTally: Array<{ option_id: string; votes: number }> | null = null;
   try {
-    exactTally = await (deps.linq ?? createLinqClient()).getPoll(event.pollMessageId);
+    exactTally = deps.linq?.getPoll
+      ? await deps.linq.getPoll(event.pollMessageId)
+      : await createLinqClient().getPoll(event.pollMessageId);
   } catch {
     exactTally = null;
   }

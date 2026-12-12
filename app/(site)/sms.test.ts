@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSmsHref, joinBody, maskPhone, readGameCode, readJoinNumber } from "./sms";
+import { buildSmsHref, maskPhone, readGameCode, readJoinNumber } from "./sms";
 
 describe("sms link", () => {
   it("accepts an E.164 join number and rejects anything else", () => {
@@ -8,14 +8,21 @@ describe("sms link", () => {
     expect(readJoinNumber(undefined)).toBeNull();
   });
 
-  it("builds one cross-platform sms href with the open code", () => {
-    expect(joinBody("AB12")).toBe("JOIN AB12");
-    expect(buildSmsHref("+447700900123", "AB12")).toBe("sms:+447700900123?&body=JOIN%20AB12");
+  it("builds the iPhone sms href with a bare JOIN body", () => {
+    expect(buildSmsHref("+447700900123")).toBe("sms:+447700900123&body=JOIN");
   });
 
-  it("omits a code when no game is open", () => {
+  it("carries no game code or other prefill beyond JOIN", () => {
+    const href = buildSmsHref("+15551230000");
+    expect(href).toBe("sms:+15551230000&body=JOIN");
+    expect(href).not.toContain("?");
+    expect(href.endsWith("&body=JOIN")).toBe(true);
+  });
+
+  it("still validates game codes for open games", () => {
+    expect(readGameCode("AB12")).toBe("AB12");
     expect(readGameCode("no spaces")).toBeNull();
-    expect(buildSmsHref("+15551230000", null)).toBe("sms:+15551230000?&body=JOIN");
+    expect(readGameCode(null)).toBeNull();
   });
 
   it("masks the line and keeps the last three digits", () => {

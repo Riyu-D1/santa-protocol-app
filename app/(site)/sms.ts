@@ -11,16 +11,13 @@ export function readGameCode(value: string | null | undefined): string | null {
   return value;
 }
 
-export function joinBody(code: string | null): string {
-  return code ? `JOIN ${code}` : "JOIN";
-}
-
 /**
  * One href for the button and the QR code.
- * Android reads `?body=`. iOS reads `&body=`. `?&body=` satisfies both.
+ * Bare JOIN, no game code: no sign-up means the text itself opens a game.
+ * iPhone shape: iOS reads the first parameter after `&`, and the demo is iMessage only.
  */
-export function buildSmsHref(number: string, code: string | null): string {
-  return `sms:${number}?&body=${encodeURIComponent(joinBody(code))}`;
+export function buildSmsHref(number: string): string {
+  return `sms:${number}&body=JOIN`;
 }
 
 export function maskPhone(e164: string): string {
