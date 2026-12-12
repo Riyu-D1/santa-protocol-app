@@ -1,7 +1,15 @@
-import { NotImplementedError, type GuardianContext, type GuardianInput, type GuardianResult } from "../types";
-
-export function checkOutbound(input: GuardianInput, context: GuardianContext): GuardianResult {
-  void input;
-  void context;
-  throw new NotImplementedError("lib/guardian", "checkOutbound");
-}
+export { checkOutbound } from "./check";
+export { redact } from "./redact";
+export { normaliseTerm, normaliseText } from "./normalise";
+export type {
+  ChatKind,
+  GuardianAssignment,
+  GuardianContext,
+  GuardianInput,
+  GuardianPlayer,
+  GuardianRuleId,
+  GuardianVerdict,
+  GuardianVerdictKind,
+  GuardianWish,
+  RedactionContext
+} from "./types";
