@@ -27,6 +27,21 @@ Shared UUID-table helpers exported from `lib/db/` have `create`, `createMany`, `
 - `lib/ai` has no `reply()` yet. Labelled adapter: `lib/agents/interviewer/reply-adapter.ts`. Interviewer DM text calls Nebius `NEBIUS_MODEL_ID` first (4s timeout, `max_tokens` 120), then OpenAI, and records telemetry from the completion usage. When `lib/ai.reply` exists and does not throw `NotImplemented`, that function is used instead. Please add `NEBIUS_MODEL_ID` to `lib/config/env.ts` (W0); the adapter reads `process.env` until then, and treats `NEBIUS_TEXT_MODEL` as a deprecated alias.
 - `startInterview` returns `OutboundIntent[]` and `handleDm` returns `{ profile, intents }` so W1 can pass them to `outbound.send()` once. CONTRACTS still says void / `WishProfile`. No Linq calls. The labelled stub is `lib/agents/interviewer/outbound-stub.ts`.
 - `handleDm` does not receive a Linq message id, so `wishes.raw_ref` stays null. `startInterview` throws `InterviewerError` code `MISSING_DM_CHAT` when `players.dm_chat_id` is null.
+- Gift Scout `suggest(gameId, giverId)` lives in `lib/agents/giftscout/`. Luxor moved to W6: this window does not own `lib/agents/giftscout/luxor/`. It calls `runGiftScoutInSandbox()` only if that export exists, and otherwise skips and leaves `url` null.
+- There is still no giver-only assignments helper. Gift Scout calls `assignments.listByGame` and keeps only that giver's `receiver_id`. It does not log pairs. W0: please add `assignments.receiverForGiver(gameId, giverId)` that returns only the receiver id.
+- `lib/ai.reply` is not implemented yet (another window owns `lib/ai/`, `app/api/ai/`, and `components/nebius/`). Gift Scout user-facing text uses a labelled adapter in `lib/agents/giftscout/reply.ts`: Nebius `NEBIUS_MODEL_ID` first, OpenAI only after a 4 second timeout. Telemetry is taken from the response usage and the measured latency. With no Nebius key, the bubble is the local MOCK list (`is_mock=true` on placeholder ideas, `url=null`).
+- `NEBIUS_MODEL_ID` is in `.env.example` but not in `lib/config/env.ts` (W0). The adapter reads `process.env.NEBIUS_MODEL_ID` and `process.env.NEBIUS_API_KEY` directly. Please add `NEBIUS_MODEL_ID` to the env schema.
+- README should name `lib/ai` and the live `NEBIUS_MODEL_ID` once `reply()` lands there. W0 owns `README.md`.
+
+### lib/ai hot path (b/w3-ai)
+
+- `lib/ai` now implements `describeImage`, `transcribe`, `structured`, `reply` and `lastTelemetry`. Luxor (old W3 step 3b) is not in this PR; it moved to W6.
+- `reply({ system, messages, maxTokens? })` calls Nebius `NEBIUS_MODEL_ID` first with a 4 second timeout and `max_tokens` 120 (capped at 256). OpenAI `OPENAI_MODEL` runs only if Nebius times out or errors. Telemetry (`provider`, `model`, `latencyMs`, `tokensPerSec`, `promptTokens`, `completionTokens`, `at`) is computed from that response's usage and the measured wall time, then stored in process memory (newest first, max 50). It is not written to `agent_runs`.
+- `GET /api/ai/telemetry` returns that store. `<NebiusModelBadge />` lives in `components/nebius/` for W5 to place on `/live`. Visible text is `model-id | latency ms | tok/s`, plus "open model on Nebius" (or "OpenAI fallback").
+- `lib/config/env.ts` does not list `NEBIUS_MODEL_ID` yet (W0). `reply()` reads `NEBIUS_MODEL_ID` from the environment, with `NEBIUS_TEXT_MODEL` as the deprecated alias. Please add `NEBIUS_MODEL_ID` to the env schema so `requireEnv` can see it.
+- Root `package.json` gained `openai` (runtime) and `tsx` (dev, for `pnpm exec tsx lib/ai/scripts/smoke-vision.ts`). W0 owns that file; the SDK is required for Nebius.
+- README section "AI replies (`lib/ai`)" names `lib/ai` and `NEBIUS_MODEL_ID`. No catalogue model id is committed: APIS.md says retired ids are a disqualifier, and this environment has no Nebius key, so the live id stays in env.
+- Live Nebius smoke was not run here. `NEBIUS_API_KEY`, `NEBIUS_MODEL_ID` and `NEBIUS_VISION_MODEL` are unset. The fallback path is covered by a MOCK timeout test.
 
 ## W4
 
@@ -36,6 +51,12 @@ Shared UUID-table helpers exported from `lib/db/` have `create`, `createMany`, `
 
 - `app/page.tsx` is only the W0 placeholder and is explicitly yours to replace.
 - Folder placeholders exist for the web surfaces owned by W5.
+- Admin (`b/w5-admin`) keeps its own tokens in `app/admin/admin.module.css` under the DESIGN.md names (`--red`, `--red-deep`, `--snow`, `--paper`, `--ink`, `--night`, `--night-card`, `--night-line`, `--grey`, `--grey-light`, `--line`, `--ok`). `tailwind.config.ts` still has no `--grey`, `--grey-light`, or Doto/Geist tokens. Landing owns that file, so admin did not edit it. Fonts are loaded with `next/font/google` in `app/admin/layout.tsx`.
+- `POST /api/demo/start` needs `Authorization: Bearer <ADMIN_TOKEN>` (or `x-admin-token`) and `DEMO_MODE=true`. Body `{ "name"?: string }` creates an `is_demo` game in `OPEN` with currency `usd`.
+- Admin calls Part A in process. `POST /api/demo/leak` is mounted (W2) and is invoked directly; the result is labelled `MOCK` and the flash shows only the verdict and rule id, never the leak text. `POST /api/demo/advance` is still not mounted. Until it is, `app/admin/part-a.ts` uses a labelled `STUB` that moves one demo game forward by one state. Both calls send `{ gameId, code }` and the bearer token when they go over HTTP.
+- Marking payments paid is `MOCK`: while `DEMO_MODE=true`, requested rows on `is_demo` games are updated to `succeeded`. No money moves.
+- Outside-user and referral counts use `lib/db` helpers only. There is no single helper for `is_outside_user`, so admin lists every game state and then each game's players. A count helper would be a W0 follow-up. Referral counts are games with `referred_by_game_id` set, plus distinct source games. Both show 0 when the database has none.
+- The Nebius badge in `prompts/B/W5.md` belongs on `/live`. This admin slice does not render it.
 
 ## Deployment
 
@@ -44,3 +65,23 @@ Production URL: pending. Riyansh needs to connect this repository in Vercel and 
 GitHub Actions: currently blocked before the first step by the repository owner account's billing/spending limit, not by a code failure. Local `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build` pass on this branch; Riyansh needs to unblock Actions billing for CI to run.
 
 Supabase: `initial_schema` and `secure_santa_updated_at` were applied through the Supabase MCP connection. The project already contained tables and migrations for an unrelated app; W0 did not touch those. Santa tables are present with RLS enabled, local migration validation passed, and helper round-trip tests use labelled `MOCK` data. `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `DATABASE_URL` still need to be added to Devin/Vercel secret settings for the app runtime.
+
+## Contracts (W4, 12 Dec)
+
+No new env name. Demo payments use the existing `DEMO_MODE` flag.
+
+`payments` has no `is_mock` column. Demo rows set `linq_payment_request_id` to `MOCK:<gameId>:<playerId>` and leave `checkout_url` null. UI-facing JSON from W4 uses `label: "MOCK"` and `money_moved: false`. W5 should treat that prefix the same way and not draw those rows as Apple Pay.
+
+Optional `games.rules_json.per_player_cap_minor` (non-negative integer, minor units) caps each pot share. If the key is absent, the cap is `budget_minor`. The sum of shares never exceeds `budget_minor`.
+
+W1 can call `onPaymentSucceeded`, `onPaymentCanceled`, `onPaymentExpired`, or `onPaymentStatus`. Payload is `{game_id, player_id, payment_id}` where `payment_id` is our uuid or the Linq request id. Terminal states do not move again. When every non-LEFT player has a succeeded pot row, Treasurer calls Conductor `handleEvent({type: "game.ready_to_reveal", game_id})`. A zero share is stored as `succeeded` with `amount_minor` 0 and is not a Linq charge.
+
+`POST /api/payments/demo-mark-paid` is the admin action (not listed in CONTRACTS section 7). It requires `ADMIN_TOKEN` or `CRON_SECRET`, `DEMO_MODE=true`, and a MOCK row. It refuses any real Linq payment id.
+
+## W4 (12 Dec, on upstream e3dade8)
+
+- `requestPot` creates one pot row per player who has not LEFT, sends one short DM, then an `agentpay` card (or a link part if that send is blocked). Real `POST /v3/payment_requests` runs only for `usd` shares of at least 50 when demo mode is off. `game.is_demo` also forces the labelled path.
+- `POST /api/payments/webhook-reconcile` re-fetches `GET /v3/payment_requests/{id}` for real rows and does not call Linq for MOCK rows.
+- Reminder idempotency key: `game:<id>:treasurer:pot-reminder:<playerId>`. One reminder per process; W1's outbox dedupes the same key after restart. `card_message_id` stores the card message, the link message, or the demo text message.
+- Outbound still goes through `outbound.send()`. Until W1 implements it, `lib/agents/treasurer/stubs.ts` queues one local result per idempotency key and logs `STUB`. Conductor `handleEvent` is called the same way and logged `STUB` while it still throws `NotImplemented`.
+- Agentcard is not in this change. Stripe via Linq was not available in this session, so the demo path is what runs without `LINQ_API_KEY` and `DEMO_MODE=true`. No card numbers are stored.
