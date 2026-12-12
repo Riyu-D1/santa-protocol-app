@@ -213,6 +213,9 @@ export function createFakeMessagingProvider(options: FakeMessagingProviderOption
 
     verifyWebhook(input) {
       const secret = env.FAKE_WEBHOOK_SECRET;
+      if (!secret && (env.NODE_ENV ?? process.env.NODE_ENV) === "production") {
+        return { ok: false as const, reason: "webhook_not_configured" };
+      }
       if (secret && input.headers.get("x-fake-messaging-secret") !== secret) {
         return { ok: false as const, reason: "bad_signature" };
       }

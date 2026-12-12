@@ -90,4 +90,11 @@ describe("[MOCK] fake messaging provider", () => {
     });
     expect(await provider.verifyWebhook({ ...input, headers: new Headers() })).toEqual({ ok: false, reason: "bad_signature" });
   });
+
+  it("refuses unauthenticated fake webhooks in production", async () => {
+    const provider = createFakeMessagingProvider({ env: { NODE_ENV: "production" } });
+    const input = { rawBody: JSON.stringify({ event_id: "event-prod" }), headers: new Headers() };
+
+    expect(await provider.verifyWebhook(input)).toEqual({ ok: false, reason: "webhook_not_configured" });
+  });
 });
