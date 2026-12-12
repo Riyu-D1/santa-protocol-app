@@ -21,6 +21,11 @@ Shared UUID-table helpers exported from `lib/db/` have `create`, `createMany`, `
 ## W3
 
 - Interviewer, Gift Scout and AI signatures are stubbed against the shared types. Wish rows are represented by `WishProfile` in `lib/types/`.
+- Gift Scout `suggest(gameId, giverId)` lives in `lib/agents/giftscout/`. Luxor moved to W6: this window does not own `lib/agents/giftscout/luxor/`. It calls `runGiftScoutInSandbox()` only if that export exists, and otherwise skips and leaves `url` null.
+- There is still no giver-only assignments helper. Gift Scout calls `assignments.listByGame` and keeps only that giver's `receiver_id`. It does not log pairs. W0: please add `assignments.receiverForGiver(gameId, giverId)` that returns only the receiver id.
+- `lib/ai.reply` is not implemented yet (another window owns `lib/ai/`, `app/api/ai/`, and `components/nebius/`). Gift Scout user-facing text uses a labelled adapter in `lib/agents/giftscout/reply.ts`: Nebius `NEBIUS_MODEL_ID` first, OpenAI only after a 4 second timeout. Telemetry is taken from the response usage and the measured latency. With no Nebius key, the bubble is the local MOCK list (`is_mock=true` on placeholder ideas, `url=null`).
+- `NEBIUS_MODEL_ID` is in `.env.example` but not in `lib/config/env.ts` (W0). The adapter reads `process.env.NEBIUS_MODEL_ID` and `process.env.NEBIUS_API_KEY` directly. Please add `NEBIUS_MODEL_ID` to the env schema.
+- README should name `lib/ai` and the live `NEBIUS_MODEL_ID` once `reply()` lands there. W0 owns `README.md`.
 
 ### lib/ai hot path (b/w3-ai)
 
