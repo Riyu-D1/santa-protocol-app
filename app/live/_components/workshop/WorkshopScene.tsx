@@ -7,9 +7,10 @@ import type { SceneBeat, SceneSnapshot } from "../../_lib/beats";
 import { Beats } from "./scene/Beats";
 import { Cast } from "./scene/Cast";
 import { Environment } from "./scene/Environment";
-import { CAMERA_FOV, CAMERA_HOME, CAMERA_TARGET, PALETTE } from "./scene/layout";
+import { CAMERA_FOV, CAMERA_HOME, CAMERA_TARGET } from "./scene/layout";
 import { attachOverlay, createRuntime, kickGust, SceneRuntimeContext } from "./scene/runtime";
 import { Snow } from "./scene/Snow";
+import { Backdrop, SKY_HORIZON } from "./scene/Backdrop";
 
 export interface WorkshopSceneProps {
   beat: SceneBeat | null;
@@ -51,8 +52,9 @@ export default function WorkshopScene({ beat, snapshot, onHandoff }: WorkshopSce
           gl={{ antialias: true, powerPreference: "high-performance" }}
           onCreated={({ camera }) => camera.lookAt(...CAMERA_TARGET)}
         >
-          <color attach="background" args={[PALETTE.paper]} />
-          <fog attach="fog" args={[PALETTE.paper, 16, 34]} />
+          <color attach="background" args={[SKY_HORIZON]} />
+          {/* Warm horizon fog: the snowy ground and distant pines fade into the sky. */}
+          <fog attach="fog" args={[SKY_HORIZON, 18, 40]} />
           <PerformanceMonitor
             flipflops={3}
             onDecline={() => {
@@ -66,6 +68,7 @@ export default function WorkshopScene({ beat, snapshot, onHandoff }: WorkshopSce
           />
           {overlayReady ? (
           <Suspense fallback={null}>
+            <Backdrop />
             <Environment lowDetail={lowDetail} />
             <Snow count={lowDetail ? 450 : 1100} />
             <Cast beat={beat} snapshot={snapshot} onHandoff={onHandoff} />
@@ -73,6 +76,16 @@ export default function WorkshopScene({ beat, snapshot, onHandoff }: WorkshopSce
           </Suspense>
           ) : null}
         </Canvas>
+        {/* Subtle warm vignette over the canvas, under the Html overlay. */}
+        <div
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            inset: 0,
+            pointerEvents: "none",
+            background: "radial-gradient(ellipse at 50% 45%, rgb(255 236 214 / 0) 55%, rgb(176 92 48 / 0.16) 100%)"
+          }}
+        />
         <div ref={bindOverlay} style={{ position: "absolute", inset: 0, pointerEvents: "none" }} />
       </div>
     </SceneRuntimeContext.Provider>

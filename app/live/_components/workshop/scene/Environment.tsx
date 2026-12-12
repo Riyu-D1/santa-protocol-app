@@ -31,8 +31,10 @@ export function Environment({ lowDetail = false }: EnvironmentProps) {
 
   return (
     <group>
-      <hemisphereLight args={[PALETTE.snow, PALETTE.paper, HEMI_INTENSITY]} />
-      <directionalLight position={[-4, 9, 6]} intensity={KEY_INTENSITY} color={PALETTE.snow} />
+      {/* Warm fill: cream sky over a peach-bounced floor, an amber key and a soft red rim from behind. */}
+      <hemisphereLight args={["#fff4e6", "#f3d2b4", HEMI_INTENSITY]} />
+      <directionalLight position={[-4, 9, 6]} intensity={KEY_INTENSITY} color="#ffd29a" />
+      <directionalLight position={[3, 5, -9]} intensity={1.1} color={PALETTE.red} />
 
       <Floor assets={assets} lowDetail={lowDetail} />
       <Stations assets={assets} />
