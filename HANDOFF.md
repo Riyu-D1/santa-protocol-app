@@ -8,6 +8,8 @@ No open contract changes from W0 at scaffold time.
 
 Shared UUID-table helpers exported from `lib/db/` have `create`, `createMany`, `getById`, `listByGame`, `countByGame` and `update`. Helpers accept an optional `DatabaseClient` as their last argument, which is how the labelled `MOCK` round-trip tests inject an in-memory client; production code should omit it and use the service-role client.
 
+- W3 Interviewer clarification: callers receive outbound intents from `startInterview` / `handleDm` instead of the agent sending. Not a schema change. See the W3 note below.
+
 ## W1
 
 - `webhookEvents.claim()` inserts the webhook event first and returns `duplicate` when either `event_id` or `message_id` has already been claimed.
@@ -21,6 +23,10 @@ Shared UUID-table helpers exported from `lib/db/` have `create`, `createMany`, `
 ## W3
 
 - Interviewer, Gift Scout and AI signatures are stubbed against the shared types. Wish rows are represented by `WishProfile` in `lib/types/`.
+- Interviewer lives in `lib/agents/interviewer/`. Gift Scout, `lib/ai/`, `app/api/ai/` and `components/nebius/` were left untouched. Luxor stays with W6.
+- `lib/ai` has no `reply()` yet. Labelled adapter: `lib/agents/interviewer/reply-adapter.ts`. Interviewer DM text calls Nebius `NEBIUS_MODEL_ID` first (4s timeout, `max_tokens` 120), then OpenAI, and records telemetry from the completion usage. When `lib/ai.reply` exists and does not throw `NotImplemented`, that function is used instead. Please add `NEBIUS_MODEL_ID` to `lib/config/env.ts` (W0); the adapter reads `process.env` until then, and treats `NEBIUS_TEXT_MODEL` as a deprecated alias.
+- `startInterview` returns `OutboundIntent[]` and `handleDm` returns `{ profile, intents }` so W1 can pass them to `outbound.send()` once. CONTRACTS still says void / `WishProfile`. No Linq calls. The labelled stub is `lib/agents/interviewer/outbound-stub.ts`.
+- `handleDm` does not receive a Linq message id, so `wishes.raw_ref` stays null. `startInterview` throws `InterviewerError` code `MISSING_DM_CHAT` when `players.dm_chat_id` is null.
 
 ## W4
 

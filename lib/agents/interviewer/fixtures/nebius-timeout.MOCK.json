@@ -1,0 +1,7 @@
+{
+  "label": "MOCK",
+  "timeoutMs": 30,
+  "nebiusModel": "MOCK-nebius-model",
+  "openaiModel": "MOCK-openai-model",
+  "completion": "MOCK fallback bubble."
+}
