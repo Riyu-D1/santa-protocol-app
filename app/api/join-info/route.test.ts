@@ -65,7 +65,7 @@ describe("readJoinInfo", () => {
   it("returns the game name only for a known ref", async () => {
     const body = await readJoinInfo("ref-flat-four", client([game()]));
     expect(body.referral).toEqual({ gameName: "Flat four" });
-    expect(body.openGameCode).toBe("AB12");
+    expect(body.openGameCode).toBeNull();
     expect(Object.keys(body.referral ?? {})).toEqual(["gameName"]);
     const json = JSON.stringify(body);
     expect(json).not.toMatch(/player|handle|assignment|pair|giver/i);
@@ -74,7 +74,7 @@ describe("readJoinInfo", () => {
   it("returns a normal payload when the ref is unknown", async () => {
     const body = await readJoinInfo("missing-ref", client([game()]));
     expect(body.referral).toBeNull();
-    expect(body.openGameCode).toBe("AB12");
+    expect(body.openGameCode).toBeNull();
   });
 });
 

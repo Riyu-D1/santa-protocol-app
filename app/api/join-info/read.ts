@@ -33,8 +33,6 @@ export function unavailableJoinInfo(): JoinInfo {
 }
 
 export async function readJoinInfo(ref: string | null, client?: DatabaseClient): Promise<JoinInfo> {
-  const open = await games.listByState("OPEN", client);
-  const current = open[0] ?? null;
   let referral: { gameName: string } | null = null;
   if (ref && REF_PATTERN.test(ref)) {
     const game = await games.getByRefCode(ref, client);
@@ -42,7 +40,7 @@ export async function readJoinInfo(ref: string | null, client?: DatabaseClient):
   }
   return {
     joinNumber: joinNumber(),
-    openGameCode: current?.code ?? null,
+    openGameCode: null,
     referral,
     mock: false,
     database: "ok"
