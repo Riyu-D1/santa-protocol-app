@@ -1,6 +1,8 @@
 import { assignments, exclusions, games, messages as messageLog, payments, players, polls, wishes, type DatabaseClient } from "../../db";
 import type { Game, GameState, InternalEvent, Player, Poll } from "../../types";
+import { announceDraw } from "../matchmaker/announce";
 import { draw as matchmakerDraw } from "../matchmaker";
+import { recordWorkshopEvent } from "../../workshop/record";
 import { createInterviewer, factsFromWish, startInterview as interviewerStartInterview } from "../interviewer";
 import { isInterviewComplete } from "../interviewer/extract";
 import { scoutGiver, type SuggestOptions } from "../giftscout";
@@ -185,7 +187,9 @@ async function handleGameLocked(gameId: string, deps: ConductorDependencies): Pr
     game = await updateGameState(game, "LOCKED", deps);
   }
   if (!game || game.state !== "LOCKED") return;
-  if ((await assignments.countByGame(gameId, db)) > 0) {
+  const existingDraw = await assignments.countByGame(gameId, db);
+  if (existingDraw > 0) {
+    await announceDraw(gameId, existingDraw, db);
     const recovered = await updateGameState(game, "DRAWN", deps);
     if (recovered) await sendGroupText(recovered, copy.namesDrawn, "names-drawn", deps);
     await handleEvent({ type: "game.drawn", game_id: gameId }, deps);
@@ -216,6 +220,7 @@ async function handleGameLocked(gameId: string, deps: ConductorDependencies): Pr
     })),
     db
   );
+  await announceDraw(gameId, result.pairs.length, db);
   const updated = await games.update(gameId, { state: "DRAWN" }, db);
   if (updated) await sendGroupText(updated, copy.namesDrawn, "names-drawn", deps);
   await handleEvent({ type: "game.drawn", game_id: gameId }, deps);
@@ -402,7 +407,17 @@ async function answerGroupMessage(
 export async function handleEvent(event: InternalEvent, deps: ConductorDependencies = {}): Promise<void> {
   if (event.type === "player.joined") {
     const game = await games.getById(event.game_id, deps.db);
-    if (game) await startPollingIfReady(game, deps);
+    if (game) {
+      const joined = await activePlayers(game.id, deps.db);
+      await recordWorkshopEvent({
+        gameId: game.id,
+        agent: "santa",
+        kind: "join",
+        count: joined.length,
+        client: deps.db
+      });
+      await startPollingIfReady(game, deps);
+    }
     return;
   }
   if (event.type === "group.message") {
@@ -419,6 +434,18 @@ export async function handleEvent(event: InternalEvent, deps: ConductorDependenc
     return;
   }
   if (event.type === "wish.updated") {
+    const complete = (await wishes.listByGame(event.game_id, deps.db)).filter((wish) =>
+      isInterviewComplete(factsFromWish(wish))
+    ).length;
+    if (complete > 0) {
+      await recordWorkshopEvent({
+        gameId: event.game_id,
+        agent: "interviewer",
+        kind: "wishlist",
+        count: complete,
+        client: deps.db
+      });
+    }
     await moveToCollectingIfReady(event.game_id, deps);
     return;
   }

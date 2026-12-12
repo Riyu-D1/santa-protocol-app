@@ -4,7 +4,8 @@ import { defineConfig, devices } from "@playwright/test";
 import { e2eAdminToken, e2eJoinNumber } from "./fixture-env";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const port = 3000;
+// E2E_PORT lets a shared machine avoid a busy port 3000.
+const port = Number(process.env.E2E_PORT ?? 3000);
 // /admin/session redirects to localhost, and the session cookie is host-only.
 // The browser has to use the same host or the cookie is dropped.
 const baseURL = `http://localhost:${port}`;

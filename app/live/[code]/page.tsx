@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { momentFromUrl, readLive } from "@/app/api/dashboard/_lib/read-live";
 import { LiveBoard } from "../_components/LiveBoard";
+import { isMockCode } from "../_lib/public-view";
 import styles from "../live.module.css";
 
 export const dynamic = "force-dynamic";
@@ -10,12 +11,13 @@ export default async function LiveGamePage({
   searchParams
 }: {
   params: Promise<{ code: string }>;
-  searchParams: Promise<{ moment?: string }>;
+  searchParams: Promise<{ moment?: string; preview?: string }>;
 }) {
   const { code } = await params;
   const query = await searchParams;
   const moment = momentFromUrl(query.moment ?? null);
-  const result = await readLive(decodeURIComponent(code), moment);
+  const decoded = decodeURIComponent(code);
+  const result = await readLive(decoded, moment);
 
   if (!result.ok && result.status === 404) notFound();
 
@@ -31,7 +33,7 @@ export default async function LiveGamePage({
 
   return (
     <main>
-      <LiveBoard initial={result.view} moment={moment} />
+      <LiveBoard initial={result.view} moment={moment} lobbyPreview={isMockCode(decoded) && query.preview === "lobby"} />
     </main>
   );
 }

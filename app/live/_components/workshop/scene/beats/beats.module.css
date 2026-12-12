@@ -1,0 +1,184 @@
+/* Beat labels. White cards, hairline border, ink text, Geist. Sentence case, no shouting. */
+
+.tag {
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+  background: #ffffff;
+  color: #111111;
+  border: 1px solid #e4e1dd;
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 12px;
+  line-height: 1.3;
+  letter-spacing: 0;
+  box-shadow: 0 6px 18px rgba(17, 17, 17, 0.06);
+  transform: translateZ(0);
+}
+
+.tagTitle {
+  font-weight: 600;
+}
+
+.tagSub {
+  display: block;
+  margin-top: 1px;
+  font-size: 11px;
+  color: rgba(17, 17, 17, 0.6);
+}
+
+.count {
+  font-family: var(--font-matrix), var(--font-sans), monospace;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.red {
+  color: #c8102e;
+}
+
+/* Player name bubble above a snow globe. */
+.bubble {
+  composes: tag;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px 4px 4px;
+  border-radius: 999px;
+}
+
+.initials {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #c8102e;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+/* Phone screen content (Html transform, so 1 world unit = 400 / distanceFactor px). */
+.screen {
+  pointer-events: none;
+  user-select: none;
+  width: 440px;
+  height: 860px;
+  box-sizing: border-box;
+  padding: 36px 28px;
+  border-radius: 44px;
+  background: #ffffff;
+  color: #111111;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  transition: opacity 400ms ease;
+}
+
+.screenOff {
+  opacity: 0;
+}
+
+.screenHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 18px;
+  border-bottom: 2px solid #e4e1dd;
+  font-size: 34px;
+  font-weight: 600;
+}
+
+.screenMeta {
+  font-size: 24px;
+  color: rgba(17, 17, 17, 0.6);
+}
+
+.chatRows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding-top: 22px;
+}
+
+.chatAvatar {
+  display: inline-grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 999px;
+  background: #f4f2ef;
+  border: 2px solid #e4e1dd;
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.chatAvatarNew {
+  background: #c8102e;
+  border-color: #c8102e;
+  color: #ffffff;
+}
+
+/* Poll board. */
+.poll {
+  composes: tag;
+  padding: 10px 12px;
+  min-width: 150px;
+}
+
+.pollRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 4px;
+}
+
+/* Treasurer ticket labels. */
+.ticket {
+  composes: tag;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+.stamp {
+  color: #c8102e;
+  border: 1.5px solid #c8102e;
+  border-radius: 4px;
+  padding: 0 4px;
+  font-weight: 700;
+  transform: rotate(-6deg);
+}
+
+.requested {
+  color: rgba(17, 17, 17, 0.6);
+}
+
+.demo {
+  border: 1px solid #e4e1dd;
+  border-radius: 4px;
+  padding: 0 4px;
+  color: rgba(17, 17, 17, 0.6);
+}
+
+/* Reveal gift tags. */
+.giftTag {
+  composes: tag;
+  border-left: 3px solid #c8102e;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen {
+    transition: none;
+  }
+}
+
+/* Rows inside the till's label card: no card chrome of their own. */
+.poll .ticket {
+  border: 0;
+  box-shadow: none;
+  padding: 2px 0;
+  background: transparent;
+}

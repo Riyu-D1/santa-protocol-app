@@ -5,6 +5,7 @@ import { enforceBudget, generateIdeas as defaultGenerateIdeas } from "./ideas";
 import { composeGiftScoutMessage } from "./message";
 import { giftScoutReply, type ReplyRequest, type ReplyResult } from "./reply";
 import { applyW6Sandbox } from "./sandbox";
+import { recordWorkshopEvent } from "../../workshop/record";
 import type { IdeaGenerator, IdeaRequest } from "./types";
 
 export { enforceGiftMessage, formatGiftIdeasMessage, formatPrice } from "./format";
@@ -114,6 +115,13 @@ export async function scoutGiver(gameId: string, giverId: string, options: Sugge
     })),
     client
   );
+  await recordWorkshopEvent({
+    gameId,
+    agent: "giftscout",
+    kind: "search",
+    count: saved.length,
+    client
+  });
   const message = await composeBubble(saved, options.reply ?? giftScoutReply);
   return { ideas: saved, message };
 }

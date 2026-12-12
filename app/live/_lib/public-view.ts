@@ -1,4 +1,5 @@
 import type {
+  AgentEvent,
   AgentName,
   AgentRun,
   Assignment,
@@ -13,6 +14,7 @@ import type {
   Poll
 } from "@/lib/types";
 import { looksLikeContact, maskHandle, maskText } from "./mask";
+import { mockWorkshopEvents, toWorkshopEvent, type WorkshopEvent } from "./workshop";
 
 export const ROSTER = [
   "conductor",
@@ -103,6 +105,7 @@ export interface PublicLiveView {
   pairs: PublicPair[] | null;
   referrals: PublicReferrals;
   agents: PublicAgent[];
+  workshop: WorkshopEvent[];
 }
 
 export interface LiveRecords {
@@ -116,6 +119,7 @@ export interface LiveRecords {
   assignments: Assignment[];
   referrals: PublicReferrals;
   demoMode: boolean;
+  workshopEvents?: AgentEvent[];
 }
 
 const BANNED_KEYS = new Set([
@@ -243,8 +247,29 @@ export function toPublicView(records: LiveRecords): PublicLiveView {
     agents: ROSTER.map((name) => ({
       name,
       active: activeAgents.has(name)
-    }))
+    })),
+    workshop: workshopFrom(records)
   };
+}
+
+function workshopFrom(records: LiveRecords): WorkshopEvent[] {
+  const stored = records.workshopEvents ?? [];
+  if (stored.length > 0) {
+    return stored
+      .flatMap((row) => {
+        const event = toWorkshopEvent({
+          id: row.id,
+          at: row.created_at,
+          agent: row.agent,
+          kind: row.kind,
+          summary: row.summary
+        });
+        return event ? [event] : [];
+      })
+      .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  }
+  if (records.game.is_demo && records.game.code.toUpperCase() === "MOCK") return mockWorkshopEvents();
+  return [];
 }
 
 export function assertPublicSafe(view: PublicLiveView): void {

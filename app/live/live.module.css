@@ -14,18 +14,51 @@
   --font-sans: var(--font-geist), "Geist", sans-serif;
   --font-matrix: var(--font-doto), "Doto", sans-serif;
   --font-mono: var(--font-geist-mono), "Geist Mono", ui-monospace, monospace;
+  /* Semantic colours. Dark by default (the /dashboard shell); .light switches /live to the landing palette. */
+  --bg: var(--night);
+  --fg: var(--snow);
+  --fg-muted: var(--fg-muted);
+  --surface: var(--surface);
+  --hair: var(--hair);
+  --focus: var(--snow);
+  --button-bg: var(--snow);
+  --button-fg: var(--ink);
   min-height: 100dvh;
-  background: var(--night);
-  color: var(--snow);
+  background: var(--bg);
+  color: var(--fg);
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.5;
   color-scheme: dark;
 }
 
+.light {
+  --bg: var(--paper);
+  --fg: var(--ink);
+  --fg-muted: var(--grey);
+  --surface: var(--snow);
+  --hair: var(--line);
+  --focus: var(--ink);
+  --button-bg: var(--ink);
+  --button-fg: var(--snow);
+  color-scheme: light;
+}
+
 .shell :focus-visible {
-  outline: 2px solid var(--snow);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .wrap {
@@ -66,7 +99,7 @@
   align-items: center;
   gap: 8px;
   margin-top: 8px;
-  color: var(--grey-light);
+  color: var(--fg-muted);
   font-family: var(--font-mono);
   font-size: 14px;
 }
@@ -93,7 +126,7 @@
 }
 
 .muted {
-  color: var(--grey-light);
+  color: var(--fg-muted);
 }
 
 .chipRow {
@@ -110,7 +143,7 @@
   min-height: 44px;
   margin: 16px 0;
   padding: 4px 12px;
-  border: 1px solid var(--night-line);
+  border: 1px solid var(--hair);
   border-radius: 999px;
   font-family: var(--font-mono);
   font-size: 14px;
@@ -121,7 +154,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  color: var(--grey-light);
+  color: var(--fg-muted);
   font-family: var(--font-sans);
   font-size: 16px;
 }
@@ -131,9 +164,9 @@
   align-items: center;
   min-height: 28px;
   padding: 4px 12px;
-  border: 1px solid var(--night-line);
+  border: 1px solid var(--hair);
   border-radius: 999px;
-  color: var(--snow);
+  color: var(--fg);
   font-family: var(--font-matrix);
   font-size: 14px;
   line-height: 0.95;
@@ -142,7 +175,8 @@
 }
 
 .chipMock {
-  color: var(--grey-light);
+  border-color: var(--red);
+  color: var(--red);
 }
 
 .board {
@@ -158,8 +192,8 @@
 .card,
 .strip,
 .overlayCard {
-  background: var(--night-card);
-  border: 1px solid var(--night-line);
+  background: var(--surface);
+  border: 1px solid var(--hair);
   border-radius: 16px;
   padding: 16px;
 }
@@ -212,7 +246,7 @@
 }
 
 .dotOn {
-  background: var(--snow);
+  background: var(--fg);
 }
 
 .dotRed {
@@ -233,7 +267,7 @@
   grid-template-columns: auto minmax(0, 1fr);
   gap: 4px 12px;
   padding: 12px 0;
-  border-top: 1px solid var(--night-line);
+  border-top: 1px solid var(--hair);
 }
 
 .feedRow p {
@@ -283,7 +317,7 @@
 
 .counter {
   margin: 0;
-  color: var(--snow);
+  color: var(--fg);
   font-family: var(--font-matrix);
   font-size: 20px;
   font-variant-numeric: tabular-nums;
@@ -309,9 +343,9 @@
   flex-direction: column;
   justify-content: space-between;
   padding: 16px;
-  border: 1px solid var(--night-line);
+  border: 1px solid var(--hair);
   border-radius: 16px;
-  background: var(--night-card);
+  background: var(--surface);
   backface-visibility: hidden;
 }
 
@@ -355,10 +389,10 @@
   justify-content: center;
   min-height: 44px;
   padding: 0 16px;
-  border: 1px solid var(--snow);
+  border: 1px solid var(--button-bg);
   border-radius: 999px;
-  background: var(--snow);
-  color: var(--ink);
+  background: var(--button-bg);
+  color: var(--button-fg);
   font: inherit;
   font-weight: 600;
   text-decoration: none;
@@ -367,8 +401,8 @@
 
 .buttonSecondary {
   background: transparent;
-  color: var(--snow);
-  border-color: var(--night-line);
+  color: var(--fg);
+  border-color: var(--hair);
 }
 
 .button:active,
@@ -398,10 +432,10 @@
 .field input {
   min-height: 44px;
   padding: 0 12px;
-  border: 1px solid var(--night-line);
+  border: 1px solid var(--hair);
   border-radius: 8px;
-  background: var(--night);
-  color: var(--snow);
+  background: var(--bg);
+  color: var(--fg);
   font: inherit;
 }
 
@@ -412,7 +446,7 @@
 }
 
 .links a {
-  color: var(--snow);
+  color: var(--fg);
   min-height: 44px;
   display: inline-flex;
   align-items: center;
@@ -434,13 +468,13 @@
 .table th,
 .table td {
   padding: 12px 8px;
-  border-top: 1px solid var(--night-line);
+  border-top: 1px solid var(--hair);
   text-align: left;
   vertical-align: middle;
 }
 
 .table a {
-  color: var(--snow);
+  color: var(--fg);
   font-family: var(--font-matrix);
   letter-spacing: 0;
   text-transform: uppercase;
@@ -458,8 +492,8 @@
   align-items: flex-end;
   justify-content: center;
   padding: 20px;
-  background: var(--night);
-  background-image: radial-gradient(rgb(255 255 255 / 16%) 1px, transparent 1px);
+  background: var(--bg);
+  background-image: radial-gradient(color-mix(in srgb, var(--fg) 16%, transparent) 1px, transparent 1px);
   background-size: 16px 16px;
 }
 
@@ -490,7 +524,7 @@
   gap: 12px;
   min-height: 44px;
   align-items: center;
-  border-top: 1px solid var(--night-line);
+  border-top: 1px solid var(--hair);
 }
 
 .pairIn {
@@ -562,5 +596,110 @@
   .button:active,
   .linkButton:active {
     scale: 1;
+  }
+}
+
+/* /live/[code]: slim top bar, then the workshop stage owns the page. */
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--bg);
+}
+
+.page > .topbar {
+  flex: none;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--hair);
+}
+
+.topbar .wordmark {
+  font-size: 18px;
+}
+
+.topMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gameName {
+  overflow: hidden;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stageWrap {
+  position: relative;
+}
+
+.toast {
+  position: absolute;
+  z-index: 4;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+}
+
+.toast .strip {
+  box-shadow: 0 12px 32px rgb(17 17 17 / 0.08);
+}
+
+.toast .stamp {
+  font-size: 32px;
+}
+
+.toast .rule {
+  font-size: 18px;
+}
+
+.toastClose {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .toastClose:hover {
+    color: var(--fg);
+  }
+}
+
+@media (min-width: 768px) {
+  .topbar {
+    padding: 8px 40px;
+  }
+
+  .toast {
+    right: auto;
+    bottom: 24px;
+    left: 24px;
+    width: min(360px, calc(100% - 48px));
   }
 }
