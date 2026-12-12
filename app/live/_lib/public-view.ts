@@ -1,0 +1,271 @@
+import type {
+  AgentName,
+  AgentRun,
+  Assignment,
+  Game,
+  GameState,
+  GuardianEvent,
+  Message,
+  Payment,
+  PaymentStatus,
+  Player,
+  PlayerState,
+  Poll
+} from "@/lib/types";
+import { looksLikeContact, maskHandle, maskText } from "./mask";
+
+export const ROSTER = [
+  "conductor",
+  "matchmaker",
+  "interviewer",
+  "giftscout",
+  "treasurer",
+  "guardian",
+  "santa"
+] as const satisfies readonly AgentName[];
+
+export type LiveMoment = "board" | "block" | "paid" | "reveal";
+
+export interface PublicPlayer {
+  id: string;
+  label: string;
+  handleMasked: string;
+  state: PlayerState;
+}
+
+export interface PublicFeedItem {
+  id: string;
+  at: string;
+  agent: AgentName;
+  action: string;
+  outcome: string;
+}
+
+export interface PublicBlock {
+  id: string;
+  at: string;
+  ruleId: string;
+  redactedText: string;
+  reason: string;
+}
+
+export interface PublicPayment {
+  id: string;
+  playerLabel: string;
+  amountMinor: number;
+  currency: string;
+  status: PaymentStatus;
+  mock: boolean;
+}
+
+export interface PublicPoll {
+  id: string;
+  purpose: string;
+  options: { optionId: string; text: string; votes: number }[];
+  closesAt: string;
+  resultOptionId: string | null;
+}
+
+export interface PublicPair {
+  giverLabel: string;
+  receiverLabel: string;
+}
+
+export interface PublicReferrals {
+  referredGames: number;
+  distinctSources: number;
+  source: "database" | "unavailable";
+}
+
+export interface PublicAgent {
+  name: (typeof ROSTER)[number];
+  active: boolean;
+}
+
+export interface PublicLiveView {
+  mock: boolean;
+  game: {
+    code: string;
+    name: string;
+    state: GameState;
+    isDemo: boolean;
+    currency: string;
+    budgetMinor: number;
+  };
+  players: PublicPlayer[];
+  polls: PublicPoll[];
+  feed: PublicFeedItem[];
+  blocks: PublicBlock[];
+  leaksBlocked: number;
+  payments: PublicPayment[];
+  assignmentCount: number;
+  revealed: boolean;
+  pairs: PublicPair[] | null;
+  referrals: PublicReferrals;
+  agents: PublicAgent[];
+}
+
+export interface LiveRecords {
+  game: Game;
+  players: Player[];
+  polls: Poll[];
+  messages: Message[];
+  runs: AgentRun[];
+  guardianEvents: GuardianEvent[];
+  payments: Payment[];
+  assignments: Assignment[];
+  referrals: PublicReferrals;
+  demoMode: boolean;
+}
+
+const BANNED_KEYS = new Set([
+  "handle",
+  "checkout_url",
+  "giver_id",
+  "receiver_id",
+  "dm_chat_id",
+  "linq_payment_request_id",
+  "body_redacted",
+  "ref_code",
+  "organiser_player_id",
+  "intended_text_hash"
+]);
+
+export function parseMoment(value: string | null | undefined): LiveMoment {
+  if (value === "block" || value === "paid" || value === "reveal") return value;
+  return "board";
+}
+
+export function isMockCode(code: string): boolean {
+  return code.trim().toUpperCase() === "MOCK";
+}
+
+export function playerLabel(player: Player | undefined): string {
+  if (!player) return "Player";
+  if (looksLikeContact(player.display_name)) return maskHandle(player.display_name);
+  return player.display_name;
+}
+
+function clip(text: string): string {
+  const masked = maskText(text).replace(/\s+/g, " ").trim();
+  if (masked.length <= 180) return masked;
+  return `${masked.slice(0, 177)}…`;
+}
+
+export function toPublicView(records: LiveRecords): PublicLiveView {
+  const revealed = records.game.state === "REVEALED" || records.game.state === "CLOSED";
+  const byId = new Map(records.players.map((player) => [player.id, player]));
+  const mockPayments = records.demoMode || records.game.is_demo;
+
+  const players = records.players.map((player) => ({
+    id: player.id,
+    label: playerLabel(player),
+    handleMasked: maskHandle(player.handle),
+    state: player.state
+  }));
+
+  const feed: PublicFeedItem[] = [
+    ...records.messages.map((message) => ({
+      id: message.id,
+      at: message.created_at,
+      agent: message.agent,
+      action: clip(message.body_redacted),
+      outcome: message.guardian_verdict
+    })),
+    ...records.runs.map((run) => ({
+      id: run.id,
+      at: run.created_at,
+      agent: run.agent,
+      action: clip(run.error ?? run.output_summary ?? "Run recorded"),
+      outcome: run.error ? "error" : "ok"
+    }))
+  ]
+    .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
+    .slice(0, 40);
+
+  const blocks = records.guardianEvents
+    .filter((event) => event.verdict === "blocked")
+    .map((event) => ({
+      id: event.id,
+      at: event.created_at,
+      ruleId: event.rule_id,
+      redactedText: clip(event.intended_text_redacted),
+      reason: clip(event.reason)
+    }))
+    .sort((a, b) => (a.at < b.at ? 1 : -1));
+
+  const activeAgents = new Set(feed.map((item) => item.agent));
+
+  const pairs = revealed
+    ? records.assignments.map((assignment) => ({
+        giverLabel: playerLabel(byId.get(assignment.giver_id)),
+        receiverLabel: playerLabel(byId.get(assignment.receiver_id))
+      }))
+    : null;
+
+  return {
+    mock: records.game.is_demo && records.game.code.toUpperCase() === "MOCK",
+    game: {
+      code: records.game.code,
+      name: records.game.name,
+      state: records.game.state,
+      isDemo: records.game.is_demo,
+      currency: records.game.currency,
+      budgetMinor: records.game.budget_minor
+    },
+    players,
+    polls: records.polls.map((poll) => ({
+      id: poll.id,
+      purpose: poll.purpose,
+      options: poll.options_json.map((option) => ({
+        optionId: option.option_id,
+        text: option.text,
+        votes: option.votes
+      })),
+      closesAt: poll.closes_at,
+      resultOptionId: poll.result_option_id
+    })),
+    feed,
+    blocks,
+    leaksBlocked: blocks.length,
+    payments: records.payments.map((payment) => ({
+      id: payment.id,
+      playerLabel: playerLabel(byId.get(payment.player_id)),
+      amountMinor: payment.amount_minor,
+      currency: payment.currency,
+      status: payment.status,
+      mock: mockPayments
+    })),
+    assignmentCount: records.assignments.length,
+    revealed,
+    pairs,
+    referrals: records.referrals,
+    agents: ROSTER.map((name) => ({
+      name,
+      active: activeAgents.has(name)
+    }))
+  };
+}
+
+export function assertPublicSafe(view: PublicLiveView): void {
+  if (!view.revealed && view.pairs !== null) {
+    throw new Error("assignments were included before reveal");
+  }
+  const walk = (node: unknown): void => {
+    if (!node || typeof node !== "object") return;
+    for (const [key, child] of Object.entries(node as Record<string, unknown>)) {
+      if (BANNED_KEYS.has(key)) throw new Error(`public view contained ${key}`);
+      walk(child);
+    }
+  };
+  walk(view);
+  if (/\+\d{8,}/.test(JSON.stringify(view))) {
+    throw new Error("public view contained a raw phone number");
+  }
+}
+
+export const emptyReferrals: PublicReferrals = {
+  referredGames: 0,
+  distinctSources: 0,
+  source: "unavailable"
+};

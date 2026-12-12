@@ -1,0 +1,60 @@
+import Link from "next/link";
+import { readDashboardIndex } from "@/app/api/dashboard/_lib/read-index";
+import { readReferrals } from "@/app/api/dashboard/_lib/read-live";
+import { CodeForm } from "./_components/CodeForm";
+import { LiveNebiusBadge } from "./_components/LiveNebiusBadge";
+import styles from "./live.module.css";
+
+export const dynamic = "force-dynamic";
+
+export default async function LiveIndexPage() {
+  const [index, referrals] = await Promise.all([readDashboardIndex(), readReferrals()]);
+  const open = index.games.filter((game) => game.state === "OPEN" || game.state === "POLLING" || game.state === "COLLECTING");
+
+  return (
+    <main className={styles.wrap}>
+      <header className={styles.header}>
+        <div>
+          <p className={styles.wordmark}>Santa Protocol</p>
+          <h1 className={styles.pageTitle}>Live board</h1>
+        </div>
+      </header>
+      <p>Public read-only view. Phone numbers stay masked. Pairs stay hidden until reveal.</p>
+      <LiveNebiusBadge replies={[]} />
+      <div className={styles.stack}>
+        <section className={styles.card}>
+          <h2>Open a game</h2>
+          <CodeForm />
+          {open.length > 0 ? (
+            <div className={styles.links}>
+              {open.map((game) => (
+                <Link key={game.code} href={`/live/${encodeURIComponent(game.code)}`}>
+                  {game.name} · {game.code}
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <p className={styles.muted}>0 open games in the database.</p>
+          )}
+        </section>
+        <section className={styles.card} aria-label="Referrals">
+          <h2>Referrals</h2>
+          <p className={styles.stat}>{referrals.referredGames}</p>
+          <p>Games started from a share link</p>
+          <p className={styles.stat}>{referrals.distinctSources}</p>
+          <p>Distinct source games</p>
+          {referrals.source === "unavailable" ? <p className={styles.muted}>Database unavailable. Count is 0.</p> : null}
+        </section>
+        <section className={styles.card}>
+          <h2>Labelled preview</h2>
+          <p className={styles.muted}>MOCK data, not a count of real games.</p>
+          <div className={styles.links}>
+            <Link href="/live/MOCK?moment=block">Guardian block</Link>
+            <Link href="/live/MOCK?moment=paid">Paid flip</Link>
+            <Link href="/live/MOCK?moment=reveal">Reveal</Link>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
