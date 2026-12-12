@@ -19,7 +19,7 @@ import {
 import { redactText } from "./privacy";
 import { deliverIntents } from "./deliver-intents";
 import { trackShipmasUser } from "./track";
-import { checkRateLimit, handleTrustKeyword, moderateText, rateLimitedText } from "../trust";
+import { checkRateLimit, handleTrustKeyword, isSuppressed, moderateText, rateLimitedText } from "../trust";
 
 export interface ProcessWebhookDependencies {
   db?: DatabaseClient;
@@ -389,6 +389,10 @@ async function processInboundMessage(event: NormalisedMessageEvent, deps: Proces
     } : undefined
   });
   if (consumed) return;
+
+  // Suppressed (opted-out) numbers get total silence until they text START:
+  // no join processing, no reactivation, no replies of any kind.
+  if (await isSuppressed(event.senderHandle, db)) return;
 
   const rate = await checkRateLimit(event.senderHandle, db);
   if (!rate.allowed) {

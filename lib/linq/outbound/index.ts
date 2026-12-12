@@ -12,7 +12,7 @@ import type {
 } from "../../types";
 import { checkOutbound, type GuardianContext } from "../../guardian";
 import { hashText, redactText } from "../privacy";
-import { filterSuppressed } from "../../trust";
+import { filterSuppressed, isSuppressed } from "../../trust";
 
 export { sendSystemText, type SystemTextDependencies, type SystemTextMessage } from "./system";
 
@@ -333,6 +333,18 @@ export async function flushOutbox(options: {
       rateLimited = true;
       break;
     }
+    // Delivery-time suppression check: a player who opted out after the
+    // message was queued must not receive it. DM rows only — group rows are
+    // provider-side fanout and protected by the player being LEFT.
+    const recipient = (await players.listByGame(row.game_id, db)).find(
+      (candidate) => candidate.dm_chat_id === row.chat_id
+    );
+    if (recipient && (await isSuppressed(recipient.handle, db))) {
+      await outbox.markFailed(row.id, db);
+      failed += 1;
+      continue;
+    }
+
     const payload = payloadFromOutbox(row);
     const content: LinqMessageContent = {
       ...(payload.experience ? {} : { parts: payload.parts }),
