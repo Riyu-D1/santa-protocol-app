@@ -403,14 +403,16 @@ export type ScheduledTaskUpdate = DbUpdate<ScheduledTask>;
 // the plaintext handle is never stored for opted-out people.
 export const optOutSchema = z.object({
   handle_hash: z.string().min(1),
+  handle_last4: z.string(),
+  source: z.string().min(1),
   opted_out_at: timestampSchema,
-  reenabled_at: timestampSchema.nullable(),
+  lifted_at: timestampSchema.nullable(),
   created_at: timestampSchema,
   updated_at: timestampSchema
 });
 export type OptOut = z.infer<typeof optOutSchema>;
-export type OptOutInsert = Omit<OptOut, "reenabled_at" | "created_at" | "updated_at"> &
-  Partial<Pick<OptOut, "reenabled_at" | "created_at" | "updated_at">>;
+export type OptOutInsert = Omit<OptOut, "handle_last4" | "source" | "opted_out_at" | "lifted_at" | "created_at" | "updated_at"> &
+  Partial<Pick<OptOut, "handle_last4" | "source" | "opted_out_at" | "lifted_at" | "created_at" | "updated_at">>;
 export type OptOutUpdate = Partial<Omit<OptOut, "handle_hash" | "created_at" | "updated_at">>;
 
 // WS-A: provider send-window pacing row. The unique (scope, key, window_start)

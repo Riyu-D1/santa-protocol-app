@@ -14,9 +14,20 @@ create table if not exists public.opt_outs (
   handle_hash text primary key,
   handle_last4 text not null default '',
   source text not null default 'keyword_stop',
+  opted_out_at timestamptz not null default now(),
   lifted_at timestamptz,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
+
+-- WS-A may already have created the first version of this table. Add the
+-- canonical privacy columns in that case; all are nullable or defaulted, so
+-- existing rows backfill cleanly.
+alter table public.opt_outs add column if not exists handle_last4 text not null default '';
+alter table public.opt_outs add column if not exists source text not null default 'keyword_stop';
+alter table public.opt_outs add column if not exists opted_out_at timestamptz not null default now();
+alter table public.opt_outs add column if not exists lifted_at timestamptz;
+alter table public.opt_outs add column if not exists updated_at timestamptz not null default now();
 
 alter table public.opt_outs enable row level security;
 

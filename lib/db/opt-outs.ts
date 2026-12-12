@@ -15,7 +15,7 @@ async function isOptedOut(handleHash: string, client?: DatabaseClient): Promise<
   const db = client ?? getDatabaseClient();
   const row = await db.selectOneBy("opt_outs", "handle_hash", handleHash);
   if (!row) return false;
-  return (row as { reenabled_at: string | null }).reenabled_at === null;
+  return (row as { lifted_at?: string | null }).lifted_at == null;
 }
 
 async function optOut(handleHash: string, client?: DatabaseClient): Promise<OptOut> {
@@ -23,9 +23,9 @@ async function optOut(handleHash: string, client?: DatabaseClient): Promise<OptO
   const existing = await db.selectOneBy("opt_outs", "handle_hash", handleHash);
   if (existing) {
     const parsed = optOutSchema.parse(existing);
-    if (parsed.reenabled_at !== null) {
+    if (parsed.lifted_at !== null) {
       const updated = await db.updateByColumn("opt_outs", "handle_hash", handleHash, {
-        reenabled_at: null,
+        lifted_at: null,
         opted_out_at: new Date().toISOString()
       });
       return optOutSchema.parse(updated);
@@ -35,7 +35,7 @@ async function optOut(handleHash: string, client?: DatabaseClient): Promise<OptO
   const inserted = await db.insert("opt_outs", {
     handle_hash: handleHash,
     opted_out_at: new Date().toISOString(),
-    reenabled_at: null
+    lifted_at: null
   });
   return optOutSchema.parse(inserted);
 }
@@ -43,7 +43,7 @@ async function optOut(handleHash: string, client?: DatabaseClient): Promise<OptO
 async function optIn(handleHash: string, client?: DatabaseClient): Promise<void> {
   const db = client ?? getDatabaseClient();
   await db.updateByColumn("opt_outs", "handle_hash", handleHash, {
-    reenabled_at: new Date().toISOString()
+    lifted_at: new Date().toISOString()
   });
 }
 
