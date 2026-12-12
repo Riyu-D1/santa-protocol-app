@@ -1,52 +1,51 @@
 # Text commands
 
-Everything in Santa Protocol happens by text message. Commands are case-insensitive, work on every messaging provider, and anything free-form falls back to a plain-language reply — nobody is punished for typing "how does this work?".
+Commands are case-insensitive and ignore leading/trailing punctuation. The core game works as plain text on SMS, RCS and iMessage. Replies use British English, at most two sentences per bubble, at most one emoji from 🎅 🎁 🤫 ✅ 🎄, no markdown, and long replies end with how to get help or leave.
 
-## Joining
-
-| You text | What happens |
-| --- | --- |
-| `JOIN` | Starts a new game and makes you the host. You get a 4-letter code like `ABCD` to share. |
-| `JOIN ABCD` | Joins the game with that code. |
-| `JOIN` (when a friend just invited you) | If you have a pending invite or recently opened the invite link, you join that game instead of starting your own. Otherwise Santa asks: "Start a new game or join a friend's? Reply NEW or the 4-letter code." |
-| `NEW` | Starts a new game — for when you meant to host, not join. |
-
-## Host commands
+## Entry
 
 | You text | What happens |
 | --- | --- |
-| `START` | Closes joining and starts the budget poll once 3 or more players are in. Also happens automatically when everyone has joined. |
-| `STATUS` | Who has joined, whether the poll is open, and what happens next. |
-| `REMIND` | Nudges anyone who has not voted or answered yet. One nudge per person per day at most. |
-| `BUDGET 20` | Sets a custom budget amount instead of the presets. Currency follows the players' country codes. |
-| `DATE 12 Dec` | Sets the exchange date, used for the reminder schedule. |
-| `EXCLUDE Sam & Alex` | Sam and Alex will not draw each other. Use for couples or last year's pairs. |
-| `DEADLINE Friday` | Sets a join deadline. |
-| `CANCEL` | Cancels the game and lets everyone know. Only the host can do this. |
-| `HELP` | Lists these commands in the chat. |
+| `JOIN` | Starts a new game only when you are not already hosting an active game. You become host, receive a six-character code, and are asked your name. |
+| `JOIN <CODE>` | Joins that game when it is `OPEN` and under the player cap. Unknown, finished or closed codes never create a game. |
+| unrecognised text with no active game | One short help reply, rate-limited to one per number per hour. It never creates a game. |
 
-## Player commands
+A number can take part in several games. Direct messages route to the most recently used game unless the text contains a valid code for one of your games; ambiguous commands ask which game once.
 
-| You text | What happens |
+## Anyone
+
+| Command | Meaning |
 | --- | --- |
-| `WISHLIST size M, loves vinyl` | Adds to your wishlist. Your Santa (the person who drew you) sees it; nobody else does. |
-| `ASK my giftee: what size?` | Sends an anonymous question to the person you are buying for, relayed with no names. |
-| `IDEAS` | Fresh gift ideas within budget, based on your giftee's wishlist. |
-| `BOUGHT` | Marks your gift as bought ✅. The host sees progress, never details. |
-| `LEAVE` | Leaves the game. Before the draw this is fine and the game carries on; after the draw Santa warns you someone is counting on you. |
-| `HELP` | What you can do right now, in plain language. |
+| `HELP` | Programme help, message-rate notice, contact and opt-out instructions. |
+| `STOP` | Global opt-out for this number across all games, confirmed with carrier-standard wording. |
+| `START`, `UNSTOP` | Re-enable texts after STOP. |
+| `LEAVE` | Leave the currently routed game only. |
+| `NAME <name>` | Set or change your display name. |
+| `WISH <text>` | Append text to your wishlist. |
+| `WISHES`, `MY LIST` | Show your own wishlist. |
+| `CLEAR WISHES` | Clear your own wishlist. |
+| `PLAYERS`, `WHO` | Show player count and names only. |
+| `STATUS` | Explain the game state and what happens next. |
+| `DELETE ME` | Erase this number's data after leaving active games; opt-out suppression survives as a salted hash. |
 
-## Privacy commands — always honoured, everywhere
+## Host only
 
-| You text | What happens |
+| Command | Meaning |
 | --- | --- |
-| `STOP`, `UNSUBSCRIBE`, `END`, `QUIT`, `CANCEL`, `STOPALL` | We never text you again, from any game. One confirmation, then silence. |
-| `START`, `UNSTOP` | Opts you back in. |
-| `HELP` | Who we are, what this is, and how to stop. |
-| `DELETE ME` | Erases your personal data: number, name, wishlist, messages. You get one confirmation text and that is the last you hear from us. |
+| `BUDGET <amount>` | Set the budget. Explicit symbols/codes override the currency inferred from the host country code. |
+| `DATE <date>` | Set or change the exchange date, confirmed back. |
+| `EXCLUDE <name> <name>`, `COUPLE <name> <name>` | Add a symmetric exclusion using fuzzy name matching; ambiguous matches are refused. |
+| `INCLUDE <name> <name>` | Remove an exclusion. |
+| `KICK <name>` | Remove a player before the draw. |
+| `REMIND` | Nudge players missing a name or wishlist, at most once per 12 hours. |
+| `DRAW`, `GO`, `START THE DRAW`, `go ahead`, `let's go`, `we're ready` | Validate the game and perform the draw. |
+| `REOPEN` | Reopen only before any giver has been told their assignment. |
+| `CANCEL` then `YES` | Cancel within ten minutes of confirmation. |
+| `RENAME GAME <name>` | Rename the game. |
+| `CLOSE` | Mark the game finished after the exchange. |
 
-## Tone rules the app follows
+Host `DRAW` validation refuses fewer than three named players, unnamed players, or impossible exclusions and replies with what is missing. Guests attempting host-only commands receive a polite refusal.
 
-- Messages read like a friendly person texting, not a robot: short, warm, no jargon.
-- The first message anyone ever gets says who we are and ends with "Reply STOP to opt out".
-- The group never sees matches, wishlists or votes-by-name. Only first names are ever shown, on the live board too.
+## Free text
+
+Free text is handled in this order: deterministic synonym/fuzzy table; optional constrained AI intent classification returning fixed JSON only; wishlist text when a wishlist prompt is open; otherwise role-specific short help. Unmatched phrases are logged redacted, never with phone numbers.
