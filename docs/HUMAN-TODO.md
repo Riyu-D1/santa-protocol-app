@@ -1,0 +1,11 @@
+# Human launch tasks
+
+- [ ] Apply migrations to production Supabase | why: Devin is forbidden from production migration/data access | how: backup the project, apply files in `supabase/migrations/` in filename order with Supabase CLI or SQL, then run the verification queries in `docs/MIGRATION-PLAN.md` | blocked feature: production launch
+- [ ] Set production env vars in Vercel | why: secrets/accounts are human-owned | how: copy names from `.env.example`, create real values in Vercel/Supabase/provider dashboards | blocked feature: production launch
+- [ ] Re-point or verify provider webhooks | why: production endpoint ownership and signing secrets | how: register `/api/webhooks/linq` and/or `/api/webhooks/twilio`, keep `/api/linq/webhook` temporarily as alias | blocked feature: real inbound texts
+- [ ] Create/register production sender numbers | why: accounts and legal registration cannot be done by Devin | how: complete US A2P 10DLC or applicable UK/international sender registration, then configure provider credentials | blocked feature: real SMS delivery
+- [ ] Enable a 1-minute scheduler | why: hobby cron is too slow for timely jobs | how: enable frequent Vercel cron or point an external scheduler at `GET /api/jobs/run` with `Authorization: Bearer $CRON_SECRET` | blocked feature: timely nudges/retention/backoff
+- [ ] Fill operator contact/legal placeholders | why: legal identity/contact is not known | how: set `NEXT_PUBLIC_CONTACT_EMAIL` and review `/privacy` and `/terms` with counsel | blocked feature: compliant public launch
+- [ ] Test on real devices | why: SMS link behaviour and provider delivery need physical-device validation | how: test host/guest/draw/STOP/HELP/DELETE ME on two iPhones and one Android using a controlled test number | blocked feature: launch confidence
+- [ ] Decide whether old demo routes remain in production builds | why: owner decision | how: keep disabled, gate with `DEMO_MODE` + `ADMIN_TOKEN`, or delete after review | blocked feature: none
+- [ ] Review and merge the draft `public-v1 -> main` PR after 20 December | why: hackathon judging freeze and explicit owner control | how: review migration/behaviour notes, merge manually when ready | blocked feature: production replacement
