@@ -566,4 +566,70 @@ describe("[MOCK] POST /api/linq/webhook processing", () => {
     void player;
   });
 
+  it("a suppressed number gets total silence until START, even for JOIN", async () => {
+    const db = new MockMemoryDatabaseClient();
+    await games.create({ code: "TEST", name: "MOCK webhook game", state: "OPEN" }, db);
+    const { addSuppression, removeSuppression } = await import("../trust");
+    await addSuppression("+15550000001", "keyword_stop", db);
+    const payload = inboundJoinPayload("evt-suppressed-join");
+    const rawBody = JSON.stringify(payload);
+    const outboundSend = vi.fn(async () => ({ status: "sent" as const }));
+    const systemTextSend = vi.fn(async () => ({ messageId: "sys" }));
+    const conductor = vi.fn(async () => undefined);
+
+    const result = await handleLinqWebhook(rawBody, signedHeaders(rawBody, "evt-suppressed-join"), {
+      secret,
+      db,
+      processInline: true,
+      track: vi.fn(),
+      outboundSend,
+      systemTextSend,
+      conductor
+    });
+
+    expect(result.status).toBe(200);
+    expect(outboundSend).not.toHaveBeenCalled();
+    expect(systemTextSend).not.toHaveBeenCalled();
+    expect(conductor).not.toHaveBeenCalled();
+    expect(db.rows("players")).toHaveLength(0);
+    void removeSuppression;
+  });
+
+  it("flushOutbox drops a queued DM when the recipient opted out after queueing", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create({ code: "TEST", name: "MOCK webhook game", state: "OPEN" }, db);
+    await players.create(
+      {
+        game_id: game.id,
+        handle: "+15550000001",
+        display_name: "Mock Player",
+        dm_chat_id: "dm-chat-1",
+        state: "CONSENTED",
+        joined_via: "manual"
+      },
+      db
+    );
+    const { addSuppression } = await import("../trust");
+    const { outbox } = await import("../db");
+    await outbox.enqueue(
+      {
+        game_id: game.id,
+        chat_id: "dm-chat-1",
+        payload_json: { parts: [{ type: "text", value: "queued before opt-out" }], agent: "conductor" },
+        idempotency_key: "test-flush-suppression",
+        not_before: new Date(Date.now() - 1000).toISOString()
+      },
+      db
+    );
+    await addSuppression("+15550000001", "keyword_stop", db);
+    const { flushOutbox } = await import("./outbound");
+    const linqSend = vi.fn(async () => ({ messageId: "should-never-send" }));
+
+    const result = await flushOutbox({ db, linq: { sendMessage: linqSend }, limit: 5 });
+
+    expect(linqSend).not.toHaveBeenCalled();
+    expect(result.sent).toBe(0);
+    expect(db.rows("outbox")[0]?.status).toBe("failed");
+  });
+
 });

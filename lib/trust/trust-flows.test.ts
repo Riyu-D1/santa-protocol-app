@@ -181,3 +181,19 @@ describe("handleTrustKeyword", () => {
     expect(consumed).toBe(false);
   });
 });
+
+describe("repeat deletion cycles", () => {
+  it("a second join-and-delete in the same game never collides tombstones", async () => {
+    const db = createFakeDb();
+    seedGame(db);
+    await erasePersonalDataByPhone(phone, db);
+    // Player opts back in and rejoins the same game: new row, same raw handle.
+    const rows = db.tables.get("players") ?? [];
+    rows.push({ id: "p2", game_id: "game-1", handle: phone, display_name: "Sam", dm_chat_id: "chat-9", state: "CONSENTED" });
+    const result = await erasePersonalDataByPhone(phone, db);
+    expect(result.playersErased).toBe(1);
+    const handles = (db.tables.get("players") ?? []).map((row) => row.handle);
+    expect(new Set(handles).size).toBe(handles.length);
+    expect(handles.every((handle) => String(handle).startsWith("deleted:"))).toBe(true);
+  });
+});
