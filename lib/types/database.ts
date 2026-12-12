@@ -13,7 +13,9 @@ import {
   paymentStatusSchema,
   playerStateSchema,
   pollPurposeSchema,
+  inboundJobStatusSchema,
   jobStatusSchema,
+  scheduledTaskStatusSchema,
   webhookEventStatusSchema,
   wishSourceSchema
 } from "./enums";
@@ -47,6 +49,12 @@ export const gameSchema = z.object({
   is_demo: z.boolean(),
   ref_code: z.string().min(1),
   referred_by_game_id: uuidSchema.nullable(),
+  host_handle: z.preprocess((value) => value ?? null, z.string().nullable()),
+  version: z.preprocess((value) => value ?? 1, z.number().int().nonnegative()),
+  finished_at: z.preprocess((value) => value ?? null, timestampSchema.nullable()),
+  cancelled_at: z.preprocess((value) => value ?? null, timestampSchema.nullable()),
+  viewer_token_hash: z.preprocess((value) => value ?? null, z.string().nullable()),
+  purged_at: z.preprocess((value) => value ?? null, timestampSchema.nullable()),
   created_at: timestampSchema,
   updated_at: timestampSchema
 });
@@ -65,6 +73,12 @@ export type GameInsert = DbInsert<
   | "is_demo"
   | "ref_code"
   | "referred_by_game_id"
+  | "host_handle"
+  | "version"
+  | "finished_at"
+  | "cancelled_at"
+  | "viewer_token_hash"
+  | "purged_at"
 >;
 export type GameUpdate = DbUpdate<Game>;
 
@@ -78,13 +92,15 @@ export const playerSchema = z.object({
   consented_at: timestampSchema.nullable(),
   is_outside_user: z.boolean(),
   joined_via: joinedViaSchema,
+  handle_normalised: z.preprocess((value) => value ?? null, z.string().nullable()),
+  name_set_at: z.preprocess((value) => value ?? null, timestampSchema.nullable()),
   created_at: timestampSchema,
   updated_at: timestampSchema
 });
 export type Player = z.infer<typeof playerSchema>;
 export type PlayerInsert = DbInsert<
   Player,
-  "dm_chat_id" | "state" | "consented_at" | "is_outside_user"
+  "dm_chat_id" | "state" | "consented_at" | "is_outside_user" | "handle_normalised" | "name_set_at"
 >;
 export type PlayerUpdate = DbUpdate<Player>;
 
@@ -274,11 +290,18 @@ export const outboxSchema = z.object({
   status: outboxStatusSchema,
   attempts: z.number().int().nonnegative(),
   idempotency_key: z.string().min(1),
+  next_attempt_at: z.preprocess((value) => value ?? null, timestampSchema.nullable()),
+  claimed_at: z.preprocess((value) => value ?? null, timestampSchema.nullable()),
+  provider: z.preprocess((value) => value ?? null, z.string().nullable()),
+  recipient_hash: z.preprocess((value) => value ?? null, z.string().nullable()),
   created_at: timestampSchema,
   updated_at: timestampSchema
 });
 export type OutboxMessage = z.infer<typeof outboxSchema>;
-export type OutboxMessageInsert = DbInsert<OutboxMessage, "not_before" | "status" | "attempts">;
+export type OutboxMessageInsert = DbInsert<
+  OutboxMessage,
+  "not_before" | "status" | "attempts" | "next_attempt_at" | "claimed_at" | "provider" | "recipient_hash"
+>;
 export type OutboxMessageUpdate = DbUpdate<OutboxMessage>;
 
 export const agentRunSchema = z.object({
@@ -333,7 +356,84 @@ export type Job = z.infer<typeof jobSchema>;
 export type JobInsert = DbInsert<Job, "run_at" | "status" | "attempts" | "max_attempts" | "last_error" | "payload_json">;
 export type JobUpdate = DbUpdate<Job>;
 
+// WS-A: durable inbound webhook job. The webhook stores the payload and
+// returns 200 fast; processors claim queued jobs by dedupe-safe conditional
+// updates, so replays and double delivery are harmless.
+export const inboundJobSchema = z.object({
+  id: uuidSchema,
+  provider: z.string().min(1),
+  game_id: uuidSchema.nullable(),
+  payload_json: jsonObjectSchema,
+  status: inboundJobStatusSchema,
+  attempts: z.number().int().nonnegative(),
+  run_at: timestampSchema,
+  dedupe_key: z.string().min(1),
+  last_error: z.string().nullable(),
+  created_at: timestampSchema,
+  updated_at: timestampSchema
+});
+export type InboundJob = z.infer<typeof inboundJobSchema>;
+export type InboundJobInsert = DbInsert<InboundJob, "game_id" | "status" | "attempts" | "last_error">;
+export type InboundJobUpdate = DbUpdate<InboundJob>;
+
+// WS-A: scheduled wake-up task. Anything that must happen later (draw,
+// join deadline, retention purge) exists as a row, so a crashed or cold
+// serverless instance never loses the future.
+export const scheduledTaskSchema = z.object({
+  id: uuidSchema,
+  game_id: uuidSchema.nullable(),
+  kind: z.string().min(1),
+  payload_json: jsonObjectSchema,
+  run_at: timestampSchema,
+  status: scheduledTaskStatusSchema,
+  attempts: z.number().int().nonnegative(),
+  dedupe_key: z.string().nullable(),
+  last_error: z.string().nullable(),
+  created_at: timestampSchema,
+  updated_at: timestampSchema
+});
+export type ScheduledTask = z.infer<typeof scheduledTaskSchema>;
+export type ScheduledTaskInsert = DbInsert<
+  ScheduledTask,
+  "game_id" | "status" | "attempts" | "dedupe_key" | "last_error"
+>;
+export type ScheduledTaskUpdate = DbUpdate<ScheduledTask>;
+
+// WS-A: STOP/do-not-contact list, keyed by a salted SHA-256 of the handle so
+// the plaintext handle is never stored for opted-out people.
+export const optOutSchema = z.object({
+  handle_hash: z.string().min(1),
+  opted_out_at: timestampSchema,
+  reenabled_at: timestampSchema.nullable(),
+  created_at: timestampSchema,
+  updated_at: timestampSchema
+});
+export type OptOut = z.infer<typeof optOutSchema>;
+export type OptOutInsert = Omit<OptOut, "reenabled_at" | "created_at" | "updated_at"> &
+  Partial<Pick<OptOut, "reenabled_at" | "created_at" | "updated_at">>;
+export type OptOutUpdate = Partial<Omit<OptOut, "handle_hash" | "created_at" | "updated_at">>;
+
+// WS-A: provider send-window pacing row. The unique (scope, key, window_start)
+// triple plus conditional increments make rate limiting correct across
+// concurrent serverless instances.
+export const sendWindowSchema = z.object({
+  id: uuidSchema,
+  scope: z.string().min(1),
+  key: z.string().min(1),
+  window_start: timestampSchema,
+  count: z.number().int().nonnegative(),
+  created_at: timestampSchema,
+  updated_at: timestampSchema
+});
+export type SendWindow = z.infer<typeof sendWindowSchema>;
+export type SendWindowInsert = DbInsert<SendWindow, "count">;
+export type SendWindowUpdate = DbUpdate<SendWindow>;
+
 export interface DatabaseTables {
+  inbound_jobs: InboundJob;
+  scheduled_tasks: ScheduledTask;
+  opt_outs: OptOut;
+  send_windows: SendWindow;
   jobs: Job;
   games: Game;
   players: Player;

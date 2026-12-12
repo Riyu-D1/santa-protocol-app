@@ -3,12 +3,12 @@ import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { requireEnv } from "../config/env";
 
-export type DbFilterOperator = "eq" | "lt" | "lte" | "gt" | "gte" | "not_null" | "is_null";
+export type DbFilterOperator = "eq" | "lt" | "lte" | "gt" | "gte" | "not_null" | "is_null" | "neq" | "in";
 
 export interface DbFilter {
   column: string;
   operator: DbFilterOperator;
-  value: string | number | boolean | null;
+  value: string | number | boolean | null | Array<string | number>;
 }
 
 export interface SelectManyOptions {
@@ -34,14 +34,18 @@ export interface DatabaseClient {
     patch: object
   ): Promise<unknown | null>;
   /**
-   * Compare-and-set update: applies the patch only to rows matching every filter
-   * and returns the number of rows updated. Two concurrent writers cannot both
-   * succeed when the filters include the pre-state, which is how cross-instance
-   * state machine transitions and job claims stay safe without advisory locks.
-   * Optional because some in-memory test clients predate it; use casUpdate()
-   * which emulates it for those.
+   * Compare-and-set update: applies the patch only to rows matching every
+   * filter and returns the number of rows updated. This is the conditional
+   * update primitive behind state transitions (`WHERE id=? AND state=?`) and
+   * optimistic concurrency (`AND version=?`), so two concurrent writers can
+   * never both commit the same transition. Optional on the interface because
+   * some legacy in-memory test clients predate it; the production client and
+   * the FakeDatabaseClient always implement it, and casUpdate() emulates it
+   * for single-threaded test clients.
    */
   updateWhere?(table: string, patch: object, filters: DbFilter[]): Promise<number>;
+  /** Call a Postgres RPC function (e.g. acquire_game_lock, run_retention). */
+  rpc?(fn: string, args?: Record<string, unknown>): Promise<unknown>;
   count(table: string, filters?: DbFilter[]): Promise<number>;
 }
 
@@ -52,6 +56,9 @@ interface FilterExecutor {
   lte(column: string, value: unknown): FilterExecutor;
   gt(column: string, value: unknown): FilterExecutor;
   gte(column: string, value: unknown): FilterExecutor;
+  neq(column: string, value: unknown): FilterExecutor;
+  is(column: string, value: unknown): FilterExecutor;
+  in(column: string, values: unknown[]): FilterExecutor;
   not(column: string, operator: string, value: unknown): FilterExecutor;
 }
 
@@ -64,7 +71,11 @@ function applyFilters<Query>(query: Query, filters: DbFilter[] = []): Query {
         ? next.not(filter.column, "is", null)
         : filter.operator === "is_null"
           ? next.is(filter.column, null)
-          : next[filter.operator](filter.column, filter.value);
+          : filter.operator === "neq"
+            ? next.neq(filter.column, filter.value)
+            : filter.operator === "in"
+              ? next.in(filter.column, Array.isArray(filter.value) ? filter.value : [filter.value])
+              : next[filter.operator](filter.column, filter.value);
   }
 
   return next as unknown as Query;
@@ -144,6 +155,12 @@ export class SupabaseDatabaseClient implements DatabaseClient {
     return Array.isArray(data) ? data.length : 0;
   }
 
+  async rpc(fn: string, args: Record<string, unknown> = {}): Promise<unknown> {
+    const { data, error } = await this.supabase.rpc(fn, args);
+    if (error) throw error;
+    return data;
+  }
+
   async count(table: string, filters: DbFilter[] = []): Promise<number> {
     let query = this.supabase.from(table).select("*", { count: "exact", head: true });
     query = applyFilters(query, filters);
@@ -169,4 +186,21 @@ let cachedClient: DatabaseClient | undefined;
 export function getDatabaseClient(): DatabaseClient {
   cachedClient ??= createServiceDatabaseClient();
   return cachedClient;
+}
+
+/**
+ * Atomic job-style claim helper: flips rows matching `filters` in one
+ * conditional update and returns how many were claimed. Exactly one of any
+ * number of concurrent claimants wins a given row, which is the
+ * `FOR UPDATE SKIP LOCKED` equivalent available through PostgREST. Falls back
+ * to casUpdate's emulation for legacy single-threaded test clients.
+ */
+export async function claimRows(
+  db: DatabaseClient,
+  table: string,
+  patch: object,
+  filters: DbFilter[]
+): Promise<number> {
+  const { casUpdate } = await import("./cas");
+  return casUpdate(table, patch, filters, db);
 }

@@ -12,7 +12,7 @@ export interface TableHelper<Row extends { id: string }, Insert, Update> {
 
 export function createTableHelper<Row extends { id: string }, Insert, Update>(
   table: string,
-  schema: z.ZodType<Row>
+  schema: z.ZodType<Row, z.ZodTypeDef, unknown>
 ): TableHelper<Row, Insert, Update> {
   const dbOrDefault = (client?: DatabaseClient) => client ?? getDatabaseClient();
   const parseRows = (rows: unknown[]) => rows.map((row) => schema.parse(row));
