@@ -1,13 +1,44 @@
-export default function HomePage() {
+import QRCode from "qrcode";
+import { LandingView } from "./(site)/landing-view";
+import { loadLiveCounts, loadOpenGameCode } from "./(site)/counts";
+import { loadReferralName, readRequestOrigin } from "./(site)/referral";
+import { buildSmsHref, maskPhone, readJoinNumber } from "./(site)/sms";
+
+export const dynamic = "force-dynamic";
+
+async function qrDataUrl(text: string): Promise<string | null> {
+  try {
+    return await QRCode.toDataURL(text, {
+      margin: 1,
+      width: 256,
+      errorCorrectionLevel: "M",
+      color: { dark: "#111111", light: "#ffffff" }
+    });
+  } catch {
+    return null;
+  }
+}
+
+export default async function HomePage({
+  searchParams
+}: {
+  searchParams: Promise<{ ref?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const ref = typeof params.ref === "string" ? params.ref : undefined;
+  const [counts, gameCode, origin] = await Promise.all([loadLiveCounts(), loadOpenGameCode(), readRequestOrigin()]);
+  const referralName = await loadReferralName(ref, origin);
+  const joinNumber = readJoinNumber(process.env.NEXT_PUBLIC_JOIN_NUMBER);
+  const smsHref = joinNumber ? buildSmsHref(joinNumber, gameCode) : null;
+
   return (
-    <main className="flex min-h-screen items-center justify-center bg-snow px-6 text-ink">
-      <section className="max-w-2xl text-center">
-        <p className="font-mono text-xs uppercase tracking-[0.3em] text-red-signal">Santa Protocol</p>
-        <h1 className="mt-4 text-4xl font-semibold tracking-tight">Scaffold in progress</h1>
-        <p className="mt-4 text-base leading-7 text-neutral-600">
-          Multi-agent Secret Santa in iMessage. The landing page arrives from W5 in a later PR.
-        </p>
-      </section>
-    </main>
+    <LandingView
+      smsHref={smsHref}
+      qrDataUrl={smsHref ? await qrDataUrl(smsHref) : null}
+      maskedNumber={joinNumber ? maskPhone(joinNumber) : null}
+      gameCode={gameCode}
+      counts={counts}
+      referralName={referralName}
+    />
   );
 }

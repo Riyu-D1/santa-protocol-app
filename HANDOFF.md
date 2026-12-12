@@ -30,6 +30,13 @@ Shared UUID-table helpers exported from `lib/db/` have `create`, `createMany`, `
 
 - `app/page.tsx` is only the W0 placeholder and is explicitly yours to replace.
 - Folder placeholders exist for the web surfaces owned by W5.
+- Landing (`b/w5-landing`) replaces that placeholder. Shared tokens and fonts are in `app/globals.css`, `tailwind.config.ts` and `app/layout.tsx`: Doto, Geist, Geist Mono. Dark dashboard colours are `night`, `night-card`, `night-line`, `grey-light` and `ok`. Add `theme-night` on a dashboard shell for `color-scheme: dark`.
+- Live game and player counts call `count` on `games` and `players`. A failed or unconfigured read shows `0` plus the label `Unread`, so the page does not invent a total. The sms body uses the newest `OPEN` game code. With no open game the body is `JOIN`.
+- `sms:` shape, shared by the pill and the QR: `sms:<E.164>?&body=<urlencoded JOIN [code]>`. Android reads `?body=`; iOS reads `&body=`; `?&body=` is the one-link compromise. Not verified on a physical iPhone or Android in this session.
+- The join number is `NEXT_PUBLIC_JOIN_NUMBER` only, masked on screen. It is not read from the join-info route.
+- Share hook: `/?ref=<ref_code>` calls `GET /api/join-info?ref=`. Show the line only for JSON `{ "found": true, "gameName": "<game name>" }` (`game.name` is also accepted when `found` is true). A missing route, non-JSON body, or `found: false` keeps the normal landing and does not echo the ref. This window did not add `app/api/join-info/route.ts` (another W5 window owns that folder). `app/api/join-info/index.ts` is not a route, so the lookup 404s until `route.ts` exists.
+- The phone on the landing page is an illustrated thread labelled `MOCK`. It is not a live chat and it names no pairs.
+- OG image is `app/opengraph-image.tsx` (dark card, Doto wordmark). The face file is `app/(site)/fonts/Doto-500.ttf` under the SIL Open Font License (`app/(site)/fonts/OFL.txt`).
 
 ## Deployment
 
