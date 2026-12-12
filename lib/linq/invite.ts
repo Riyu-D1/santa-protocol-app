@@ -1,4 +1,4 @@
-const GAME_CODE = /^[A-Za-z0-9]{2,16}$/;
+const GAME_CODE = /^[A-Za-z0-9-]{2,16}$/;
 const E164 = /^\+[1-9]\d{1,14}$/;
 
 function envValue(name: string): string | undefined {

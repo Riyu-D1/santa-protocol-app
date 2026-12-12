@@ -47,7 +47,8 @@ describe("buildJoinSmsHref", () => {
 describe("normaliseGameCode and maskPhone", () => {
   it("canonicalises valid game codes", () => {
     expect(normaliseGameCode(" ab12 ")).toBe("AB12");
-    expect(normaliseGameCode("ab-12")).toBeNull();
+    expect(normaliseGameCode("ab-12")).toBe("AB-12");
+    expect(normaliseGameCode("ab_12")).toBeNull();
   });
 
   it("masks the middle of a phone number", () => {

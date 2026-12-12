@@ -73,7 +73,7 @@ test("contact card downloads as a vCard from the running app", async ({ page }) 
 });
 
 test("malformed invite codes show the friendly not-found page", async ({ page }) => {
-  const response = await page.goto("/j/bad-code");
+  const response = await page.goto("/j/bad_code");
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "Game not found" })).toBeVisible();
   await expect(page.getByText("Santa cannot find a game with that code.")).toBeVisible();
