@@ -3,12 +3,15 @@ import { LandingPhoneMock } from "@/components/landing-phone-mock";
 import Image from "next/image";
 import Link from "next/link";
 import { elves, steps } from "./agents";
+import { formatCount } from "./counts";
 
 export type LandingViewProps = {
   smsHref: string | null;
   qrDataUrl: string | null;
   maskedNumber: string | null;
+  joinNumber: string | null;
   referralName: string | null;
+  counts: { games: number; players: number; read: boolean };
 };
 
 const flakes = [
@@ -29,36 +32,31 @@ const flakes = [
 const faqs = [
   {
     question: "Do I need an app or an account?",
-    answer:
-      "No. Everything happens in your normal text messages. If you can send a text, you can play."
+    answer: "No. Everything happens in your ordinary text messages. If you can send a text, you can play."
   },
   {
     question: "Does everyone need the same kind of phone?",
-    answer:
-      "No. Santa Protocol works over ordinary SMS and iMessage, so mixed groups are fine."
+    answer: "No. Santa Protocol works over SMS, RCS and iMessage, so mixed groups of iPhones and Androids are fine."
   },
   {
     question: "Who can see my wishlist and my answers?",
-    answer:
-      "Only you and Santa. Answers are collected in your private messages and never posted to the group."
+    answer: "Only you and the person who drew you. Answers are collected in your private messages and never posted to the group."
   },
   {
     question: "Who sees who drew whom?",
-    answer:
-      "Nobody but the person drawing. Matches are sent privately and never shown in the group or on the live board."
+    answer: "Nobody but the person buying. Matches are sent privately and never shown in the group or on the live board."
   },
   {
     question: "What if I need to drop out?",
-    answer:
-      "Text LEAVE any time before the draw and the game carries on without you. After the draw, tell your host."
+    answer: "Text LEAVE any time before the names are drawn and the game carries on without you. After the draw, tell your host."
   },
   {
     question: "How do I stop the messages?",
-    answer: "Reply STOP to any message and we will never text you again. Reply START to opt back in."
+    answer: "Reply STOP to any message and we will not text you again. Reply START to opt back in, or DELETE ME to erase your details."
   }
 ] as const;
 
-export function LandingView({ smsHref, qrDataUrl, maskedNumber, referralName }: LandingViewProps) {
+export function LandingView({ smsHref, qrDataUrl, maskedNumber, joinNumber, referralName, counts }: LandingViewProps) {
   return (
     <>
       <a
@@ -98,12 +96,13 @@ export function LandingView({ smsHref, qrDataUrl, maskedNumber, referralName }: 
                 </span>
               </h1>
               <p className="mt-6 max-w-xl text-pretty text-lg leading-7 text-ink md:text-xl">
-                Secret Santa run entirely by text message. No app, no sign-up, no passwords.
+                Secret Santa run entirely by text message. Works on iPhone and Android — no app, no sign-up, no passwords.
               </p>
               <LandingJoin
                 smsHref={smsHref}
                 qrDataUrl={qrDataUrl}
                 maskedNumber={maskedNumber}
+                joinNumber={joinNumber}
                 referralName={referralName}
               />
             </div>
@@ -180,21 +179,40 @@ export function LandingView({ smsHref, qrDataUrl, maskedNumber, referralName }: 
                 </div>
               ))}
             </dl>
+            {counts.read ? (
+              <p data-testid="live-counts" className="mt-12 border-t border-line pt-4 text-base leading-6 text-grey">
+                <span className="font-doto text-xl font-medium tabular-nums text-ink">{formatCount(counts.games)}</span>{" "}
+                games run so far,{" "}
+                <span className="font-doto text-xl font-medium tabular-nums text-ink">{formatCount(counts.players)}</span>{" "}
+                players texted in.
+              </p>
+            ) : null}
           </div>
         </section>
       </main>
       <footer className="border-t border-line bg-snow">
         <div className="mx-auto flex max-w-page flex-col gap-4 px-5 py-8 text-base leading-6 text-grey md:flex-row md:flex-wrap md:items-center md:justify-between md:px-10">
           <p>Secret Santa, sorted over text message.</p>
-          <a
-            href="https://github.com/Riyu-D1/santa-protocol-app"
-            className="landing-link underline decoration-line underline-offset-4"
-          >
-            GitHub
-          </a>
-          <Link href="/live" className="landing-link underline decoration-line underline-offset-4">
-            Live board
-          </Link>
+          <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <Link href="/how-it-works" className="landing-link underline decoration-line underline-offset-4">
+              How it works
+            </Link>
+            <Link href="/privacy" className="landing-link underline decoration-line underline-offset-4">
+              Privacy
+            </Link>
+            <Link href="/terms" className="landing-link underline decoration-line underline-offset-4">
+              Terms
+            </Link>
+            <Link href="/live" className="landing-link underline decoration-line underline-offset-4">
+              Live board
+            </Link>
+            <a
+              href="https://github.com/Riyu-D1/santa-protocol-app"
+              className="landing-link underline decoration-line underline-offset-4"
+            >
+              GitHub
+            </a>
+          </nav>
         </div>
       </footer>
     </>

@@ -60,9 +60,9 @@ describe("readInviteGame", () => {
 });
 
 describe("canJoinGame", () => {
-  it("allows joins until the game locks", () => {
+  it("allows joins only while the game is OPEN (new lifecycle: no late joiners)", () => {
     expect(canJoinGame("OPEN")).toBe(true);
-    expect(canJoinGame("POLLING")).toBe(true);
+    expect(canJoinGame("POLLING")).toBe(false);
     expect(canJoinGame("DRAFT")).toBe(false);
     expect(canJoinGame("LOCKED")).toBe(false);
     expect(canJoinGame("CLOSED")).toBe(false);

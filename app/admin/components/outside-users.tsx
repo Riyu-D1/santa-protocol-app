@@ -32,7 +32,7 @@ export function OutsideUsers({
               <p className={styles.copy}>{player.displayName}</p>
               <p className={styles.handle}>{player.handleMask}</p>
               <p className={styles.meta}>
-                {player.gameName} · {player.gameCode} · {player.joinedOn}
+                {player.joinedOn}
               </p>
             </div>
             <form action="/admin/session" method="post">

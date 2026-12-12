@@ -33,6 +33,8 @@ export function unavailableJoinInfo(): JoinInfo {
 }
 
 export async function readJoinInfo(ref: string | null, client?: DatabaseClient): Promise<JoinInfo> {
+  // Privacy lockdown: this route never returns another person's game code.
+  // The referral lookup only resolves a code the caller already knows.
   let referral: { gameName: string } | null = null;
   if (ref && REF_PATTERN.test(ref)) {
     const game = await games.getByRefCode(ref, client);

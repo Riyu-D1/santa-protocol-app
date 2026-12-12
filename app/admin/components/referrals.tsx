@@ -29,7 +29,6 @@ export function Referrals({
         {games?.map((game) => (
           <li key={game.id} className={styles.referral}>
             <span>{game.name}</span>
-            <span>{game.code}</span>
           </li>
         ))}
       </ul>

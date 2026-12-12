@@ -25,7 +25,6 @@ export function GuardianStrip({
         Blocked
       </motion.p>
       <p className={styles.rule}>{block.ruleId}</p>
-      <p>{block.redactedText}</p>
       <p className={styles.muted}>{block.reason}</p>
       <p className={styles.counter}>Leaks blocked: {padCount(leaksBlocked)}</p>
     </section>

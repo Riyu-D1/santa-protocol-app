@@ -71,6 +71,7 @@ describe("readJoinInfo", () => {
   it("returns the game name only for a known ref", async () => {
     const body = await readJoinInfo("ref-flat-four", client([game()]));
     expect(body.referral).toEqual({ gameName: "Flat four" });
+    // Privacy lockdown: never returns another person's open game code.
     expect(body.openGameCode).toBeNull();
     expect(Object.keys(body.referral ?? {})).toEqual(["gameName"]);
     const json = JSON.stringify(body);

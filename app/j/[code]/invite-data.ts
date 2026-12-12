@@ -18,7 +18,9 @@ export type InviteGameResult =
   | { status: "unavailable" };
 
 export function canJoinGame(state: GameState): boolean {
-  return state === "OPEN" || state === "POLLING";
+  // New lifecycle: joining is only ever possible while the game is OPEN.
+  // Legacy POLLING/LOCKED states are pre-draw but closed to late joiners.
+  return state === "OPEN";
 }
 
 function decodeRouteParam(value: string): string {

@@ -20,6 +20,7 @@ export interface AdminFlash {
 
 const ERRORS: Record<string, string> = {
   denied: "That token does not match.",
+  "rate-limited": "Too many attempts. Try again in fifteen minutes.",
   locked: "The admin session is missing.",
   "demo-off": "Demo mode is off.",
   "not-demo": "That game is not a demo game.",

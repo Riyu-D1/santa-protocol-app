@@ -1,31 +1,45 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { mockPublicView, mockRecords } from "./mock-fixture";
 import { assertPublicSafe, emptyReferrals, toPublicView } from "./public-view";
 import { mockPaymentRequestId } from "@/lib/agents/treasurer/view";
 
 const referrals = { ...emptyReferrals, source: "database" as const };
 
-describe("public live view", () => {
-  it("masks phones and hides pairs before reveal", () => {
+afterEach(() => {
+  delete process.env.FEATURE_POT_PAYMENTS;
+});
+
+describe("public live view privacy lockdown", () => {
+  it("never shows handles, masked handles, player UUIDs or pairs before FINISHED", () => {
     const view = mockPublicView("block", referrals);
     assertPublicSafe(view);
     expect(view.mock).toBe(true);
     expect(view.revealed).toBe(false);
     expect(view.pairs).toBeNull();
     expect(view.assignmentCount).toBe(3);
-    expect(view.blocks[0]?.ruleId).toBe("G1");
-    expect(view.leaksBlocked).toBe(1);
     const json = JSON.stringify(view);
     expect(json).not.toContain("+447700900111");
+    expect(json).not.toContain("••••"); // no masked handles either
     expect(json).not.toContain("checkout");
     expect(json).not.toContain("giver_id");
-    expect(json).toContain("+44 •••• •• 111");
+    expect(json).not.toContain("00000000-0000-4000-8000-000000000002"); // Ada's player UUID
     expect(json).not.toContain("gives to");
     expect(view.players.map((player) => player.label)).toEqual(["Ada", "Ben", "Chi"]);
+    expect(view.players.every((player) => /^p\d+$/.test(player.id))).toBe(true);
     expect(view.workshop.map((event) => event.kind)).toContain("draw");
-    expect(view.workshop.map((event) => event.kind)).toContain("search");
-    expect(JSON.stringify(view.workshop)).not.toContain("gives to");
-    expect(JSON.stringify(view.workshop)).not.toContain("+447700900111");
+  });
+
+  it("never leaks DM text or AI output text into the feed", () => {
+    const records = mockRecords("board", referrals);
+    const view = toPublicView(records);
+    const actions = view.feed.map((item) => item.action);
+    // Fixed category labels only.
+    for (const action of actions) {
+      expect(["Message relayed", "Message screened", "Step completed", "Hit a snag"]).toContain(action);
+    }
+    const json = JSON.stringify(view.feed);
+    expect(json).not.toContain("vision=");
+    expect(json).not.toContain("body_redacted");
   });
 
   it("drops workshop rows that name a pair or a phone", () => {
@@ -69,9 +83,17 @@ describe("public live view", () => {
     ]);
   });
 
-  it("shows pairs only after reveal", () => {
-    const hidden = toPublicView(mockRecords("board", referrals));
-    expect(hidden.pairs).toBeNull();
+  it("keeps pairs hidden on a finished game until the host toggles SHOW PAIRS", () => {
+    const records = mockRecords("reveal", referrals);
+    const withoutToggle = toPublicView({
+      ...records,
+      game: { ...records.game, show_pairs: false } as typeof records.game
+    });
+    expect(withoutToggle.pairs).toBeNull();
+    expect(withoutToggle.revealed).toBe(false);
+  });
+
+  it("shows first-name pairs after FINISHED with the host toggle on", () => {
     const revealed = mockPublicView("reveal", referrals);
     assertPublicSafe(revealed);
     expect(revealed.revealed).toBe(true);
@@ -82,29 +104,35 @@ describe("public live view", () => {
     ]);
   });
 
-  it("labels demo payments as mock without inventing a referral count", () => {
+  it("hides the pot payments entirely unless the experimental flag is on", () => {
     const view = mockPublicView("paid", referrals);
-    expect(view.payments.some((payment) => payment.status === "succeeded" && payment.mock)).toBe(true);
-    expect(view.referrals).toEqual(referrals);
+    expect(view.payments).toEqual([]);
+
+    process.env.FEATURE_POT_PAYMENTS = "true";
+    const flagged = mockPublicView("paid", referrals);
+    expect(flagged.payments.length).toBeGreaterThan(0);
+    expect(flagged.payments.every((payment) => payment.mock && payment.amountMinor === 0)).toBe(true);
   });
 
-  it("never exposes an amount for demo/test payments", () => {
+  it("never exposes an amount for demo/test payments even with the flag on", () => {
+    process.env.FEATURE_POT_PAYMENTS = "true";
     const records = mockRecords("paid", referrals);
-    const view = toPublicView({ ...records, demoMode: true });
-    expect(view.payments.length).toBeGreaterThan(0);
-    expect(view.payments.every((payment) => payment.mock && payment.amountMinor === 0)).toBe(true);
-
-    const real = mockRecords("paid", referrals);
-    const realGame = { ...real.game, is_demo: false };
-    const [first, ...rest] = real.payments;
+    const realGame = { ...records.game, is_demo: false };
+    const [first, ...rest] = records.payments;
     if (!first) throw new Error("fixture has payments");
     const mixed = toPublicView({
-      ...real,
+      ...records,
       demoMode: false,
       game: realGame,
       payments: [{ ...first, linq_payment_request_id: mockPaymentRequestId(realGame.id, first.player_id) }, ...rest]
     });
     expect(mixed.payments[0]).toMatchObject({ mock: true, amountMinor: 0 });
     expect(mixed.payments.slice(1).every((payment) => !payment.mock)).toBe(true);
+  });
+
+  it("never populates referral marketing counts", () => {
+    const view = mockPublicView("board", referrals);
+    expect(view.referrals.referredGames).toBe(0);
+    expect(view.referrals.distinctSources).toBe(0);
   });
 });

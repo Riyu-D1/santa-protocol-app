@@ -2,17 +2,17 @@ export const steps = [
   {
     numeral: "01",
     title: "Text JOIN",
-    body: "One person texts JOIN to the Santa line and gets a 4-letter code. Everyone else joins with it."
+    body: "One person texts JOIN to the Santa line and gets a game code. Everyone else joins by texting JOIN plus the code."
   },
   {
     numeral: "02",
     title: "Answer a few questions",
-    body: "The group picks a budget by poll, and the Interviewer asks what you want. Your answers stay private."
+    body: "Everyone shares a wishlist in private. The host picks the budget and the date by text."
   },
   {
     numeral: "03",
     title: "Santa handles the rest",
-    body: "The draw, gift ideas within budget, and reminders up to the big day. The group never sees the pairs."
+    body: "Names are drawn privately, gift ideas fit the budget, reminders nudge kindly. The group never sees the pairs."
   }
 ] as const;
 

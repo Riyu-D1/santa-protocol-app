@@ -9,10 +9,12 @@ import { ElfWorkshop } from "./workshop/ElfWorkshop";
 export function LiveBoard({
   initial,
   moment,
+  viewerToken = null,
   lobbyPreview = false
 }: {
   initial: PublicLiveView;
   moment: LiveMoment;
+  viewerToken?: string | null;
   lobbyPreview?: boolean;
 }) {
   const [view, setView] = useState(initial);
@@ -20,6 +22,7 @@ export function LiveBoard({
 
   useEffect(() => {
     const params = new URLSearchParams({ game: initial.game.code, moment });
+    if (viewerToken) params.set("k", viewerToken);
     const source = new EventSource(`/api/dashboard/stream?${params.toString()}`);
     const onState = (event: Event) => {
       const data = JSON.parse((event as MessageEvent<string>).data) as PublicLiveView | { error?: string };
@@ -31,7 +34,7 @@ export function LiveBoard({
       source.removeEventListener("state", onState);
       source.close();
     };
-  }, [initial.game.code, moment]);
+  }, [initial.game.code, moment, viewerToken]);
 
   const latestBlock = view.blocks[0] ?? null;
   const freshBlock = latestBlock !== null && latestBlock.id !== initial.blocks[0]?.id;

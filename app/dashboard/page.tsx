@@ -1,11 +1,27 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { readDashboardIndex } from "@/app/api/dashboard/_lib/read-index";
+import { ADMIN_COOKIE, sessionMatches } from "@/app/admin/auth";
+import { loadEnv } from "@/lib/config/env";
 import { Refresh } from "./_components/Refresh";
 import styles from "../live/live.module.css";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
+  // Operator-only: this aggregates every game in the database, so it follows
+  // the same gate as /admin rather than sitting public.
+  let token: string | undefined;
+  try {
+    token = loadEnv().ADMIN_TOKEN;
+  } catch {
+    token = undefined;
+  }
+  const jar = await cookies();
+  if (!sessionMatches(jar.get(ADMIN_COOKIE)?.value, token)) {
+    redirect("/admin");
+  }
   const index = await readDashboardIndex();
 
   return (

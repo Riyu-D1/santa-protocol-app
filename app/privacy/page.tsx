@@ -1,78 +1,88 @@
-/* eslint-disable react/no-unescaped-entities -- long-form legal copy reads better with plain punctuation */
 import type { Metadata } from "next";
-import { LegalPage, LegalH2 } from "@/components/legal-page";
+import { LegalPage, LegalSection } from "@/components/legal-page";
 
-export const metadata: Metadata = { title: "Privacy policy" };
-
-// DRAFT — needs legal review before public launch (see PROGRESS.md).
+export const metadata: Metadata = {
+  title: "Privacy notice",
+  description: "What Santa Protocol stores, who sees what, how long it is kept, and how to delete your data."
+};
 
 export default function PrivacyPage() {
+  const contact = process.env.NEXT_PUBLIC_CONTACT_EMAIL || "[OPERATOR_CONTACT_EMAIL]";
   return (
-    <LegalPage title="Privacy policy">
-      <p>
-        <em>Draft — pending legal review.</em> Last updated: December 2026.
-      </p>
-      <p>
-        Santa Protocol runs Secret Santa games over text messages. This policy explains what we collect, why, and
-        when we delete it. It is written to be understandable, and it applies whether you are in the UK, the EU or
-        the US.
-      </p>
+    <LegalPage title="Privacy notice" updated="December 2026">
+      {/* Draft, needs legal review before public launch. */}
+      <LegalSection heading="What this is">
+        <p>
+          Santa Protocol runs Secret Santa games over ordinary text messages. There is no app and no account: everything
+          happens in SMS, RCS or iMessage. This notice explains what we store, who sees it, and how to get it deleted.
+        </p>
+      </LegalSection>
 
-      <LegalH2>What we collect</LegalH2>
-      <ul className="list-disc pl-5 space-y-2">
-        <li>Your phone number, because the whole service works by text. We only ever text people who texted us first.</li>
-        <li>The messages you send us (join commands, wishlists, answers to gift questions).</li>
-        <li>Your first name or nickname, if you give one, and your gift preferences.</li>
-        <li>Technical logs needed to run and secure the service.</li>
-      </ul>
+      <LegalSection heading="What we store">
+        <ul className="list-disc space-y-2 pl-5">
+          <li>Your phone number, because the game is run by text. Numbers are stored normalised and never shown in full anywhere.</li>
+          <li>The name you give when asked, shown to other players as a first name.</li>
+          <li>Your wishlist text and the messages you send us, so the game can relay them to the right person.</li>
+          <li>Game metadata: who is in which game, the budget, the exchange date, and technical delivery records.</li>
+        </ul>
+        <p>We never ask for your address, payment card, email password, or anything beyond the above.</p>
+      </LegalSection>
 
-      <LegalH2>How we protect your number</LegalH2>
-      <p>
-        Phone numbers are stored protected: we keep a keyed cryptographic hash of your number for lookups, encrypt
-        numbers at rest, and only ever show the last 4 digits on screen or in logs. Our staff and systems never
-        display full numbers in dashboards or log output.
-      </p>
+      <LegalSection heading="Who sees what">
+        <ul className="list-disc space-y-2 pl-5">
+          <li>The person who drew you (your Secret Santa) sees your first name and your wishlist.</li>
+          <li>The host sees first names of players and whether gifts are bought — never wishlist contents or pairs.</li>
+          <li>Nobody ever sees the full list of who drew whom. Matches are sent privately and are never on the group or the live board.</li>
+          <li>The live board shows first names and progress counts only, and only to people the host shared the private link with.</li>
+        </ul>
+      </LegalSection>
 
-      <LegalH2>What we never do</LegalH2>
-      <ul className="list-disc pl-5 space-y-2">
-        <li>We never text anyone who has not texted us first. A host cannot add your number — you join yourself.</li>
-        <li>We never sell or share your personal data with advertisers.</li>
-        <li>We never reveal who has whom in a game before the organiser's reveal.</li>
-      </ul>
+      <LegalSection heading="Who processes the data">
+        <p>
+          Your messages travel through the messaging provider the operator has configured (a business texting provider).
+          If the operator enables the optional AI features, message text may be processed by the configured AI provider to
+          understand free-text replies and suggest gifts. No data is sent anywhere else: no analytics, no advertising, no
+          tracking pixels, no sale of data.
+        </p>
+      </LegalSection>
 
-      <LegalH2>Your choices, by text</LegalH2>
-      <ul className="list-disc pl-5 space-y-2">
-        <li><strong>STOP</strong> — we stop texting you, everywhere, immediately. Reply START to opt back in.</li>
-        <li><strong>HELP</strong> — a short help message with the main commands.</li>
-        <li><strong>DELETE ME</strong> — we erase your personal data: your number, name, wishlist and messages are
-        scrubbed from every game. A one-way keyed hash remains on our opt-out suppression list so we can honour
-        your choice never to be texted again.</li>
-      </ul>
+      <LegalSection heading="How long it is kept">
+        <p>
+          Thirty days after a game finishes or is cancelled, wishlists, messages and match records are deleted, and player
+          numbers and names are erased, keeping only anonymous counts. Technical delivery records are deleted after thirty
+          days regardless. If you opt out with STOP, a one-way hash of your number is kept so we can honour the opt-out —
+          it cannot be reversed back into your number.
+        </p>
+      </LegalSection>
 
-      <LegalH2>How long we keep data</LegalH2>
-      <p>
-        Personal data for a game is purged 60 days after the exchange date. Games that never set a date are purged
-        90 days after creation. After purging, only anonymised counts (how many games ran, how many messages were
-        sent) remain.
-      </p>
+      <LegalSection heading="Your choices">
+        <ul className="list-disc space-y-2 pl-5">
+          <li>Text <span className="font-mono">STOP</span> at any time to opt out of all messages, across every game.</li>
+          <li>Text <span className="font-mono">START</span> to opt back in.</li>
+          <li>Text <span className="font-mono">LEAVE</span> to leave one game but stay reachable for others.</li>
+          <li>
+            Text <span className="font-mono">DELETE ME</span> to erase your number, name, wishlist and messages. We confirm
+            once and never text you again.
+          </li>
+        </ul>
+      </LegalSection>
 
-      <LegalH2>Who processes data</LegalH2>
-      <p>
-        We use a small number of processors to run the service: our messaging provider (to deliver texts), our
-        database host (to store game state) and our AI provider (to suggest gift ideas — messages are redacted
-        before they are sent for processing). Each is bound by a data processing agreement.
-      </p>
+      <LegalSection heading="Lawful basis and your rights">
+        <p>
+          We only text numbers that texted us first, and process the minimum needed to run the game you joined — the
+          lawful basis is performing the service you asked for. Depending on where you live (including the UK and EEA),
+          you may have rights of access, correction, deletion, portability and objection. The DELETE ME command handles
+          deletion directly; for anything else contact the operator below.
+        </p>
+      </LegalSection>
 
-      <LegalH2>Your rights</LegalH2>
-      <p>
-        You can ask for a copy of your data, correct it, or have it deleted at any time. The fastest way is the
-        DELETE ME text command; you can also write to us at the contact address on the join page. If you are in the
-        UK or EU you also have the right to complain to your data protection authority. If you are in California or
-        another US state with privacy laws, equivalent rights apply and we honour them the same way.
-      </p>
-
-      <LegalH2>Children</LegalH2>
-      <p>Santa Protocol is for adults organising gift exchanges. It is not directed at children under 13.</p>
+      <LegalSection heading="Contact">
+        <p>
+          The operator of this deployment can be reached at{" "}
+          <span className="font-mono text-sm">{contact}</span>. Each deployment is run independently; this notice covers
+          the Santa Protocol software as deployed by that operator.
+        </p>
+      </LegalSection>
     </LegalPage>
   );
 }

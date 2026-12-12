@@ -33,7 +33,7 @@ export async function generateMetadata({
     ? `${count} Text JOIN ${result.game.code} to Santa.`
     : result.game.state === "DRAFT"
       ? `${count} This game is not open yet.`
-      : `${count} This game has already started, so joining is closed.`;
+      : `${count} Joining is closed — the names are already drawn.`;
   return {
     title,
     description,

@@ -148,7 +148,9 @@ const PHASE_BY_KIND: Record<BeatKind, ScenePhase> = {
   reveal: "Revealed"
 };
 
-const PHASE_BY_STATE: Record<GameState, ScenePhase> = {
+// Keyed loosely so the new OPEN -> DRAWN -> FINISHED lifecycle and the legacy
+// pre-migration states both map sensibly; unknown future states fall back to Lobby.
+const PHASE_BY_STATE: Partial<Record<GameState, ScenePhase>> = {
   DRAFT: "Lobby",
   OPEN: "Lobby",
   POLLING: "Budget",
@@ -158,9 +160,9 @@ const PHASE_BY_STATE: Record<GameState, ScenePhase> = {
   COLLECTING: "Payments",
   READY: "Payments",
   REVEALED: "Revealed",
+  FINISHED: "Closed",
   CLOSED: "Closed",
   CANCELLED: "Closed",
-  FINISHED: "Closed",
   EXPIRED: "Closed"
 };
 
@@ -235,7 +237,7 @@ export function sceneSnapshot(view: PublicLiveView, played: SceneBeat[]): SceneS
   if (revealed) phase = view.game.state === "CLOSED" ? "Closed" : "Revealed";
   else if (last) phase = PHASE_BY_KIND[last.kind];
   else if (all.length > 0) phase = "Lobby";
-  else phase = PHASE_BY_STATE[view.game.state];
+  else phase = PHASE_BY_STATE[view.game.state] ?? "Lobby";
 
   return { players, groupCreated, wishCount, searchCount, drawCount, payments, poll, revealed, pairs, phase };
 }

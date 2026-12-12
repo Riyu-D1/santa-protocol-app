@@ -1,53 +1,56 @@
-/* eslint-disable react/no-unescaped-entities -- long-form legal copy reads better with plain punctuation */
 import type { Metadata } from "next";
-import { LegalPage, LegalH2 } from "@/components/legal-page";
+import Link from "next/link";
+import { LegalPage, LegalSection } from "@/components/legal-page";
 
-export const metadata: Metadata = { title: "How it works" };
+export const metadata: Metadata = {
+  title: "How it works",
+  description: "Secret Santa over text messages in three steps: host texts JOIN, friends join with the code, names are drawn privately."
+};
 
 export default function HowItWorksPage() {
   return (
-    <LegalPage title="How it works">
-      <p>Secret Santa, run entirely over text messages. No app to download, no accounts, no passwords.</p>
+    <LegalPage title="How it works" updated="December 2026">
+      <LegalSection heading="1 · Someone hosts">
+        <p>
+          One person texts <span className="font-mono">JOIN</span> to the Santa line. They become the host and get back a
+          short game code. There is nothing to install and no account — the host manages everything by text.
+        </p>
+      </LegalSection>
 
-      <LegalH2>1. Start a game</LegalH2>
-      <p>
-        Text <strong>JOIN</strong> to the Santa number. You'll get back a four-letter game code and a link you can
-        share with friends.
-      </p>
+      <LegalSection heading="2 · Everyone joins">
+        <p>
+          The host shares the code (or the QR code and link from the home page). Friends text{" "}
+          <span className="font-mono">JOIN</span> plus the code, answer with their first name, and add a wishlist by
+          texting <span className="font-mono">WISH</span> followed by whatever they like. The host sets a budget with{" "}
+          <span className="font-mono">BUDGET 20</span> and the exchange date with <span className="font-mono">DATE</span>.
+        </p>
+      </LegalSection>
 
-      <LegalH2>2. Friends join themselves</LegalH2>
-      <p>
-        Everyone else texts <strong>JOIN</strong> followed by your code — for example <strong>JOIN ABCD</strong> —
-        or taps the shared link, which pre-fills the text. Nobody is ever added by someone else: each person joins
-        with their own phone, which is how we know everyone consented.
-      </p>
+      <LegalSection heading="3 · Names are drawn, privately">
+        <p>
+          When everyone is in, the host texts <span className="font-mono">DRAW</span>. Each player gets one private
+          message saying who they are buying for, the budget, and that person&apos;s wishlist. Nobody — not even the host —
+          ever sees the full list of pairs. Wishlist updates after the draw are forwarded quietly to exactly the right
+          person.
+        </p>
+      </LegalSection>
 
-      <LegalH2>3. Pick a budget together</LegalH2>
-      <p>
-        Once three or more people have joined, Santa Protocol opens a group chat and runs a quick budget poll.
-        When everyone's voted, the budget is locked.
-      </p>
-
-      <LegalH2>4. Names are drawn in secret</LegalH2>
-      <p>
-        Each player gets a private text with the name of the person they're buying for. Nobody — not even the
-        organiser — can see the full list of pairings before the reveal. Couples and other exclusions can be
-        respected so nobody draws their partner.
-      </p>
-
-      <LegalH2>5. Gift ideas and gentle reminders</LegalH2>
-      <p>
-        Answer a few questions in your private chat and you'll get gift ideas inside the budget. As the exchange
-        date approaches, Santa Protocol sends friendly reminders and tracks who has marked their gift as bought.
-      </p>
-
-      <LegalH2>Your privacy, in one paragraph</LegalH2>
-      <p>
-        Phone numbers are stored hashed and encrypted; only the last four digits are ever shown. Reply{" "}
-        <strong>STOP</strong> at any time to opt out of all messages, <strong>HELP</strong> for help, and{" "}
-        <strong>DELETE ME</strong> to have your personal data erased. Everything is purged automatically 60 days
-        after the exchange. Full details are in the privacy policy linked below.
-      </p>
+      <LegalSection heading="Useful things to text">
+        <ul className="list-disc space-y-2 pl-5">
+          <li><span className="font-mono">STATUS</span> — how your game is going.</li>
+          <li><span className="font-mono">WISHLIST</span> or <span className="font-mono">WISH</span> — add to your own list.</li>
+          <li><span className="font-mono">BOUGHT</span> — mark your gift as bought ✅.</li>
+          <li><span className="font-mono">LEAVE</span> — drop out before the draw.</li>
+          <li><span className="font-mono">HELP</span> — what you can do right now.</li>
+          <li><span className="font-mono">STOP</span> — opt out of all messages, always honoured.</li>
+        </ul>
+        <p className="mt-4">
+          <Link href="/" className="landing-link underline decoration-line underline-offset-4">
+            Back to the home page to start a game
+          </Link>
+          .
+        </p>
+      </LegalSection>
     </LegalPage>
   );
 }

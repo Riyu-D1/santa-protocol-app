@@ -41,8 +41,11 @@ function game(state: Game["state"]): Game {
     viewer_token_hash: null,
     purged_at: null,
     created_at: AT,
-    updated_at: LATER
-  };
+    updated_at: LATER,
+    // Demo games act as if the host already ran SHOW PAIRS, so the labelled
+    // demo scene can show the full reveal.
+    ...(state === "REVEALED" || state === "CLOSED" ? { show_pairs: true } : {})
+  } as Game;
 }
 
 const players: Player[] = [
