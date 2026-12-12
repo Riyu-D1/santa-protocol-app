@@ -9,3 +9,8 @@ test-results/
 .env*
 !.env.example
 *.tsbuildinfo
+
+# Model pipeline workspace (sources are downloaded by scripts/models/fetch.sh)
+scripts/models/node_modules/
+scripts/models/src/
+scripts/models/out/

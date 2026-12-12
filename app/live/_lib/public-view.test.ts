@@ -21,6 +21,51 @@ describe("public live view", () => {
     expect(json).toContain("+44 •••• •• 111");
     expect(json).not.toContain("gives to");
     expect(view.players.map((player) => player.label)).toEqual(["Ada", "Ben", "Chi"]);
+    expect(view.workshop.map((event) => event.kind)).toContain("draw");
+    expect(view.workshop.map((event) => event.kind)).toContain("search");
+    expect(JSON.stringify(view.workshop)).not.toContain("gives to");
+    expect(JSON.stringify(view.workshop)).not.toContain("+447700900111");
+  });
+
+  it("drops workshop rows that name a pair or a phone", () => {
+    const records = mockRecords("board", referrals);
+    records.workshopEvents = [
+      {
+        id: "00000000-0000-4000-8000-0000000000aa",
+        game_id: records.game.id,
+        agent: "matchmaker",
+        kind: "draw",
+        summary: "Ada gives to Ben",
+        created_at: "2026-12-12T10:09:00.000Z"
+      },
+      {
+        id: "00000000-0000-4000-8000-0000000000ab",
+        game_id: records.game.id,
+        agent: "giftscout",
+        kind: "search",
+        summary: "Gift Scout found 3 candidates.",
+        created_at: "2026-12-12T10:03:00.000Z"
+      },
+      {
+        id: "00000000-0000-4000-8000-0000000000ac",
+        game_id: records.game.id,
+        agent: "interviewer",
+        kind: "wishlist",
+        summary: "Wish from +447700900222",
+        created_at: "2026-12-12T10:02:00.000Z"
+      }
+    ];
+    const view = toPublicView(records);
+    assertPublicSafe(view);
+    expect(view.workshop).toEqual([
+      {
+        id: "00000000-0000-4000-8000-0000000000ab",
+        at: "2026-12-12T10:03:00.000Z",
+        agent: "giftscout",
+        kind: "search",
+        summary: "Gift Scout found 3 candidates."
+      }
+    ]);
   });
 
   it("shows pairs only after reveal", () => {

@@ -1,6 +1,8 @@
 import { assignments, exclusions, games, messages as messageLog, payments, players, polls, wishes, type DatabaseClient } from "../../db";
 import type { Game, GameState, InternalEvent, Player, Poll } from "../../types";
+import { announceDraw } from "../matchmaker/announce";
 import { draw as matchmakerDraw } from "../matchmaker";
+import { recordWorkshopEvent } from "../../workshop/record";
 import { createInterviewer, factsFromWish, startInterview as interviewerStartInterview } from "../interviewer";
 import { isInterviewComplete } from "../interviewer/extract";
 import { scoutGiver, type SuggestOptions } from "../giftscout";
@@ -82,60 +84,90 @@ async function sendGroupText(game: Game, text: string, purpose: string, deps: Co
 }
 
 async function startPollingIfReady(game: Game, deps: ConductorDependencies): Promise<void> {
-  if (game.state !== "OPEN" || game.group_chat_id) return;
+  if (game.state !== "OPEN") return;
   const joined = await activePlayers(game.id, deps.db);
   if (joined.length < 3) return;
 
-  const chatId = await (deps.createGameChat ?? createGameChat)(
-    game.id,
-    joined.map((player) => player.id),
-    copy.groupOpening,
-    { db: deps.db }
-  );
-  await games.update(game.id, { group_chat_id: chatId }, deps.db);
-  const now = deps.now?.() ?? new Date();
-  const budgetOptions = ["$10", "$20", "$30"];
-  await (deps.outboundSend ?? send)(
-    {
-      gameId: game.id,
-      chatId,
-      parts: [{ type: "text", value: copy.pollIntro }],
-      idempotencyKey: `game:${game.id}:conductor:budget-poll-question`,
-      agent: "conductor"
-    },
-    { db: deps.db }
-  );
-  const poll = await (deps.createPoll ?? createPoll)(chatId, copy.pollIntro, budgetOptions, { skipQuestion: true });
-  const closesAt = new Date(now.getTime() + 10 * 60 * 1000).toISOString();
+  let chatId = game.group_chat_id;
+  const reuseExistingGroup = Boolean(chatId);
+  if (!chatId) {
+    chatId = await (deps.createGameChat ?? createGameChat)(
+      game.id,
+      joined.map((player) => player.id),
+      copy.groupOpening,
+      { db: deps.db }
+    );
+    await games.update(game.id, { group_chat_id: chatId }, deps.db);
+  }
 
-  await polls.create(
-    {
-      game_id: game.id,
-      purpose: "budget",
-      linq_message_id: poll.messageId,
-      options_json: poll.optionIds.map((optionId, index) => ({
-        option_id: optionId,
-        text: budgetOptions[index] ?? `Option ${index + 1}`,
-        votes: 0
-      })),
-      closes_at: closesAt
-    },
-    deps.db
-  );
-  await messageLog.create(
-    {
-      game_id: game.id,
-      chat_id: chatId,
-      direction: "out",
-      linq_message_id: poll.messageId,
-      kind: "poll",
-      body_redacted: redactText(copy.pollIntro),
-      agent: "conductor",
-      guardian_verdict: "allowed"
-    },
-    deps.db
-  );
-  await games.update(game.id, { state: "POLLING", budget_poll_message_id: poll.messageId }, deps.db);
+  const existingBudgetPoll = (await polls.listByGame(game.id, deps.db)).find((poll) => poll.purpose === "budget");
+  let pollMessageId = existingBudgetPoll?.linq_message_id ?? null;
+  if (!existingBudgetPoll) {
+    if (reuseExistingGroup) {
+      await sendGroupText({ ...game, group_chat_id: chatId }, copy.groupOpening, "group-open", deps);
+    }
+    const now = deps.now?.() ?? new Date();
+    const budgetOptions = ["$10", "$20", "$30"];
+    await (deps.outboundSend ?? send)(
+      {
+        gameId: game.id,
+        chatId,
+        parts: [{ type: "text", value: copy.pollIntro }],
+        idempotencyKey: `game:${game.id}:conductor:budget-poll-question`,
+        agent: "conductor"
+      },
+      { db: deps.db }
+    );
+    const poll = await (deps.createPoll ?? createPoll)(chatId, copy.pollIntro, budgetOptions, { skipQuestion: true });
+    pollMessageId = poll.messageId;
+    const closesAt = new Date(now.getTime() + 10 * 60 * 1000).toISOString();
+
+    await polls.create(
+      {
+        game_id: game.id,
+        purpose: "budget",
+        linq_message_id: poll.messageId,
+        options_json: poll.optionIds.map((optionId, index) => ({
+          option_id: optionId,
+          text: budgetOptions[index] ?? `Option ${index + 1}`,
+          votes: 0
+        })),
+        closes_at: closesAt
+      },
+      deps.db
+    );
+    await messageLog.create(
+      {
+        game_id: game.id,
+        chat_id: chatId,
+        direction: "out",
+        linq_message_id: poll.messageId,
+        kind: "poll",
+        body_redacted: redactText(copy.pollIntro),
+        agent: "conductor",
+        guardian_verdict: "allowed"
+      },
+      deps.db
+    );
+  }
+  if (!pollMessageId) return;
+  await games.update(game.id, { state: "POLLING", budget_poll_message_id: pollMessageId }, deps.db);
+}
+
+export async function recoverOpenGames(deps: ConductorDependencies = {}): Promise<number> {
+  let recovered = 0;
+  for (const game of await games.listByState("OPEN", deps.db)) {
+    try {
+      await startPollingIfReady(game, deps);
+      const updated = await games.getById(game.id, deps.db);
+      if (updated?.state === "POLLING") recovered += 1;
+    } catch (error) {
+      console.error(
+        `conductor.recoverOpenGames failed game=${game.id} reason=${error instanceof Error ? error.name : "unknown"}`
+      );
+    }
+  }
+  return recovered;
 }
 
 function budgetFromOption(text: string): number | null {
@@ -185,7 +217,9 @@ async function handleGameLocked(gameId: string, deps: ConductorDependencies): Pr
     game = await updateGameState(game, "LOCKED", deps);
   }
   if (!game || game.state !== "LOCKED") return;
-  if ((await assignments.countByGame(gameId, db)) > 0) {
+  const existingDraw = await assignments.countByGame(gameId, db);
+  if (existingDraw > 0) {
+    await announceDraw(gameId, existingDraw, db);
     const recovered = await updateGameState(game, "DRAWN", deps);
     if (recovered) await sendGroupText(recovered, copy.namesDrawn, "names-drawn", deps);
     await handleEvent({ type: "game.drawn", game_id: gameId }, deps);
@@ -216,6 +250,7 @@ async function handleGameLocked(gameId: string, deps: ConductorDependencies): Pr
     })),
     db
   );
+  await announceDraw(gameId, result.pairs.length, db);
   const updated = await games.update(gameId, { state: "DRAWN" }, db);
   if (updated) await sendGroupText(updated, copy.namesDrawn, "names-drawn", deps);
   await handleEvent({ type: "game.drawn", game_id: gameId }, deps);
@@ -402,7 +437,17 @@ async function answerGroupMessage(
 export async function handleEvent(event: InternalEvent, deps: ConductorDependencies = {}): Promise<void> {
   if (event.type === "player.joined") {
     const game = await games.getById(event.game_id, deps.db);
-    if (game) await startPollingIfReady(game, deps);
+    if (game) {
+      const joined = await activePlayers(game.id, deps.db);
+      await recordWorkshopEvent({
+        gameId: game.id,
+        agent: "santa",
+        kind: "join",
+        count: joined.length,
+        client: deps.db
+      });
+      await startPollingIfReady(game, deps);
+    }
     return;
   }
   if (event.type === "group.message") {
@@ -419,6 +464,18 @@ export async function handleEvent(event: InternalEvent, deps: ConductorDependenc
     return;
   }
   if (event.type === "wish.updated") {
+    const complete = (await wishes.listByGame(event.game_id, deps.db)).filter((wish) =>
+      isInterviewComplete(factsFromWish(wish))
+    ).length;
+    if (complete > 0) {
+      await recordWorkshopEvent({
+        gameId: event.game_id,
+        agent: "interviewer",
+        kind: "wishlist",
+        count: complete,
+        client: deps.db
+      });
+    }
     await moveToCollectingIfReady(event.game_id, deps);
     return;
   }

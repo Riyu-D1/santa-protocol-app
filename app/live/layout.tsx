@@ -8,5 +8,5 @@ export const metadata = {
 };
 
 export default function LiveLayout({ children }: { children: ReactNode }) {
-  return <div className={`${fontVariables} ${styles.shell}`}>{children}</div>;
+  return <div className={`${fontVariables} ${styles.shell} ${styles.light}`}>{children}</div>;
 }

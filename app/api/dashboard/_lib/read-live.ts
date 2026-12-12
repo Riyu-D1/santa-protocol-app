@@ -2,6 +2,7 @@ import "server-only";
 
 import { loadEnv } from "@/lib/config/env";
 import {
+  agentEvents,
   agentRuns,
   assignments,
   games,
@@ -67,15 +68,17 @@ async function findGame(code: string): Promise<{ game: Game | null; unavailable:
 
 async function viewFromGame(game: Game, referrals: PublicReferrals): Promise<PublicLiveView> {
   const gameId = game.id;
-  const [playerRows, pollRows, messageRows, runRows, eventRows, paymentRows, assignmentRows] = await Promise.all([
-    players.listByGame(gameId),
-    polls.listByGame(gameId),
-    messages.listByGame(gameId),
-    agentRuns.listByGame(gameId),
-    guardianEvents.listByGame(gameId),
-    payments.listByGame(gameId),
-    assignments.listByGame(gameId)
-  ]);
+  const [playerRows, pollRows, messageRows, runRows, eventRows, paymentRows, assignmentRows, workshopRows] =
+    await Promise.all([
+      players.listByGame(gameId),
+      polls.listByGame(gameId),
+      messages.listByGame(gameId),
+      agentRuns.listByGame(gameId),
+      guardianEvents.listByGame(gameId),
+      payments.listByGame(gameId),
+      assignments.listByGame(gameId),
+      agentEvents.listByGame(gameId).catch(() => [])
+    ]);
 
   const view = toPublicView({
     game,
@@ -87,7 +90,8 @@ async function viewFromGame(game: Game, referrals: PublicReferrals): Promise<Pub
     payments: paymentRows,
     assignments: assignmentRows,
     referrals,
-    demoMode: demoMode()
+    demoMode: demoMode(),
+    workshopEvents: workshopRows
   });
   assertPublicSafe(view);
   return view;

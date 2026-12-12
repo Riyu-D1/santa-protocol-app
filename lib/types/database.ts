@@ -297,6 +297,22 @@ export type AgentRunInsert = DbInsert<
 >;
 export type AgentRunUpdate = DbUpdate<AgentRun>;
 
+export const agentEventSchema = z.object({
+  id: uuidSchema,
+  game_id: uuidSchema,
+  agent: agentNameSchema,
+  kind: z.string().min(1).max(40),
+  summary: z.string().min(1).max(180),
+  created_at: timestampSchema
+});
+export type AgentEvent = z.infer<typeof agentEventSchema>;
+export type AgentEventInsert = {
+  game_id: string;
+  agent: AgentEvent["agent"];
+  kind: string;
+  summary: string;
+};
+
 export interface DatabaseTables {
   games: Game;
   players: Player;
@@ -312,4 +328,5 @@ export interface DatabaseTables {
   polls: Poll;
   outbox: OutboxMessage;
   agent_runs: AgentRun;
+  agent_events: AgentEvent;
 }
