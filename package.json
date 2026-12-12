@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@luxorai/sandbox": "1.9.1",
     "@supabase/supabase-js": "2.120.0",
     "next": "16.5.0",
     "react": "19.3.1",

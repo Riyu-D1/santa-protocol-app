@@ -19,3 +19,36 @@ Copy `.env.example` to `.env.local` and ask the relevant owner to add real value
 Start with `AGENTS.md`, `CONTRACTS.md`, `WINDOWS.md`, `TEAM.md`, `APIS.md` and `DESIGN.md`. Shared database and event types live in `lib/types/`; server-side database helpers live in `lib/db/`. Only W0 edits those folders and `supabase/migrations/`.
 
 The current home page is a scaffold placeholder. W5 replaces it with the public landing page.
+
+## Luxor Power-Up: how to verify real execution
+
+The Gift Scout Luxor adapter lives in `lib/agents/giftscout/luxor/`. The public demo is `/luxor`, its API is `app/api/luxor/run/route.ts`, and the fixed guest script is written to the sandbox as `/home/tenki/giftscout-search.cjs`. The wish, budget and currency are written separately as `/home/tenki/giftscout-input.json`; user input is never interpolated into a shell command.
+
+Offline, or when `LUXOR_API_KEY` is missing or invalid, the demo uses the deterministic mock and labels it `SIMULATED (mock, no Luxor sandbox)`. This is the default in `.env.example`:
+
+```sh
+LUXOR_MODE=mock
+pnpm dev
+# open http://localhost:3000/luxor
+```
+
+Use Node.js 22 or newer because `@luxorai/sandbox` declares that engine. To verify real execution, add the workspace key only to the server environment (never the browser, source, logs or chat), then run live:
+
+```sh
+LUXOR_API_KEY=lx_...   # server-side secret only
+LUXOR_MODE=live
+pnpm dev
+# open http://localhost:3000/luxor
+```
+
+A live run shows a red `LIVE Luxor sandbox` badge, the real Luxor sandbox session id, and the step log with timings for `create_sandbox`, `write_script`, `write_input`, `exec_search`, `read_results` and `terminate`. The server log records the same session id, command names, exit codes and durations, never the API key. The adapter caps the whole run at 45 seconds and calls `session.close()` in `finally`; the guest VM itself is created with a 120 second maximum duration.
+
+30-second judge walkthrough:
+
+1. Open `/luxor` (5s). Point out the pre-filled wish `likes hiking, hates clutter` and GBP 20 budget.
+2. Press `Run in Luxor sandbox` (5s). While it runs, explain that the only input channel is a JSON file and the script is fixed.
+3. When the result arrives (10s), show the `LIVE` badge, session id and timing for every step.
+4. Show the three cards and read the plain-English explanation: it names the runtime inside the VM, what it searched for, why the picks matched, and the product-data source (10s).
+5. If a judge wants proof of failure handling, stop outbound access or use the mock failure fixture in tests; the UI shows the first failed step, exit code, stderr summary, and whether cleanup terminated the session.
+
+The product search inside the fixed script tries public sample catalogue endpoints and falls back to a curated catalogue embedded in that script. Treat prices and URLs as hackathon demo estimates, not a checkout integration.
