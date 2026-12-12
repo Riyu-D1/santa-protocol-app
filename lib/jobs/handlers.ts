@@ -24,7 +24,7 @@ registerJobHandler("poll.close", async (payload, { db }) => {
   if (!gameId || !pollId) throw new Error("poll.close missing ids");
   const [game, poll] = await Promise.all([games.getById(gameId, db), polls.getById(pollId, db)]);
   if (!game || !poll || poll.game_id !== gameId) return;
-  if (game.state !== "POLLING" || poll.result_option_id) return;
+  if (game.state !== "POLLING") return;
   // The job is scheduled at closes_at, so the deadline has passed when it runs.
   await closePoll(game, poll, { db });
 });

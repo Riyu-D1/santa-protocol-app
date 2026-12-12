@@ -107,11 +107,18 @@ export class MockMemoryDatabaseClient implements DatabaseClient {
       webhook_events: ["event_id", "message_id"],
       outbox: ["idempotency_key"],
       jobs: ["idempotency_key"],
+      polls: ["game_id+purpose"],
       payments: ["linq_payment_request_id"]
     };
     for (const column of uniqueColumns[table] ?? []) {
       if (column === "game_id+handle") {
         if (this.rows(table).some((row) => row.game_id === candidate.game_id && row.handle === candidate.handle)) {
+          throw uniqueViolation();
+        }
+        continue;
+      }
+      if (column === "game_id+purpose") {
+        if (this.rows(table).some((row) => row.game_id === candidate.game_id && row.purpose === candidate.purpose)) {
           throw uniqueViolation();
         }
         continue;

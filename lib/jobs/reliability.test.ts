@@ -212,3 +212,37 @@ describe("[MOCK] poll close concurrency", () => {
     expect(outboundSend.mock.calls.length).toBe(callsAfterFirst);
   });
 });
+
+describe("[MOCK] interrupted poll close resumes instead of abandoning the game", () => {
+  it("a retry after a crash between result claim and lock finishes the close", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create(
+      { code: "CRASH", name: "MOCK crash", state: "POLLING", group_chat_id: "group-1" },
+      db
+    );
+    await seedPlayers(db, game.id);
+    const poll = await polls.create(
+      {
+        game_id: game.id,
+        purpose: "budget",
+        linq_message_id: "poll-crash",
+        options_json: [
+          { option_id: "a", text: "$10", votes: 2 },
+          { option_id: "b", text: "$20", votes: 1 },
+          { option_id: "c", text: "$30", votes: 0 }
+        ],
+        closes_at: new Date(Date.now() + 60_000).toISOString()
+      },
+      db
+    );
+    // Simulate the crashed first attempt: result claimed, game never locked.
+    await db.updateById("polls", poll.id, { result_option_id: "a" });
+
+    const crashed = { ...game };
+    const fresh = await polls.getById(poll.id, db);
+    await closePoll(crashed, fresh!, { db, outboundSend: mockOutbound(), startInterview: vi.fn(async () => []) });
+
+    expect((await games.getById(game.id, db))?.state).not.toBe("POLLING");
+    expect(db.rows("assignments").length).toBe(3);
+  });
+});

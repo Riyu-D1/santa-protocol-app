@@ -45,3 +45,7 @@ create trigger jobs_set_updated_at
   for each row execute function public.santa_set_updated_at();
 
 alter table public.jobs enable row level security;
+
+-- 6. One budget poll per game: two concurrent auto-start runners cannot both
+--    insert the poll row, so vote lookups by Linq message id never split.
+create unique index polls_game_purpose_unique on public.polls(game_id, purpose);
