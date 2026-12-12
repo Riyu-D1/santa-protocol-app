@@ -2,6 +2,7 @@ import "server-only";
 
 export type { DatabaseClient, DbFilter, SelectManyOptions } from "./client";
 export { agentcards } from "./agentcards";
+export { agentEvents } from "./agent-events";
 export { agentRuns } from "./agent-runs";
 export { assignments } from "./assignments";
 export { exclusions } from "./exclusions";

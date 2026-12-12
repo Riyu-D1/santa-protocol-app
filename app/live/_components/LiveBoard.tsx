@@ -8,8 +8,17 @@ import { RevealOverlay } from "./RevealOverlay";
 import { formatTime, padCount } from "../_lib/format";
 import type { LiveMoment, PublicLiveView } from "../_lib/public-view";
 import styles from "../live.module.css";
+import { ElfWorkshop } from "./workshop/ElfWorkshop";
 
-export function LiveBoard({ initial, moment }: { initial: PublicLiveView; moment: LiveMoment }) {
+export function LiveBoard({
+  initial,
+  moment,
+  lobbyPreview = false
+}: {
+  initial: PublicLiveView;
+  moment: LiveMoment;
+  lobbyPreview?: boolean;
+}) {
   const [view, setView] = useState(initial);
   const [revealOpen, setRevealOpen] = useState(initial.revealed && (moment === "reveal" || !initial.mock));
   const known = useRef(new Set(initial.feed.map((item) => item.id)));
@@ -69,6 +78,7 @@ export function LiveBoard({ initial, moment }: { initial: PublicLiveView; moment
 
       <p className={styles.muted}>{view.game.name}</p>
       <LiveNebiusBadge replies={view.feed.map((item) => ({ id: item.id, at: item.at }))} />
+      <ElfWorkshop view={view} lobbyPreview={lobbyPreview} />
 
       <div className={styles.board}>
         <section className={`${styles.card} ${styles.rosterCol}`} aria-label="Agents">

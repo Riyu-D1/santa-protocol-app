@@ -1,0 +1,298 @@
+.workshop {
+  margin: 0 0 24px;
+}
+
+.demo {
+  margin: 0 0 12px;
+  color: var(--red);
+  font-family: var(--font-matrix);
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 0.95;
+  text-transform: uppercase;
+}
+
+.layout {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.stage,
+.log {
+  background: var(--night-card);
+  border: 1px solid var(--night-line);
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.heading h2,
+.log h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.count {
+  margin: 0;
+  color: var(--snow);
+  font-family: var(--font-matrix);
+  font-size: 32px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  line-height: 0.95;
+}
+
+.count span {
+  display: block;
+  margin-top: 4px;
+  color: var(--grey-light);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  letter-spacing: 0;
+  line-height: 1.2;
+  text-transform: none;
+}
+
+.bubbles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.bubble {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--night-line);
+  border-radius: 20px;
+  background: #101010;
+  animation: flyIn 420ms ease both;
+}
+
+.mark {
+  font-family: var(--font-matrix);
+  font-size: 14px;
+  letter-spacing: 0;
+  line-height: 1;
+}
+
+.bubbleName {
+  overflow: hidden;
+  max-width: 140px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.start {
+  margin: 0 0 12px;
+  padding: 16px;
+  border: 1px solid var(--red);
+  border-radius: 16px;
+  color: var(--snow);
+  font-family: var(--font-matrix);
+  font-size: 28px;
+  letter-spacing: 0;
+  line-height: 0.95;
+  text-transform: uppercase;
+}
+
+.hostLine,
+.rest,
+.summary,
+.speech p {
+  margin: 0;
+}
+
+.hostLine,
+.rest {
+  margin-bottom: 12px;
+  color: var(--grey-light);
+}
+
+.viewport {
+  min-height: 220px;
+}
+
+.canvas {
+  height: 420px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #0a0a0a;
+}
+
+.roster {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.agent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid var(--night-line);
+  border-radius: 8px;
+  background: #101010;
+}
+
+.agent strong,
+.who {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.duty,
+.when {
+  color: var(--grey-light);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.speech {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--night-line);
+  border-left-width: 4px;
+  border-radius: 16px;
+}
+
+.scan {
+  height: 2px;
+  margin-top: 12px;
+  background: #1f8a8a;
+  transform-origin: left center;
+  animation: scan 800ms ease 1;
+}
+
+.cards {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.blank {
+  width: 28px;
+  height: 40px;
+  border: 1px solid var(--night-line);
+  border-radius: 8px;
+  background: #101010;
+}
+
+.cardsShuffle .blank:nth-child(odd) {
+  animation: lift 700ms ease 1;
+}
+
+.feed {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 8px;
+  animation: arrive 200ms ease both;
+}
+
+.when {
+  display: block;
+}
+
+@keyframes flyIn {
+  from {
+    opacity: 0;
+    transform: translate(32px, -16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes scan {
+  from {
+    transform: scaleX(0.15);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes lift {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@media (min-width: 768px) {
+  .roster {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 900px) {
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(240px, 0.8fr);
+    align-items: start;
+  }
+
+  .feed {
+    max-height: 560px;
+    overflow: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble,
+  .row,
+  .scan,
+  .cardsShuffle .blank {
+    animation: none;
+  }
+}

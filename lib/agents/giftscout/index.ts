@@ -4,6 +4,7 @@ import { enforceBudget, generateIdeas as defaultGenerateIdeas } from "./ideas";
 import { composeGiftScoutMessage } from "./message";
 import { giftScoutReply, type ReplyRequest, type ReplyResult } from "./reply";
 import { applyW6Sandbox } from "./sandbox";
+import { recordWorkshopEvent } from "../../workshop/record";
 import type { IdeaGenerator, IdeaRequest } from "./types";
 
 export { enforceGiftMessage, formatGiftIdeasMessage, formatPrice } from "./format";
@@ -90,6 +91,13 @@ export async function suggest(gameId: string, giverId: string, options: SuggestO
     })),
     client
   );
+  await recordWorkshopEvent({
+    gameId,
+    agent: "giftscout",
+    kind: "search",
+    count: saved.length,
+    client
+  });
   await composeGiftScoutMessage(saved, options.reply ?? giftScoutReply).catch(() => {
     console.info("giftscout.reply provider=mock reason=reply_error");
   });

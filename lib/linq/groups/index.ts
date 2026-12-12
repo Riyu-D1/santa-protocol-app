@@ -4,6 +4,7 @@ import type { GuardianInput, GuardianResult } from "../../types";
 import { checkOutbound, type GuardianContext } from "../../guardian";
 import { requireEnv } from "../../config/env";
 import { hashText, redactText } from "../privacy";
+import { recordWorkshopEvent } from "../../workshop/record";
 
 export interface CreateGameChatDependencies {
   db?: DatabaseClient;
@@ -114,5 +115,15 @@ export async function createGameChat(
     },
     db
   );
+  await recordWorkshopEvent({ gameId, agent: "santa", kind: "group_created", client: db });
+  for (let index = 0; index < selected.length; index += 1) {
+    await recordWorkshopEvent({
+      gameId,
+      agent: "santa",
+      kind: "player_added",
+      count: index + 1,
+      client: db
+    });
+  }
   return result.chatId;
 }

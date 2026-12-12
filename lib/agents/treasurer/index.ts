@@ -25,6 +25,7 @@ import {
 } from "./linq-payments";
 import { notifyConductorStub, sendThroughOutbound } from "./stubs";
 import { isMockPayment, mockPaymentRequestId, toPaymentView, type PaymentView } from "./view";
+import { recordWorkshopEvent } from "../../workshop/record";
 
 const remindersSent = new Set<string>();
 
@@ -291,7 +292,19 @@ async function applyTerminal(
       money_moved: false
     });
   }
-  if (next === "succeeded") await notifyIfAllPaid(updated.game_id, deps);
+  if (next === "succeeded") {
+    const paid = (await paymentTable.listByGame(updated.game_id, deps.client)).filter(
+      (row) => row.purpose === "pot" && row.status === "succeeded"
+    ).length;
+    await recordWorkshopEvent({
+      gameId: updated.game_id,
+      agent: "treasurer",
+      kind: "payment",
+      count: Math.max(paid, 1),
+      client: deps.client
+    });
+    await notifyIfAllPaid(updated.game_id, deps);
+  }
   return updated;
 }
 
@@ -370,6 +383,13 @@ export async function requestPot(gameId: string, partial?: Partial<TreasurerDeps
     results.push(await deliver(game, player, created, demo || isMockPayment(created), deps));
   }
   if (createdZero) await notifyIfAllPaid(gameId, deps);
+  await recordWorkshopEvent({
+    gameId,
+    agent: "treasurer",
+    kind: "budget",
+    count: results.length,
+    client: deps.client
+  });
   return results;
 }
 

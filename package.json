@@ -14,15 +14,20 @@
   },
   "dependencies": {
     "@luxorai/sandbox": "1.9.1",
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
+    "@react-three/postprocessing": "3.2.2",
     "@supabase/supabase-js": "2.120.0",
     "canvas-confetti": "1.9.4",
     "motion": "15.0.2",
     "next": "16.5.0",
     "openai": "7.74.0",
+    "postprocessing": "6.39.6",
     "qrcode": "1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "0.0.1",
+    "three": "0.182.0",
     "zod": "3.25.76"
   },
   "devDependencies": {
@@ -32,6 +37,7 @@
     "@types/qrcode": "1.5.6",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "@types/three": "0.182.0",
     "autoprefixer": "10.7.1",
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.0",
