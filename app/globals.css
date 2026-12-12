@@ -69,6 +69,19 @@ body {
   }
 }
 
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .elf-card:hover {
+    transform: translateY(-2px) rotate(-1.25deg);
+    border-right-color: var(--ink);
+    border-bottom-color: var(--ink);
+    border-left-color: var(--ink);
+  }
+
+  .elf-card:nth-child(2n):hover {
+    transform: translateY(-2px) rotate(1.25deg);
+  }
+}
+
 .landing-phone {
   width: min(100%, 280px);
   border: 1px solid var(--ink);
@@ -82,7 +95,31 @@ body {
   overflow: hidden;
   border-radius: 28px;
   background: var(--snow);
-  min-height: 520px;
+  min-height: 560px;
+}
+
+.landing-snow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.landing-flake {
+  position: absolute;
+  top: -8px;
+  border-radius: 999px;
+  background: rgb(17 17 17 / 0.55);
+  animation-name: landing-snow;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.elf-card {
+  border-top-width: 3px;
+  transition-property: transform, border-color;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
 .landing-bubble-in,
@@ -109,6 +146,16 @@ body {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+@keyframes landing-snow {
+  from {
+    transform: translate3d(0, -12px, 0);
+  }
+
+  to {
+    transform: translate3d(10px, 100vh, 0);
   }
 }
 
@@ -146,11 +193,22 @@ body {
   }
 
   .landing-enter,
-  .landing-bubble {
+  .landing-bubble,
+  .landing-flake {
     animation: none;
   }
 
-  .landing-cta:active {
+  .landing-snow {
+    display: none;
+  }
+
+  .landing-beat {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .landing-cta:active,
+  .elf-card:hover {
     transform: none;
   }
 }
