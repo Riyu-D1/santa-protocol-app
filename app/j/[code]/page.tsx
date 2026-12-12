@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { buildJoinSmsHref, maskPhone } from "@/lib/linq/invite";
+import { buildJoinSmsHref, maskPhone, santaLineNumber } from "@/lib/linq/invite";
 import { santaAvatarExists, santaAvatarPublicPath } from "@/lib/linq/invite.server";
 import { AutoOpenSms } from "./auto-open-sms";
-import { readInviteGame } from "./invite-data";
+import { canJoinGame, readInviteGame } from "./invite-data";
 import { InvitePageView, InviteUnavailable } from "./invite-view";
 
 export const dynamic = "force-dynamic";
@@ -28,14 +28,22 @@ export async function generateMetadata({
 
   const players = result.game.playerCount === 1 ? "player" : "players";
   const title = `Join ${result.game.name}`;
-  const description = `${result.game.playerCount} ${players} joined. Text JOIN ${result.game.code} to Santa.`;
+  const count = `${result.game.playerCount} ${players} joined.`;
+  const description = canJoinGame(result.game.state)
+    ? `${count} Text JOIN ${result.game.code} to Santa.`
+    : result.game.state === "DRAFT"
+      ? `${count} This game is not open yet.`
+      : `${count} This game has already started, so joining is closed.`;
   return {
     title,
     description,
     openGraph: {
       title,
       description,
-      type: "website"
+      type: "website",
+      locale: "en_GB",
+      siteName: "Santa Protocol",
+      url: `/j/${result.game.code}`
     },
     twitter: {
       card: "summary_large_image",
@@ -56,14 +64,23 @@ export default async function JoinPage({
   if (result.status === "not-found") notFound();
   if (result.status === "unavailable") return <InviteUnavailable />;
 
+  const joinOpen = canJoinGame(result.game.state);
   const joinNumber = process.env.NEXT_PUBLIC_JOIN_NUMBER;
-  const smsHref = buildJoinSmsHref(joinNumber, result.game.code);
+  const smsHref = joinOpen ? buildJoinSmsHref(joinNumber, result.game.code) : null;
   const maskedNumber = smsHref && joinNumber ? maskPhone(joinNumber) : null;
+  const contactHref = santaLineNumber() ? "/api/contact.vcf" : null;
   const avatarUrl = santaAvatarExists() ? santaAvatarPublicPath() : null;
 
   return (
     <>
-      <InvitePageView game={result.game} smsHref={smsHref} maskedNumber={maskedNumber} avatarUrl={avatarUrl} />
+      <InvitePageView
+        game={result.game}
+        joinOpen={joinOpen}
+        smsHref={smsHref}
+        maskedNumber={maskedNumber}
+        contactHref={contactHref}
+        avatarUrl={avatarUrl}
+      />
       {smsHref ? <AutoOpenSms href={smsHref} /> : null}
     </>
   );

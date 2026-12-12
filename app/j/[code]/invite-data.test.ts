@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { games, players } from "@/lib/db";
 import { MockMemoryDatabaseClient } from "@/lib/linq/testing/memory-db";
-import { readInviteGame } from "./invite-data";
+import { canJoinGame, readInviteGame } from "./invite-data";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -17,6 +17,10 @@ describe("readInviteGame", () => {
     );
     await players.create(
       { game_id: game.id, handle: "+447700900222", display_name: "Ben", joined_via: "manual" },
+      db
+    );
+    await players.create(
+      { game_id: game.id, handle: "+447700900333", display_name: "Left Elf", joined_via: "sms_link", state: "LEFT" },
       db
     );
 
@@ -52,5 +56,15 @@ describe("readInviteGame", () => {
       expect(result.game.mock).toBe(true);
       expect(result.game.name).toContain("MOCK");
     }
+  });
+});
+
+describe("canJoinGame", () => {
+  it("allows joins until the game locks", () => {
+    expect(canJoinGame("OPEN")).toBe(true);
+    expect(canJoinGame("POLLING")).toBe(true);
+    expect(canJoinGame("DRAFT")).toBe(false);
+    expect(canJoinGame("LOCKED")).toBe(false);
+    expect(canJoinGame("CLOSED")).toBe(false);
   });
 });

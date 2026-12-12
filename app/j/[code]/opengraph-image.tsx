@@ -1,18 +1,20 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
-import { normaliseGameCode } from "@/lib/linq/invite";
+import { canJoinGame, readInviteGame } from "./invite-data";
 
 export const alt = "Join a Secret Santa game with Santa Protocol.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
+export const dynamic = "force-dynamic";
 
-function decodeRouteParam(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
+let fontPromise: Promise<ArrayBuffer> | null = null;
+
+function readDotoFont(): Promise<ArrayBuffer> {
+  fontPromise ??= readFile(join(process.cwd(), "app/(site)/fonts/Doto-500.ttf")).then((file) =>
+    file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer
+  );
+  return fontPromise;
 }
 
 export default async function InviteOpenGraphImage({
@@ -21,9 +23,14 @@ export default async function InviteOpenGraphImage({
   params: Promise<{ code: string }>;
 }) {
   const { code: routeCode } = await params;
-  const code = normaliseGameCode(decodeRouteParam(routeCode)) ?? "JOIN";
-  const file = await readFile(join(process.cwd(), "app/(site)/fonts/Doto-500.ttf"));
-  const font = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
+  const result = await readInviteGame(routeCode);
+  let command = "JOIN SANTA";
+  if (result.status === "found") {
+    if (canJoinGame(result.game.state)) command = `JOIN ${result.game.code}`;
+    else if (result.game.state === "DRAFT") command = "GAME NOT OPEN";
+    else command = "JOINING CLOSED";
+  }
+  const font = await readDotoFont();
 
   return new ImageResponse(
     (
@@ -55,7 +62,7 @@ export default async function InviteOpenGraphImage({
         >
           <div style={{ fontFamily: "Doto", fontSize: 34, color: "#6B6B6B" }}>YOU ARE INVITED</div>
           <div style={{ display: "flex", fontFamily: "Doto", fontSize: 106, lineHeight: 0.95, marginTop: 20 }}>
-            JOIN {code}
+            {command}
           </div>
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>

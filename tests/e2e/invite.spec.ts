@@ -44,7 +44,10 @@ test("invite page renders a labelled MOCK game with one-tap join and contact car
   await expect(page.getByText("MOCK fixture")).toBeVisible();
   await expect(page.getByText("players joined")).toBeVisible();
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Join MOCK North Pole desk");
-  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/j\/MOCK\/opengraph-image/);
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /^https?:\/\/.*\/j\/MOCK\/opengraph-image/);
+  await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute("content", "Santa Protocol");
+  await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute("content", "en_GB");
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", /\/j\/MOCK$/);
 
   const join = page.getByTestId("join-sms-link");
   await expect(join).toBeVisible();
@@ -59,6 +62,16 @@ test("invite page renders a labelled MOCK game with one-tap join and contact car
   await noteLayout(page, testInfo, "invite-mock");
   await saveShot(page, testInfo, "invite-mock");
   expect(problems).toEqual([]);
+});
+
+test("invite social image is a large PNG", async ({ page }) => {
+  const response = await page.request.get("/j/MOCK/opengraph-image");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toContain("image/png");
+  const body = await response.body();
+  expect(body.subarray(1, 4).toString("ascii")).toBe("PNG");
+  expect(body.readUInt32BE(16)).toBe(1200);
+  expect(body.readUInt32BE(20)).toBe(630);
 });
 
 test("contact card downloads as a vCard from the running app", async ({ page }) => {

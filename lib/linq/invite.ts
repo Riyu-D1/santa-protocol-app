@@ -46,6 +46,17 @@ export function buildJoinSmsHref(number: string | null | undefined, code: string
   return `sms:${line}?&body=${encodeURIComponent(`JOIN ${normalised}`)}`;
 }
 
+export function santaLineNumber(
+  linqNumber: string | null | undefined = envValue("LINQ_FROM_NUMBER"),
+  publicJoinNumber: string | null | undefined = envValue("NEXT_PUBLIC_JOIN_NUMBER")
+): string | null {
+  for (const candidate of [linqNumber, publicJoinNumber]) {
+    const line = candidate?.trim();
+    if (line && E164.test(line)) return line;
+  }
+  return null;
+}
+
 export function maskPhone(e164: string): string {
   const digits = e164.replace(/\D/g, "");
   const last3 = digits.slice(-3);

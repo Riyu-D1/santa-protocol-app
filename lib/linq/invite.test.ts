@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildJoinSmsHref, contactCardUrl, inviteUrl, maskPhone, normaliseGameCode } from "./invite";
+import { buildJoinSmsHref, contactCardUrl, inviteUrl, maskPhone, normaliseGameCode, santaLineNumber } from "./invite";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -41,6 +41,14 @@ describe("buildJoinSmsHref", () => {
     expect(buildJoinSmsHref(undefined, "AB12")).toBeNull();
     expect(buildJoinSmsHref("07700900123", "AB12")).toBeNull();
     expect(buildJoinSmsHref("+447700900123", "bad code")).toBeNull();
+  });
+});
+
+describe("santaLineNumber", () => {
+  it("prefers the configured Linq line and falls back to the public join line", () => {
+    expect(santaLineNumber("+447700900123", "+447700900999")).toBe("+447700900123");
+    expect(santaLineNumber("not-a-phone", "+447700900999")).toBe("+447700900999");
+    expect(santaLineNumber("", "")).toBeNull();
   });
 });
 

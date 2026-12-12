@@ -39,6 +39,17 @@ describe("GET /api/contact.vcf", () => {
     }
   });
 
+  it("serialises URL as a URI value rather than escaped text", async () => {
+    vi.stubEnv("LINQ_FROM_NUMBER", lineNumber);
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://santa.example/a,b;c?x=1,2;3");
+
+    const response = await GET();
+    const body = await response.text();
+    expect(response.status).toBe(200);
+    expect(body).toContain("URL:https://santa.example/a,b;c?x=1,2;3\r\n");
+    expect(body).not.toContain("a\\,b\\;c");
+  });
+
   it("uses the public join number as a fallback and never leaks secret values", async () => {
     vi.stubEnv("LINQ_FROM_NUMBER", "not-a-phone");
     vi.stubEnv("NEXT_PUBLIC_JOIN_NUMBER", "+447700900999");
@@ -74,6 +85,7 @@ describe("buildSantaVCard", () => {
     const photoLine = unfolded.split("\r\n").find((line) => line.startsWith("PHOTO;"));
 
     expect(photoLine).toBe(`PHOTO;ENCODING=b;TYPE=JPEG:${photoData.toString("base64")}`);
+    expect(Buffer.from(photoLine!.slice(photoLine!.indexOf(":") + 1), "base64")).toEqual(photoData);
     for (const line of body.slice(0, -2).split("\r\n")) {
       expect(Buffer.byteLength(line, "utf8")).toBeLessThanOrEqual(75);
     }

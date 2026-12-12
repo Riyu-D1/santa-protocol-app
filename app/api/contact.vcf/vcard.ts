@@ -55,7 +55,7 @@ export function buildSantaVCard(input: SantaVCardInput): string {
     `TEL;TYPE=CELL,VOICE:${input.phone}`
   ];
 
-  if (input.url) lines.push(`URL:${escapeVCardText(input.url)}`);
+  if (input.url) lines.push(`URL:${input.url}`);
   if (input.photo) {
     lines.push(`PHOTO;ENCODING=b;TYPE=${input.photo.type}:${input.photo.data.toString("base64")}`);
   }

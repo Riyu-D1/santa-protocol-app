@@ -46,15 +46,24 @@ function playerLabel(count: number): string {
   return count === 1 ? "player" : "players";
 }
 
+function closedJoinCopy(game: InviteGame): string {
+  if (game.state === "DRAFT") return "This game is not open yet.";
+  return "This game has already started, so joining is closed.";
+}
+
 export function InvitePageView({
   game,
+  joinOpen,
   smsHref,
   maskedNumber,
+  contactHref,
   avatarUrl
 }: {
   game: InviteGame;
+  joinOpen: boolean;
   smsHref: string | null;
   maskedNumber: string | null;
+  contactHref: string | null;
   avatarUrl: string | null;
 }) {
   return (
@@ -80,42 +89,56 @@ export function InvitePageView({
           <p className="mt-2 text-base text-grey">{playerLabel(game.playerCount)} joined</p>
         </div>
 
-        {smsHref ? (
-          <a
-            href={smsHref}
-            data-testid="join-sms-link"
-            className="landing-cta mt-8 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-red-signal px-6 text-base font-medium text-snow"
-          >
-            Text JOIN to Santa
-          </a>
+        {joinOpen ? (
+          smsHref ? (
+            <a
+              href={smsHref}
+              data-testid="join-sms-link"
+              className="landing-cta mt-8 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-red-signal px-6 text-base font-medium text-snow"
+            >
+              Text JOIN to Santa
+            </a>
+          ) : (
+            <p className="mt-8 rounded-full border border-line px-6 py-3 text-base font-medium text-grey" role="note">
+              Santa line unavailable
+            </p>
+          )
         ) : (
           <p className="mt-8 rounded-full border border-line px-6 py-3 text-base font-medium text-grey" role="note">
-            Santa line unavailable
+            {closedJoinCopy(game)}
           </p>
         )}
 
-        <p id="join-help" className="mt-4 text-balance text-base leading-6 text-grey">
-          {smsHref && maskedNumber ? (
-            <>
-              Opens a text to <span className="whitespace-nowrap font-mono text-ink">{maskedNumber}</span> with{" "}
-              <span className="whitespace-nowrap font-mono text-ink" translate="no">
-                JOIN {game.code}
-              </span>{" "}
-              filled in.
-            </>
-          ) : (
-            <>The Santa line is not published on this deploy.</>
-          )}
-        </p>
-        <p className="mt-3 text-sm leading-6 text-grey">On an iPhone, Messages opens automatically after this page loads.</p>
-        <a
-          href="/api/contact.vcf"
-          download="santa.vcf"
-          data-testid="save-contact-link"
-          className="landing-link mt-5 inline-flex min-h-11 items-center justify-center text-base font-medium text-ink underline decoration-line underline-offset-4"
-        >
-          Save Santa to contacts
-        </a>
+        {joinOpen ? (
+          <p id="join-help" className="mt-4 text-balance text-base leading-6 text-grey">
+            {smsHref && maskedNumber ? (
+              <>
+                Opens a text to <span className="whitespace-nowrap font-mono text-ink">{maskedNumber}</span> with{" "}
+                <span className="whitespace-nowrap font-mono text-ink" translate="no">
+                  JOIN {game.code}
+                </span>{" "}
+                filled in.
+              </>
+            ) : (
+              <>The Santa line is not published on this deploy.</>
+            )}
+          </p>
+        ) : null}
+        {joinOpen && smsHref ? (
+          <p className="mt-3 text-sm leading-6 text-grey">
+            On an iPhone, Santa tries to open Messages automatically. If nothing happens, use the button above.
+          </p>
+        ) : null}
+        {contactHref ? (
+          <a
+            href={contactHref}
+            download="santa.vcf"
+            data-testid="save-contact-link"
+            className="landing-link mt-5 inline-flex min-h-11 items-center justify-center text-base font-medium text-ink underline decoration-line underline-offset-4"
+          >
+            Save Santa to contacts
+          </a>
+        ) : null}
       </section>
     </Shell>
   );

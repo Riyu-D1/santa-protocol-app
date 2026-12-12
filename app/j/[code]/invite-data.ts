@@ -17,6 +17,10 @@ export type InviteGameResult =
   | { status: "not-found" }
   | { status: "unavailable" };
 
+export function canJoinGame(state: GameState): boolean {
+  return state === "OPEN" || state === "POLLING";
+}
+
 function decodeRouteParam(value: string): string {
   try {
     return decodeURIComponent(value);
@@ -46,7 +50,8 @@ export async function readInviteGame(routeCode: string, client?: DatabaseClient)
   try {
     const game = await games.getByCode(code, client);
     if (game) {
-      const playerCount = await players.countByGame(game.id, client);
+      const roster = await players.listByGame(game.id, client);
+      const playerCount = roster.filter((player) => player.state !== "LEFT").length;
       return {
         status: "found",
         game: {
