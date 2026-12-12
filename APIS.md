@@ -49,11 +49,15 @@ Anything marked **VERIFY** has not been confirmed against a live call. Nothing h
 - Label it clearly in the UI and the README: "Payments: demo mode". Treasurer still creates the same internal `payments` rows, the dashboard shows `MOCK` on the payment card, and an admin button marks it paid. Never claim real money moved. Do not pretend an Apple Pay payment happened.
 - Or ask Linq staff for a test-mode route (**VERIFY**).
 
-## Nebius Token Factory (Power-Up)
-- Base URL: `https://api.tokenfactory.nebius.com/v1/` (OpenAI-compatible). Env `NEBIUS_API_KEY`. Console: https://tokenfactory.nebius.com . Quickstart: https://docs.tokenfactory.nebius.com/quickstart
-- Vision: send `image_url` content parts (URL or base64) to `/chat/completions`. Docs: https://docs.tokenfactory.nebius.com/api-reference/examples/vision-capabilities
-- Vision model ids seen in docs/listings: `Qwen/Qwen2-VL-72B-Instruct`, `Qwen/Qwen2.5-VL-72B-Instruct` (also `Qwen/Qwen2-VL-7B-Instruct`). **VERIFY** the current list in the Nebius playground before choosing; put the chosen id in `NEBIUS_VISION_MODEL`.
-- Power-Up proof: keep a log/screenshot of a vision call from the Interviewer path.
+## Nebius Token Factory (Power-Up: "Run it on open models") — HOT PATH
+- What wins (sponsor brief): open-weight models doing load-bearing work on the hottest user-facing loop. For us that is **sub-2s Linq iMessage replies**: Conductor and Interviewer text replies run on Nebius first, OpenAI only as fallback. Vision on photos stays on Nebius too.
+- Account: each builder makes their own at https://dev.nebius.com/token-factory and pays their own usage this week (prize is credits only, no per-builder credits).
+- Base URL `https://api.tokenfactory.nebius.com/v1` (OpenAI-compatible). Env: `NEBIUS_API_KEY`, `NEBIUS_BASE_URL`, `NEBIUS_MODEL_ID` (fast text model, hot path), `NEBIUS_VISION_MODEL` (vision). Pick both ids from the **live** Token Factory catalogue in the dashboard, never from old examples (retired ids are a disqualifier).
+- Starter: https://github.com/nerdconf/shipmas-starter/tree/main/nebius-open (`nebius-open/ts`, Next 15 / Node 22.18+) has `<NebiusModelBadge />` and `renderNebiusBadgeHtml()`. Use it or match its output.
+- Runtime proof (judges check in 30 s): a live `NebiusModelBadge` showing `model-id | latency ms | tok/s` taken from each real completion, visible on `/live` and in API responses. Never hardcode or fake the badge (disqualifier).
+- Tracked signals: public repo URL, verified Nebius base URL, `NEBIUS_MODEL_ID`, runtime latency ms, tokens/sec, real token usage (checked after close). Dead config with zero usage is a disqualifier.
+- Vision: send `image_url` content parts to `/chat/completions`. Docs: https://docs.tokenfactory.nebius.com/api-reference/examples/vision-capabilities
+- Latency budget: reply text must come back in < 2 s p50. Keep prompts short, `max_tokens` ~120, stream if needed, timeout 4 s then fall back to OpenAI and record `provider: "openai-fallback"` in telemetry.
 
 ## OpenAI
 - Docs: https://platform.openai.com/docs . Use for Conductor wording, Gift Scout, transcription of voice notes (`POST /v1/audio/transcriptions`, https://platform.openai.com/docs/api-reference/audio). Model ids go in env vars; choose from the dashboard at the venue (**VERIFY**).
