@@ -3,6 +3,8 @@ import type { Game, GameState, InternalEvent, Player, Poll } from "../../types";
 import { draw as matchmakerDraw } from "../matchmaker";
 import { createInterviewer, factsFromWish, startInterview as interviewerStartInterview } from "../interviewer";
 import { isInterviewComplete } from "../interviewer/extract";
+import { scoutGiver, type SuggestOptions } from "../giftscout";
+import type { IdeaGenerator } from "../giftscout/types";
 import { requestPot as treasurerRequestPot } from "../treasurer";
 import { reveal as santaReveal } from "../santa";
 import { createGameChat } from "../../linq/groups";
@@ -22,6 +24,9 @@ export interface ConductorDependencies {
   startInterview?: typeof interviewerStartInterview;
   requestPot?: typeof treasurerRequestPot;
   reveal?: typeof santaReveal;
+  scoutGiver?: typeof scoutGiver;
+  scoutGenerateIdeas?: IdeaGenerator;
+  scoutReply?: SuggestOptions["reply"];
   now?: () => Date;
   reply?: (input: {
     system: string;
@@ -244,6 +249,69 @@ async function handleGameDrawn(gameId: string, deps: ConductorDependencies): Pro
   }
 }
 
+function resolveScoutGiver(deps: ConductorDependencies): typeof scoutGiver {
+  if (deps.scoutGiver) return deps.scoutGiver;
+  if (!deps.scoutGenerateIdeas && !deps.scoutReply) return scoutGiver;
+  return (gameId, giverId, options) =>
+    scoutGiver(gameId, giverId, {
+      ...options,
+      generateIdeas: deps.scoutGenerateIdeas ?? options?.generateIdeas,
+      reply: deps.scoutReply ?? options?.reply
+    });
+}
+
+/**
+ * Runs Gift Scout once per active giver who has an assignment and sends each of
+ * them one DM with the composed ideas bubble. A giver without a DM chat or a
+ * failing scout never blocks the other givers or the move into COLLECTING, and
+ * nothing here logs pairings or wish text.
+ */
+async function runGiftScouts(gameId: string, deps: ConductorDependencies): Promise<void> {
+  const db = deps.db;
+  const [joined, gameAssignments] = await Promise.all([activePlayers(gameId, db), assignments.listByGame(gameId, db)]);
+  const giverIds = new Set(gameAssignments.map((assignment) => assignment.giver_id));
+  const scout = resolveScoutGiver(deps);
+  const givers = joined.filter((player) => giverIds.has(player.id));
+  // Ideas are drafted in parallel (the model call is the slow part), but the DMs
+  // are sent one at a time: the outbound queue is built for a sequential caller.
+  const runs = await Promise.all(
+    givers.map(async (player) => {
+      try {
+        const run = await scout(gameId, player.id, { client: db });
+        return { player, run };
+      } catch (error) {
+        if (!isNotImplemented(error)) {
+          console.warn(`giftscout.scout failed game=${gameId} player=${player.id} reason=${error instanceof Error ? error.name : "unknown"}`);
+        }
+        return null;
+      }
+    })
+  );
+  for (const entry of runs) {
+    if (!entry) continue;
+    const { player, run } = entry;
+    if (!player.dm_chat_id) {
+      console.info(`giftscout.dm skipped game=${gameId} player=${player.id} reason=no_dm_chat`);
+      continue;
+    }
+    try {
+      await (deps.outboundSend ?? send)(
+        {
+          gameId,
+          chatId: player.dm_chat_id,
+          parts: [{ type: "text", value: run.message }],
+          idempotencyKey: `game:${gameId}:giftscout:ideas:${player.id}`,
+          agent: "giftscout"
+        },
+        { db }
+      );
+    } catch (error) {
+      if (isNotImplemented(error)) continue;
+      console.warn(`giftscout.dm failed game=${gameId} player=${player.id} reason=${error instanceof Error ? error.name : "unknown"}`);
+    }
+  }
+}
+
 async function moveToCollectingIfReady(gameId: string, deps: ConductorDependencies): Promise<void> {
   const db = deps.db;
   const game = await games.getById(gameId, db);
@@ -258,6 +326,7 @@ async function moveToCollectingIfReady(gameId: string, deps: ConductorDependenci
 
   const updated = await updateGameState(game, "COLLECTING", deps);
   if (!updated) return;
+  await runGiftScouts(gameId, deps);
   await sendGroupText(updated, copy.collecting, "collecting", deps);
   try {
     if (deps.requestPot) await deps.requestPot(gameId);

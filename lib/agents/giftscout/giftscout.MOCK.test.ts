@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { DatabaseClient, DbFilter, SelectManyOptions } from "../../db/client";
-import { suggest, type ScoutIdea } from "./index";
+import { scoutGiver, suggest, type ScoutIdea } from "./index";
 
 const gameId = "11111111-1111-4111-8111-111111111111";
 const giverId = "22222222-2222-4222-8222-222222222222";
@@ -255,5 +255,114 @@ describe("Gift Scout budget cap", () => {
       if (previousModel === undefined) delete process.env.OPENAI_MODEL;
       else process.env.OPENAI_MODEL = previousModel;
     }
+  });
+});
+
+function threeIdeas(): ScoutIdea[] {
+  return [
+    {
+      title: "Wool walking socks",
+      why: "They like wool socks.",
+      est_price_minor: 1200,
+      currency: "gbp",
+      url: null,
+      source: "llm",
+      is_mock: true
+    },
+    {
+      title: "Pocket sketchbook",
+      why: "A small extra.",
+      est_price_minor: 800,
+      currency: "gbp",
+      url: null,
+      source: "llm",
+      is_mock: true
+    },
+    {
+      title: "Tea towel",
+      why: "Useful and inside the budget.",
+      est_price_minor: 600,
+      currency: "gbp",
+      url: null,
+      source: "llm",
+      is_mock: true
+    }
+  ];
+}
+
+describe("Gift Scout scoutGiver run", () => {
+  it("saves the ideas and returns the composed bubble from a single composition", async () => {
+    const client = new MemoryDatabaseClient();
+    seedGame(client, 2000);
+    const reply = vi.fn(async () => ({
+      text: "Three ideas under the budget. Text STOP if you want to leave.\n1. Wool walking socks, £12.00\n2. Pocket sketchbook, £8.00\n3. Tea towel, £6.00",
+      telemetry: {
+        provider: "nebius" as const,
+        model: "mock-model",
+        latencyMs: 5,
+        tokensPerSec: 10,
+        promptTokens: 1,
+        completionTokens: 1,
+        at: new Date().toISOString()
+      }
+    }));
+
+    const run = await scoutGiver(gameId, giverId, {
+      client,
+      reply,
+      generateIdeas: async () => threeIdeas()
+    });
+
+    expect(run.ideas).toHaveLength(3);
+    expect(reply).toHaveBeenCalledTimes(1);
+    expect(run.message).toContain("Wool walking socks");
+    expect(run.message).toContain("£12.00");
+    const savedRows = await client.selectMany("gift_ideas", { filters: [{ column: "giver_id", operator: "eq", value: giverId }] });
+    expect(savedRows).toHaveLength(3);
+  });
+
+  it("falls back to the deterministic bubble when no reply model answers", async () => {
+    const client = new MemoryDatabaseClient();
+    seedGame(client, 2000);
+
+    const run = await scoutGiver(gameId, giverId, {
+      client,
+      reply: async () => null,
+      generateIdeas: async () => threeIdeas()
+    });
+
+    expect(run.message).toContain("Three ideas under the budget");
+    expect(run.message).toContain("Wool walking socks");
+    expect(run.message).not.toMatch(/https?:\/\//);
+  });
+
+  it("falls back to the deterministic bubble when the reply provider errors", async () => {
+    const client = new MemoryDatabaseClient();
+    seedGame(client, 2000);
+
+    const run = await scoutGiver(gameId, giverId, {
+      client,
+      reply: async () => {
+        throw new Error("MOCK reply boom");
+      },
+      generateIdeas: async () => threeIdeas()
+    });
+
+    expect(run.ideas).toHaveLength(3);
+    expect(run.message).toContain("Three ideas under the budget");
+  });
+
+  it("keeps suggest returning only the ideas", async () => {
+    const client = new MemoryDatabaseClient();
+    seedGame(client, 2000);
+
+    const ideas = await suggest(gameId, giverId, {
+      client,
+      reply: async () => null,
+      generateIdeas: async () => threeIdeas()
+    });
+
+    expect(ideas).toHaveLength(3);
+    expect(ideas.every((idea) => idea.giver_id === giverId && idea.receiver_id === receiverId)).toBe(true);
   });
 });
