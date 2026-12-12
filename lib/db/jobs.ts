@@ -30,14 +30,27 @@ async function enqueue(input: JobInsert, client?: DatabaseClient): Promise<Enque
     const parsed = jobSchema.parse(existing);
     // A terminal job row must not block fresh work under the same key: reset it
     // to queued so e.g. a game that loses and regains its third player gets a
-    // real retry rather than a dead dedupe hit.
+    // real retry rather than a dead dedupe hit. The reset is a compare-and-set
+    // on the terminal status itself: if the row was already revived and claimed
+    // by a runner in the meantime, the CAS matches zero rows and the active
+    // claim is left alone.
     if (parsed.status === "done" || parsed.status === "dead") {
-      const revived = await base.update(
-        parsed.id,
-        { status: "queued", attempts: 0, run_at: values.run_at, last_error: null, payload_json: values.payload_json ?? parsed.payload_json },
-        db
-      );
-      if (revived) return { outcome: "queued", job: revived };
+      const patch = { status: "queued", attempts: 0, run_at: values.run_at, last_error: null, payload_json: values.payload_json ?? parsed.payload_json };
+      for (const terminal of ["done", "dead"] as const) {
+        if (parsed.status !== terminal) continue;
+        const reset = await casUpdate(
+          "jobs",
+          patch,
+          [
+            { column: "id", operator: "eq", value: parsed.id },
+            { column: "status", operator: "eq", value: terminal }
+          ],
+          client
+        );
+        if (reset > 0) {
+          return { outcome: "queued", job: jobSchema.parse({ ...parsed, ...patch }) };
+        }
+      }
     }
     return { outcome: "duplicate", job: parsed };
   }
