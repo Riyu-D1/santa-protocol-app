@@ -2,6 +2,7 @@ import { webhookEvents } from "../db";
 import { inboundMessageIdForDedupe } from "./normalise";
 import { processWebhookPayload, type ProcessWebhookDependencies } from "./processor";
 import type { ConductorAiTelemetry } from "../agents/conductor/ai-reply";
+import { redactText } from "./privacy";
 import { verifyLinqWebhookSignature } from "./signature";
 
 export interface LinqWebhookDependencies extends ProcessWebhookDependencies {
@@ -17,6 +18,11 @@ export interface LinqWebhookDependencies extends ProcessWebhookDependencies {
 export interface LinqWebhookResult {
   status: number;
   body: Record<string, unknown>;
+}
+
+function errorForLog(error: unknown): string {
+  if (error instanceof Error) return `${error.name}: ${redactText(error.message)}`;
+  return "unknown";
 }
 
 function parsePayload(rawBody: string): unknown | null {
@@ -73,15 +79,28 @@ export async function handleLinqWebhook(
         );
       }
       await markProcessed(verification.eventId, deps.db);
-    } catch {
-      await markFailed(verification.eventId, deps.db);
+    } catch (error) {
+      console.error("[w1] linq webhook processing failed", {
+        eventId: verification.eventId,
+        eventType,
+        messageId: inboundMessageIdForDedupe(payload),
+        error: errorForLog(error)
+      });
+      try {
+        await markFailed(verification.eventId, deps.db);
+      } catch (markError) {
+        console.error("[w1] linq webhook markFailed failed", {
+          eventId: verification.eventId,
+          error: errorForLog(markError)
+        });
+      }
     }
   };
 
   const processInline = typeof deps.processInline === "function" ? deps.processInline(payload) : deps.processInline === true;
   if (processInline) await runProcessing();
   else if (deps.schedule) deps.schedule(runProcessing);
-  else void runProcessing();
+  else await runProcessing();
 
   const latestAi = aiTelemetry.at(-1);
   return {
