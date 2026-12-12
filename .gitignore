@@ -3,6 +3,9 @@ node_modules/
 .vercel/
 coverage/
 qa/
+tests/e2e/.output/
+playwright-report/
+test-results/
 .env*
 !.env.example
 *.tsbuildinfo
