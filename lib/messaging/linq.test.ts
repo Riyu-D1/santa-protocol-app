@@ -36,6 +36,20 @@ describe("[MOCK] Linq messaging adapter", () => {
     expect(client.updateChat).toHaveBeenCalledWith("chat-1", { display_name: "Santa Protocol ABCD" });
   });
 
+  it("returns the group id when Linq rejects only the display-title update", async () => {
+    const client = clientMock();
+    vi.mocked(client.updateChat).mockRejectedValueOnce(new Error("title rejected"));
+    const provider = createLinqMessagingProvider({ client, env: { LINQ_FROM_NUMBER: "+15550001000" } });
+
+    await expect(provider.createGroup({
+      gameId: "game-1",
+      code: "ABCD",
+      recipients: [{ handle: "+15550000001" }],
+      openingText: "Crew assembled.",
+      idempotencyKey: "group-key"
+    })).resolves.toEqual({ groupId: "chat-1", messageId: "message-1", fanout: false });
+  });
+
   it("rejects pool-only multi-line Linq configuration instead of choosing a line players never texted", async () => {
     const provider = createLinqMessagingProvider({
       client: clientMock(),

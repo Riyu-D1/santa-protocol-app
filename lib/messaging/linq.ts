@@ -57,7 +57,11 @@ export function createLinqMessagingProvider(options: LinqMessagingProviderOption
         }
       });
       if (!result.chatId) throw new Error("Linq did not return a group chat id");
-      await linq().updateChat(result.chatId, { display_name: `Santa Protocol ${input.code}` });
+      try {
+        await linq().updateChat(result.chatId, { display_name: `Santa Protocol ${input.code}` });
+      } catch {
+        console.warn("[messaging] Linq group title update failed", { chatIdPresent: true });
+      }
       return { groupId: result.chatId, messageId: result.messageId, fanout: false };
     },
 
