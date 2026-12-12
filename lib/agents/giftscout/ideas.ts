@@ -1,5 +1,4 @@
 import { stripMarkdown } from "./format";
-import { generateLiveIdeas } from "./structured";
 import type { IdeaGenerator, IdeaRequest, ScoutIdea } from "./types";
 
 function tidy(value: string): string {
@@ -91,8 +90,6 @@ export function enforceBudget(ideas: ScoutIdea[], request: IdeaRequest): ScoutId
 }
 
 export const generateIdeas: IdeaGenerator = async (request) => {
-  const live = await generateLiveIdeas(request);
-  if (live && live.length > 0) return enforceBudget(live, request);
-  console.info(`giftscout.generate ${JSON.stringify({ mock: true, reason: "no_model", ideas: "MOCK" })}`);
-  return mockIdeasFromWishes(request);
+  console.info(`giftscout.generate ${JSON.stringify({ mock: true, reason: "local_wish_list", ideas: "MOCK" })}`);
+  return enforceBudget(mockIdeasFromWishes(request), request);
 };

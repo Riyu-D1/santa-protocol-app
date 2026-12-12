@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatGiftIdeasMessage, sentenceCount, stripMarkdown } from "./format";
+import { enforceGiftMessage, formatGiftIdeasMessage, sentenceCount, stripMarkdown } from "./format";
 
 describe("gift idea message format", () => {
   it("writes a plain numbered list with prices in British English", () => {
@@ -38,6 +38,18 @@ describe("gift idea message format", () => {
     expect(message).not.toContain("😀");
     expect(message).not.toContain("🎄");
     expect(sentenceCount(message)).toBeLessThanOrEqual(2);
+  });
+
+  it("strips a drifted model bubble back to the budget list", () => {
+    const ideas = [
+      { title: "Wool socks", est_price_minor: 1200, currency: "gbp" },
+      { title: "Sketchbook", est_price_minor: 800, currency: "gbp" }
+    ];
+    const drifted = enforceGiftMessage("**Wow** 🎁 🎅 see https://example.com/nope\n1. Wool socks, £90.00", ideas);
+    expect(drifted).toContain("£12.00");
+    expect(drifted).not.toContain("http");
+    expect(drifted).not.toContain("**");
+    expect(sentenceCount(drifted)).toBeLessThanOrEqual(2);
   });
 
   it("still offers STOP when nothing fitted", () => {

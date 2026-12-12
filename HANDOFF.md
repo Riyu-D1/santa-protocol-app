@@ -21,12 +21,11 @@ Shared UUID-table helpers exported from `lib/db/` have `create`, `createMany`, `
 ## W3
 
 - Interviewer, Gift Scout and AI signatures are stubbed against the shared types. Wish rows are represented by `WishProfile` in `lib/types/`.
-- Gift Scout `suggest(gameId, giverId)` and `findRealListings` now live in `lib/agents/giftscout/` (Luxor under `lib/agents/giftscout/luxor/`). Message copy is `formatGiftIdeasMessage`. This window did not edit `lib/ai/` or `lib/agents/interviewer/`.
+- Gift Scout `suggest(gameId, giverId)` lives in `lib/agents/giftscout/`. Luxor moved to W6: this window does not own `lib/agents/giftscout/luxor/`. It calls `runGiftScoutInSandbox()` only if that export exists, and otherwise skips and leaves `url` null.
 - There is still no giver-only assignments helper. Gift Scout calls `assignments.listByGame` and keeps only that giver's `receiver_id`. It does not log pairs. W0: please add `assignments.receiverForGiver(gameId, giverId)` that returns only the receiver id.
-- `lib/ai` still has no `structured()` helper. Gift Scout uses a labelled adapter in `lib/agents/giftscout/structured.ts` (OpenAI JSON, one retry). With no `OPENAI_API_KEY` or `OPENAI_MODEL`, ideas are MOCK (`is_mock=true`, `url=null`).
-- `LUXOR_API_KEY` is in `.env.example` but not in `lib/config/env.ts` (W0). Gift Scout reads `process.env.LUXOR_API_KEY` itself. Please add it to the env schema and accept the `lx_` prefix.
-- `@luxorai/sandbox` is not in `package.json` (root config is W0). Luxor loads it dynamically and, if the module is missing, returns the plain ideas with `url` null. Please add the dependency so the smoke script can open a real sandbox.
-- README should name `lib/agents/giftscout/luxor/` as the Luxor proof path. W0 owns `README.md`, so this note is the pointer.
+- `lib/ai.reply` is not implemented yet (another window owns `lib/ai/`, `app/api/ai/`, and `components/nebius/`). Gift Scout user-facing text uses a labelled adapter in `lib/agents/giftscout/reply.ts`: Nebius `NEBIUS_MODEL_ID` first, OpenAI only after a 4 second timeout. Telemetry is taken from the response usage and the measured latency. With no Nebius key, the bubble is the local MOCK list (`is_mock=true` on placeholder ideas, `url=null`).
+- `NEBIUS_MODEL_ID` is in `.env.example` but not in `lib/config/env.ts` (W0). The adapter reads `process.env.NEBIUS_MODEL_ID` and `process.env.NEBIUS_API_KEY` directly. Please add `NEBIUS_MODEL_ID` to the env schema.
+- README should name `lib/ai` and the live `NEBIUS_MODEL_ID` once `reply()` lands there. W0 owns `README.md`.
 
 ## W4
 

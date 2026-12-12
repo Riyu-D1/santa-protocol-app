@@ -59,6 +59,36 @@ export function sentenceCount(text: string): number {
   return withoutMarkers.match(/[.!?]+/g)?.length ?? 0;
 }
 
+export function stripMarkdownKeepLines(value: string): string {
+  return value
+    .split("\n")
+    .map((line) => stripMarkdown(line))
+    .filter((line) => line.length > 0)
+    .join("\n")
+    .trim();
+}
+
+function pricesInMinor(text: string): number[] {
+  const found: number[] = [];
+  for (const match of text.matchAll(/(?:£|\$)\s?(\d+)\.(\d{2})/g)) {
+    found.push(Number(match[1]) * 100 + Number(match[2]));
+  }
+  return found;
+}
+
+export function enforceGiftMessage(
+  text: string,
+  ideas: Array<{ title: string; est_price_minor: number; currency: string }>
+): string {
+  const fallback = formatGiftIdeasMessage(ideas);
+  const cleaned = capEmoji(capSentences(stripMarkdownKeepLines(text)));
+  const hasList = /(^|\n)\d+\.\s+\S/.test(cleaned);
+  const cap = Math.max(0, ...ideas.map((idea) => idea.est_price_minor));
+  const overBudget = pricesInMinor(cleaned).some((price) => price > cap);
+  if (!hasList || overBudget || sentenceCount(cleaned) > 2 || /https?:\/\//.test(cleaned)) return fallback;
+  return cleaned;
+}
+
 export function formatGiftIdeasMessage(
   ideas: Array<{ title: string; est_price_minor: number; currency: string }>
 ): string {

@@ -1,11 +1,14 @@
 import { assignments, games, giftIdeas, wishes, type DatabaseClient } from "../../db";
 import type { GiftIdea, Wish } from "../../types";
 import { enforceBudget, generateIdeas as defaultGenerateIdeas } from "./ideas";
-import { findRealListings, type FindRealListingsOptions } from "./luxor";
+import { composeGiftScoutMessage } from "./message";
+import { giftScoutReply, type ReplyRequest, type ReplyResult } from "./reply";
+import { applyW6Sandbox } from "./sandbox";
 import type { IdeaGenerator, IdeaRequest } from "./types";
 
-export { formatGiftIdeasMessage, formatPrice } from "./format";
-export { clearListingCache, findRealListings, LUXOR_HARD_TIMEOUT_MS } from "./luxor";
+export { enforceGiftMessage, formatGiftIdeasMessage, formatPrice } from "./format";
+export { composeGiftScoutMessage } from "./message";
+export { clearReplyTelemetry, giftScoutReply, lastReplyTelemetry, NEBIUS_REPLY_TIMEOUT_MS } from "./reply";
 export type { ScoutIdea } from "./types";
 
 export class GiftScoutError extends Error {
@@ -18,7 +21,7 @@ export class GiftScoutError extends Error {
 export interface SuggestOptions {
   client?: DatabaseClient;
   generateIdeas?: IdeaGenerator;
-  listings?: FindRealListingsOptions;
+  reply?: (request: ReplyRequest) => Promise<ReplyResult | null>;
 }
 
 function mergeWishes(rows: Wish[], budgetMinor: number, currency: string): IdeaRequest {
@@ -47,22 +50,6 @@ function mergeWishes(rows: Wish[], budgetMinor: number, currency: string): IdeaR
   };
 }
 
-export function wishProfileCacheKey(rows: Wish[], budgetMinor: number, currency: string): string {
-  return JSON.stringify({
-    budgetMinor,
-    currency: currency.toLowerCase(),
-    wishes: rows.map((row) => ({
-      id: row.id,
-      updated_at: row.updated_at,
-      likes: row.likes,
-      dislikes: row.dislikes,
-      notes: row.notes,
-      sizes_json: row.sizes_json,
-      vision_summary: row.vision_summary
-    }))
-  });
-}
-
 async function receiverForGiver(gameId: string, giverId: string, client?: DatabaseClient): Promise<string | null> {
   const rows = await assignments.listByGame(gameId, client);
   return rows.find((row) => row.giver_id === giverId)?.receiver_id ?? null;
@@ -81,17 +68,14 @@ export async function suggest(gameId: string, giverId: string, options: SuggestO
   const generate = options.generateIdeas ?? defaultGenerateIdeas;
   const drafted = await generate(request);
   const capped = enforceBudget(drafted, request);
-  const listed = await findRealListings(capped, game.budget_minor, game.currency, {
-    ...options.listings,
-    wishProfileKey: options.listings?.wishProfileKey ?? wishProfileCacheKey(wishRows, game.budget_minor, game.currency)
-  });
+  const listed = await applyW6Sandbox(capped, game.budget_minor, game.currency);
 
   const withinBudget = listed.filter((idea) => idea.est_price_minor <= game.budget_minor).slice(0, 5);
   if (withinBudget.length < 3) {
     throw new GiftScoutError("Gift scout could not fill three ideas inside the budget.");
   }
 
-  return giftIdeas.createMany(
+  const saved = await giftIdeas.createMany(
     withinBudget.map((idea) => ({
       game_id: gameId,
       receiver_id: receiverId,
@@ -106,4 +90,8 @@ export async function suggest(gameId: string, giverId: string, options: SuggestO
     })),
     client
   );
+  await composeGiftScoutMessage(saved, options.reply ?? giftScoutReply).catch(() => {
+    console.info("giftscout.reply provider=mock reason=reply_error");
+  });
+  return saved;
 }

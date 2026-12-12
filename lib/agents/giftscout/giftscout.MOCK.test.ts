@@ -1,10 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { describe, expect, it, beforeEach } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { DatabaseClient, DbFilter, SelectManyOptions } from "../../db/client";
-import { clearListingCache, suggest, type ScoutIdea } from "./index";
-import type { LuxorSearchClient } from "./luxor/client";
-import fixture from "./luxor/fixtures/sandbox-output.MOCK.json";
+import { suggest, type ScoutIdea } from "./index";
 
 const gameId = "11111111-1111-4111-8111-111111111111";
 const giverId = "22222222-2222-4222-8222-222222222222";
@@ -153,10 +150,6 @@ function seedGame(client: MemoryDatabaseClient, budgetMinor = 2000): void {
 }
 
 describe("Gift Scout budget cap", () => {
-  beforeEach(() => {
-    clearListingCache();
-  });
-
   it("drops prices over the cap, refuses invented links, and marks MOCK fillers", async () => {
     const client = new MemoryDatabaseClient();
     seedGame(client, 2000);
@@ -164,7 +157,7 @@ describe("Gift Scout budget cap", () => {
 
     const ideas = await suggest(gameId, giverId, {
       client,
-      listings: { apiKey: null },
+      reply: async () => null,
       generateIdeas: async (request) => {
         seenLikes = request.likes;
         const overBudget: ScoutIdea = {
@@ -200,6 +193,46 @@ describe("Gift Scout budget cap", () => {
     expect(ideas.some((idea) => idea.title.toLowerCase().includes("motorbike"))).toBe(false);
   });
 
+  it("skips Luxor until W6 exports runGiftScoutInSandbox", async () => {
+    const client = new MemoryDatabaseClient();
+    seedGame(client, 2000);
+    const ideas = await suggest(gameId, giverId, {
+      client,
+      reply: async () => null,
+      generateIdeas: async () => [
+        {
+          title: "Wool walking socks",
+          why: "They like wool socks.",
+          est_price_minor: 1200,
+          currency: "gbp",
+          url: "https://example.com/invented",
+          source: "llm",
+          is_mock: true
+        },
+        {
+          title: "Pocket sketchbook",
+          why: "A small extra.",
+          est_price_minor: 800,
+          currency: "gbp",
+          url: null,
+          source: "llm",
+          is_mock: true
+        },
+        {
+          title: "Tea towel",
+          why: "Useful and inside the budget.",
+          est_price_minor: 600,
+          currency: "gbp",
+          url: null,
+          source: "llm",
+          is_mock: true
+        }
+      ]
+    });
+    expect(ideas.every((idea) => idea.url === null)).toBe(true);
+    expect(ideas.every((idea) => idea.est_price_minor <= 2000)).toBe(true);
+  });
+
   it("uses MOCK ideas when no model is configured", async () => {
     const previousKey = process.env.OPENAI_API_KEY;
     const previousModel = process.env.OPENAI_MODEL;
@@ -210,7 +243,7 @@ describe("Gift Scout budget cap", () => {
       seedGame(client, 1500);
       const ideas = await suggest(gameId, giverId, {
         client,
-        listings: { apiKey: null }
+        reply: async () => null
       });
       expect(ideas).toHaveLength(3);
       expect(ideas.every((idea) => idea.is_mock && idea.url === null)).toBe(true);
@@ -222,91 +255,5 @@ describe("Gift Scout budget cap", () => {
       if (previousModel === undefined) delete process.env.OPENAI_MODEL;
       else process.env.OPENAI_MODEL = previousModel;
     }
-  });
-
-  it("stores a MOCK sandbox listing only when it is inside the budget", async () => {
-    const client = new MemoryDatabaseClient();
-    seedGame(client, 2000);
-    let creates = 0;
-    let terminated = 0;
-    const logs: string[] = [];
-    const sandbox: LuxorSearchClient = {
-      async create() {
-        creates += 1;
-        return {
-          id: fixture.sessionId,
-          async writeFile() {},
-          async exec() {
-            return { exitCode: 0, stdout: JSON.stringify(fixture), stderr: "" };
-          },
-          async readFile() {
-            return "";
-          },
-          async terminate() {
-            terminated += 1;
-          }
-        };
-      }
-    };
-
-    const draft = async (): Promise<ScoutIdea[]> => [
-      {
-        title: "Wool walking socks",
-        why: "They like wool socks.",
-        est_price_minor: 1500,
-        currency: "gbp",
-        url: null,
-        source: "llm",
-        is_mock: true
-      },
-      {
-        title: "Board game",
-        why: "A backup if the socks sell out.",
-        est_price_minor: 1500,
-        currency: "gbp",
-        url: null,
-        source: "llm",
-        is_mock: true
-      },
-      {
-        title: "Pocket sketchbook",
-        why: "Small enough for the budget.",
-        est_price_minor: 800,
-        currency: "gbp",
-        url: null,
-        source: "llm",
-        is_mock: true
-      }
-    ];
-
-    const first = await suggest(gameId, giverId, {
-      client,
-      generateIdeas: draft,
-      listings: { client: sandbox, apiKey: "lx_test", simulated: true, log: (line) => logs.push(line) }
-    });
-    const second = await suggest(gameId, giverId, {
-      client,
-      generateIdeas: draft,
-      listings: { client: sandbox, apiKey: "lx_test", simulated: true, log: (line) => logs.push(line) }
-    });
-
-    const socks = first.find((idea) => idea.title === "Wool walking socks");
-    const game = first.find((idea) => idea.title === "Board game");
-    expect(socks?.url).toBe("https://www.johnlewis.com/wool-walking-socks/p123");
-    expect(socks?.est_price_minor).toBe(1200);
-    expect(socks?.source).toBe("search");
-    expect(socks?.is_mock).toBe(true);
-    expect(game?.url).toBeNull();
-    expect(game?.est_price_minor).toBe(1500);
-    expect(first.every((idea) => idea.est_price_minor <= 2000 && idea.is_mock)).toBe(true);
-    expect(creates).toBe(1);
-    expect(terminated).toBe(1);
-    expect(second[0]?.title).toBe(first[0]?.title);
-    expect(logs.some((line) => line.includes(fixture.sessionId))).toBe(true);
-    expect(logs.some((line) => line.includes(fixture.screenshotPath))).toBe(true);
-    expect(logs.some((line) => line.includes(fixture.opened[0] ?? ""))).toBe(true);
-    expect(readFileSync(new URL("./luxor/fixtures/sandbox-output.MOCK.json", import.meta.url), "utf8")).toContain(
-      '"label": "MOCK"'
-    );
   });
 });
