@@ -176,7 +176,6 @@ export function LandingView({ smsHref, qrDataUrl, maskedNumber, referralName }: 
           <Link href="/live" className="landing-link underline decoration-line underline-offset-4">
             Live board
           </Link>
-          <p>Not affiliated with Apple.</p>
         </div>
       </footer>
     </>
