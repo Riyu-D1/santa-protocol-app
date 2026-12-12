@@ -1,4 +1,38 @@
-# PROGRESS — public-v1 transformation
+# Public v1 progress
+
+## Done
+
+- Created long-lived `public-v1` branch from `main`; `main` has not been modified and nothing has been merged.
+- Completed Phase 0 audit in `AUDIT.md`.
+- Started four independent workstream sessions for messaging adapters, reliability/state machine, privacy/compliance, and product/docs/quality. Their PRs target `public-v1`; no PR will be merged by Devin.
+
+## Decisions
+
+- The brief simultaneously requires small PRs into `public-v1` and forbids Devin from merging. Default: implement coherent integration work directly on `public-v1` where necessary, keep review PRs unmerged for human review, and record the conflict here rather than blocking.
+- Existing hackathon state names will be mapped rather than blindly deleted until migrations and application code move together.
+- `pg-boss` was the initial preferred durable queue direction; the reliability workstream evaluated it and chose a lightweight custom `jobs` table instead because pg-boss/graphile-worker require a long-running worker process that Vercel serverless does not have — see the reliability section below.
+- Payment mode `none` should mean players self-report bought status only; no payment requests, checkout links, or money movement should run.
+
+## In progress
+
+- Removing sponsor/hackathon coupling and defining provider-neutral messaging/AI interfaces.
+- Implementing reliable state transitions, compliance commands, tests, deployment docs and measurement gates.
+
+## Needs human
+
+- Paid/provider accounts and keys: production messaging provider registration and credentials, AI key, optional Stripe keys.
+- Legal review of `/privacy`, `/terms`, and texting consent flow.
+- Create the new Vercel and Supabase projects and run migrations there.
+- US A2P 10DLC or applicable UK/international sender registration and sender-number procurement.
+- Merge review PRs and ultimately merge `public-v1` after the hackathon judging freeze.
+
+## Acceptance evidence
+
+Not yet complete.
+
+---
+
+## Workstream: reliability / state machine (branch `devin/reliability-state-machine`, PR #39)
 
 ## Workstream: reliability / state machine (this branch: `devin/reliability-state-machine`)
 
@@ -57,3 +91,4 @@
 - `game.autostart`/`poll.close` job handlers use production Linq functions; there is no per-job
   dependency injection, which is fine in production but means tests drive them through module mocks.
 - Dead-letter alerting is a structured log line only; wiring to Slack/PagerDuty needs an ops decision.
+||||||| 5bb3c15
