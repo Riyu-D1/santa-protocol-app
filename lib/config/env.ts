@@ -11,7 +11,7 @@ const optionalPhone = z.preprocess(
 const optionalStringList = z.preprocess(emptyToUndefined, z.string().min(1).optional());
 
 export const envSchema = z.object({
-  MESSAGING_PROVIDER: z.preprocess(emptyToUndefined, z.enum(["linq", "twilio", "fake"]).optional()),
+  MESSAGING_PROVIDER: z.preprocess(emptyToUndefined, z.enum(["linq", "twilio", "fake", "console"]).optional()),
   LINQ_API_KEY: optionalString,
   LINQ_API_BASE: optionalUrl,
   LINQ_FROM_NUMBER: optionalPhone,
@@ -30,6 +30,27 @@ export const envSchema = z.object({
     (value) => (value === "" || value === undefined ? undefined : value),
     z.enum(["true", "false"]).optional()
   ),
+  AI_BASE_URL: optionalUrl,
+  AI_API_KEY: optionalString,
+  AI_MODEL: optionalString,
+  AI_VISION_MODEL: optionalString,
+  AI_TRANSCRIBE_MODEL: optionalString,
+  AI_COST_CAP_PER_GAME_CENTS: z.preprocess(
+    (value) => (value === "" || value === undefined ? undefined : Number(value)),
+    z.number().int().nonnegative().optional()
+  ),
+  FEATURE_POT_PAYMENTS: z.preprocess(
+    (value) => (value === "" || value === undefined ? "false" : value),
+    z.enum(["true", "false"]).transform((value) => value === "true")
+  ),
+  FEATURE_BUDGET_VOTE: z.preprocess(
+    (value) => (value === "" || value === undefined ? "false" : value),
+    z.enum(["true", "false"]).transform((value) => value === "true")
+  ),
+  PHONE_ENC_KEY: optionalString,
+  PHONE_HASH_KEY: optionalString,
+  HANDLE_HASH_SALT: optionalString,
+  NEXT_PUBLIC_CONTACT_EMAIL: optionalString,
   NEBIUS_API_KEY: optionalString,
   NEBIUS_BASE_URL: optionalUrl,
   NEBIUS_VISION_MODEL: optionalString,
