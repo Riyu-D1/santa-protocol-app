@@ -27,9 +27,25 @@ export interface HarnessWorld {
   outbox: OutboxPort;
 }
 
-export function createWorld(options: { providerLatencyMs?: number } = {}): HarnessWorld {
+/** Deterministic seeded PRNG (mulberry32) for reproducible worlds. */
+export function seededRng(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function createWorld(
+  options: { providerLatencyMs?: number; seed?: number } = {}
+): HarnessWorld {
   const provider = new FakeProvider(options.providerLatencyMs ?? 0);
-  const engine = new ReferenceEngine(provider);
+  const engine = new ReferenceEngine(provider, {
+    random: options.seed === undefined ? undefined : seededRng(options.seed)
+  });
   const intake = new ReferenceIntake(engine);
   const outbox = new ReferenceOutbox(provider);
   return { provider, engine, intake, outbox };
