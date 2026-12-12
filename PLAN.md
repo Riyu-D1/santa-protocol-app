@@ -12,8 +12,8 @@ Two builders: **Part A = Riyansh** (W0, W1, W2, integration), **Part B = Mann (m
 
 ## Before kick-off checklist (planned Fri 11 Dec; tick anything still open)
 - [ ] Confirm your spot: https://tally.so/r/bZIZ4E (red and white dress code, laptop, charger, photo ID). Mann confirms his too.
-- [ ] Form the team of 2 in the Merry Shipmas app (teams can be adjusted until submit). Pick: Main Challenge **Linq**, Power-Ups **Nebius** + **Shelled AI**.
-- [ ] Accounts logged in, both builders: GitHub, Vercel, Supabase, OpenAI (credits), Nebius Token Factory (https://tokenfactory.nebius.com), Shelled (https://app.shelled.ai), Devin. Mann (manm15) is invited to this kit repo.
+- [ ] Form the team of 2 in the Merry Shipmas app (teams can be adjusted until submit). Pick: Main Challenge **Linq**, Power-Ups **Nebius** + **Luxor Agent Cloud**.
+- [ ] Accounts logged in, both builders: GitHub, Vercel, Supabase, OpenAI (credits), Nebius Token Factory (https://tokenfactory.nebius.com), Luxor (https://luxor.ai, card needed for free credits, Riyansh decides), Devin. Mann (manm15) is invited to this kit repo.
 - [ ] Both read `DESIGN.md` (direction "North Pole Terminal") and `skills/README.md`.
 - [ ] Linq sandbox signup: https://help.linqapp.com/linq-sandbox . **Decision:** the 7-day clock starts when a line is assigned, and judging is 21-23 Dec. Signing up on Saturday morning gives the most days. Ask Linq staff at the venue about an extension or production access (verify at venue).
 - [ ] Linq dashboard: check whether **Agent Pay / Stripe Connect** (https://zero.linqapp.com/organization/payments) lets you complete onboarding (needs business details + bank account). If not, Treasurer runs in a labelled fallback (see APIS.md).
@@ -39,12 +39,12 @@ Two builders: **Part A = Riyansh** (W0, W1, W2, integration), **Part B = Mann (m
 | 16:00-16:30 | Santa reveal with confetti, end-to-end run. | Payment card flips to Paid (or labelled demo), visual polish, visual QA. |
 | **16:30** | **Integration freeze.** Bugs only after this. | **Integration freeze.** |
 | 16:30-17:00 | Real outside users (people in the room, not builders) run a game. Record backup demo video. | Help run outside users; README-for-judges draft. |
-| 17:00-17:30 | Submission text, demo rehearsal. | README-for-judges finished, Nebius/Shelled proof gathered. |
+| 17:00-17:30 | Submission text, demo rehearsal. | README-for-judges finished, Nebius/Luxor proof gathered. |
 | **17:30** | **Submit** (Riyansh presses the button). 30 min buffer to 18:00. | Check the submission text. |
 | After | Online week: real groups, fixes, voice (stretch). Check whether a submission can be updated after submitting (verify at venue). | Same. |
 
 ## Cut list (drop in this order if behind)
-1. Voice (Santa calls) 2. Agentcard 3. Gift Scout web search (keep a plain LLM list) 4. Voice-note transcription (keep photos) 5. Polls beyond the budget poll 6. Extra dashboard animation (keep the three wow moments).
+1. Voice (Santa calls) 2. Agentcard 3. Gift Scout Luxor live search (keep a plain LLM list) 4. Voice-note transcription (keep photos) 5. Polls beyond the budget poll 6. Extra dashboard animation (keep the three wow moments).
 **Never cut:** JOIN, group chat, draw, private DMs, Guardian, webhook dedupe, reveal with confetti, public landing page, README.
 
 ## After the core loop (lower priority)

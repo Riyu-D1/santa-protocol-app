@@ -13,14 +13,14 @@ All of these before 17:30:
 - [ ] Visual QA passed on desktop and mobile (`skills/visual-qa.md`).
 
 ## Checklist
-- [ ] Team of 2 set in the app. Main Challenge = Linq. Power-Ups = Nebius, Shelled AI (can change until submit closes).
+- [ ] Team of 2 set in the app. Main Challenge = Linq. Power-Ups = Nebius, Luxor Agent Cloud (can change until submit closes).
 - [ ] Live public URL opens with no password. Landing page loads on mobile.
 - [ ] JOIN link works from a fresh phone that has never texted the line.
 - [ ] Linq line is live and the webhook subscription is registered to the production URL.
 - [ ] 2/2/1 gate shows green: 2 notes given (>= 2 min each), 2 received, 1 change shipped and explained.
 - [ ] Visual QA done on `/`, `/live`, `/admin`: desktop + mobile screenshots checked against `DESIGN.md` (`skills/visual-qa.md`). (B)
 - [ ] Nebius proof: screenshot/log of a vision call, and the code path named in the README. (B)
-- [ ] Shelled proof + private 3-line note (what worked, what broke, what to improve). Strictly private, never public.
+- [ ] Luxor proof: Gift Scout sandbox session id, shop URLs opened and an in-sandbox screenshot, code path named in the README. (B)
 - [ ] README for judges done (outline below). Repo public or access given, no secrets (run a secret scan first).
 - [ ] Backup demo video recorded (60-90 s).
 - [ ] Outside user count is the real number from the dashboard, with the date. If it is 4, write 4.
@@ -45,7 +45,7 @@ If the gate isn't green by 16:15, it becomes the top priority; the 17:30 submit 
 2. (0:10) Three phones tap JOIN. Conductor welcomes them in a group chat. *(A)*
 3. (0:25) Budget poll in the group. Votes land. Dashboard updates live. *(A, dashboard B)*
 4. (0:35) Draw. Each phone gets a private DM. Show that the group chat says nothing about who has who. *(A)*
-5. (0:45) Interviewer: send a photo; Nebius vision reads it; Gift Scout replies with ideas inside budget. *(B)*
+5. (0:45) Interviewer: send a photo; Nebius vision reads it; Gift Scout replies with real shop links inside budget, found by its Luxor sandbox browser. *(B)*
 6. (0:55) **Guardian moment (wow 1):** trigger a leak attempt (demo route). Dashboard stamps `BLOCKED` with the rule id. Santa replies in character. *(A)*
 7. (1:05) **Paid flip (wow 2):** payment card in the chat flips to **Paid** (or labelled demo mode); dashboard card flips too. *(B)*
 8. (1:15) **Reveal (wow 3):** confetti on all three phones and the dashboard. Close on the real numbers: groups run, people who joined (real, from the dashboard). *(A)*
@@ -57,7 +57,7 @@ If the gate isn't green by 16:15, it becomes the top priority; the 17:30 submit 
 4. Architecture diagram (simple boxes): iMessage -> Linq -> webhook -> agents -> Guardian -> Linq.
 5. Linq features used (group chat, polls, effects, payment card, [voice if shipped]).
 6. Nebius usage (where, which model, screenshot).
-7. Shelled usage (what was built with it).
+7. Luxor usage (Gift Scout runs a real browser in a Luxor sandbox to find real listings under budget).
 8. What shipped vs what is planned, honestly.
 9. Real usage: numbers straight from the dashboard, dated.
 10. How the feedback gate changed the product (the 1 change).
