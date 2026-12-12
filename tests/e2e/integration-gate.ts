@@ -19,13 +19,7 @@ import { test } from "@playwright/test";
  *   ws-d-viewer-token        /live requires a viewer token, same 404 for bad token (WS-D)
  *   ws-b-join-info-privacy   /api/join-info no longer leaks a stranger's game code (WS-A/WS-B)
  */
-export const KNOWN_GAPS = new Set<string>([
-  "ws-d-legal-pages",
-  "ws-d-landing-compliance",
-  "ws-d-security-headers",
-  "ws-d-viewer-token",
-  "ws-b-join-info-privacy"
-]);
+export const KNOWN_GAPS = new Set<string>([]);
 
 /**
  * Run `assertions`; if they throw and `gapId` is a known gap, skip the test
