@@ -10,7 +10,9 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test -c tests/e2e/playwright.config.ts"
+    "test:e2e": "playwright test -c tests/e2e/playwright.config.ts",
+    "rehearse": "tsx scripts/rehearse.ts",
+    "nebius:smoke": "tsx scripts/nebius-smoke.ts"
   },
   "dependencies": {
     "@luxorai/sandbox": "1.9.1",

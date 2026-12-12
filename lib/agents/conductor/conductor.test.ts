@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { games, players } from "../../db";
+import { assignments, games, players } from "../../db";
 import { payments, polls, wishes } from "../../db";
 import { MockMemoryDatabaseClient } from "../../linq/testing/memory-db";
 import type { OutboundIntent } from "../../types";
@@ -24,6 +24,48 @@ async function seedPlayers(db: MockMemoryDatabaseClient, gameId: string, count =
     );
   }
   return created;
+}
+
+async function seedCompleteWish(db: MockMemoryDatabaseClient, gameId: string, playerId: string, likes = ["wool socks"]) {
+  return wishes.create(
+    {
+      game_id: gameId,
+      player_id: playerId,
+      likes,
+      dislikes: [],
+      sizes_json: { answered: ["likes", "dislikes", "sizes", "nogos"] },
+      source: "text"
+    },
+    db
+  );
+}
+
+async function seedDrawnInterviewedGame(db: MockMemoryDatabaseClient, options: { budgetMinor?: number; currency?: string } = {}) {
+  const game = await games.create(
+    {
+      code: "SCOUT",
+      name: "MOCK scout integration",
+      state: "INTERVIEWING",
+      group_chat_id: "group-chat-1",
+      budget_minor: options.budgetMinor ?? 2000,
+      currency: options.currency ?? "gbp"
+    },
+    db
+  );
+  const joined = await seedPlayers(db, game.id, 3);
+  for (const [index, player] of joined.entries()) {
+    await assignments.create(
+      {
+        game_id: game.id,
+        giver_id: player.id,
+        receiver_id: joined[(index + 1) % joined.length].id,
+        seed: "MOCK"
+      },
+      db
+    );
+    await seedCompleteWish(db, game.id, player.id);
+  }
+  return { game, joined };
 }
 
 describe("[MOCK] Conductor state machine", () => {
@@ -329,6 +371,184 @@ describe("[MOCK] Conductor state machine", () => {
 
     expect(db.rows("games")[0].state).toBe("INTERVIEWING");
     expect(db.rows("payments")).toHaveLength(0);
+  });
+
+  it("runs Gift Scout once per active giver and sends each giver one giftscout DM with the composed bubble", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { game, joined } = await seedDrawnInterviewedGame(db);
+    const scoutGiver = vi.fn(async (_gameId: string, giverId: string) => {
+      void giverId;
+      return {
+        ideas: [],
+        message: "Three ideas under the budget. Text STOP if you want to leave.\n1. MOCK idea, £9.00"
+      };
+    });
+    const requestPot = vi.fn(async () => []);
+    const outboundSend = vi.fn(async (_intent: OutboundIntent) => {
+      void _intent;
+      return { status: "sent" as const, messageId: "mock-out" };
+    });
+
+    await handleEvent(
+      { type: "wish.updated", game_id: game.id, player_id: joined[0].id },
+      { db, scoutGiver, requestPot, outboundSend }
+    );
+
+    expect(db.rows("games")[0].state).toBe("COLLECTING");
+    expect(scoutGiver).toHaveBeenCalledTimes(3);
+    expect(scoutGiver.mock.calls.every((call) => call[0] === game.id)).toBe(true);
+    expect(new Set(scoutGiver.mock.calls.map((call) => call[1]))).toEqual(new Set(joined.map((player) => player.id)));
+
+    const scoutIntents = outboundSend.mock.calls.map(([intent]) => intent).filter((intent) => intent.agent === "giftscout");
+    expect(scoutIntents).toHaveLength(3);
+    for (const player of joined) {
+      const intent = scoutIntents.find((row) => row.idempotencyKey === `game:${game.id}:giftscout:ideas:${player.id}`);
+      expect(intent).toBeDefined();
+      expect(intent?.chatId).toBe(player.dm_chat_id);
+      expect(intent?.parts).toHaveLength(1);
+      expect(intent?.parts[0]).toMatchObject({ type: "text" });
+      expect(String(intent?.parts[0].value)).toContain("MOCK idea");
+    }
+    expect(requestPot).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses the real Gift Scout by default, saving gift_ideas rows and DMing the composed bubble", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { game, joined } = await seedDrawnInterviewedGame(db);
+    const requestPot = vi.fn(async () => []);
+    const outboundSend = vi.fn(async (_intent: OutboundIntent) => {
+      void _intent;
+      return { status: "sent" as const, messageId: "mock-out" };
+    });
+
+    await handleEvent(
+      { type: "wish.updated", game_id: game.id, player_id: joined[0].id },
+      { db, requestPot, outboundSend, scoutReply: async () => null }
+    );
+
+    expect(db.rows("games")[0].state).toBe("COLLECTING");
+    const rows = db.rows("gift_ideas");
+    expect(rows).toHaveLength(9);
+    expect(rows.every((row) => row.is_mock === true)).toBe(true);
+    expect(rows.every((row) => typeof row.est_price_minor === "number" && (row.est_price_minor as number) <= 2000)).toBe(true);
+    for (const player of joined) {
+      expect(rows.filter((row) => row.giver_id === player.id)).toHaveLength(3);
+    }
+    const scoutIntents = outboundSend.mock.calls.map(([intent]) => intent).filter((intent) => intent.agent === "giftscout");
+    expect(scoutIntents).toHaveLength(3);
+    expect(scoutIntents.every((intent) => String(intent.parts[0].value).includes("Three ideas under the budget"))).toBe(true);
+    expect(scoutIntents.every((intent) => !/https?:\/\//.test(String(intent.parts[0].value)))).toBe(true);
+  });
+
+  it("continues with the other givers and the pot when one scout fails", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { game, joined } = await seedDrawnInterviewedGame(db);
+    const scoutGiver = vi.fn(async (_gameId: string, giverId: string) => {
+      if (giverId === joined[1].id) throw new Error("MOCK scout boom");
+      return { ideas: [], message: "Three ideas under the budget. Text STOP if you want to leave.\n1. MOCK idea, £9.00" };
+    });
+    const requestPot = vi.fn(async () => []);
+    const outboundSend = vi.fn(async (_intent: OutboundIntent) => {
+      void _intent;
+      return { status: "sent" as const, messageId: "mock-out" };
+    });
+
+    await handleEvent(
+      { type: "wish.updated", game_id: game.id, player_id: joined[0].id },
+      { db, scoutGiver, requestPot, outboundSend }
+    );
+
+    expect(db.rows("games")[0].state).toBe("COLLECTING");
+    expect(scoutGiver).toHaveBeenCalledTimes(3);
+    const scoutIntents = outboundSend.mock.calls.map(([intent]) => intent).filter((intent) => intent.agent === "giftscout");
+    expect(scoutIntents).toHaveLength(2);
+    expect(scoutIntents.some((intent) => intent.chatId === joined[1].dm_chat_id)).toBe(false);
+    expect(requestPot).toHaveBeenCalledTimes(1);
+  });
+
+  it("scouts a giver without a DM chat but does not send them an intent", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { game, joined } = await seedDrawnInterviewedGame(db);
+    await players.update(joined[0].id, { dm_chat_id: null }, db);
+    const scoutGiver = vi.fn(async (_gameId: string, giverId: string) => {
+      void giverId;
+      return {
+        ideas: [],
+        message: "Three ideas under the budget. Text STOP if you want to leave.\n1. MOCK idea, £9.00"
+      };
+    });
+    const requestPot = vi.fn(async () => []);
+    const outboundSend = vi.fn(async (_intent: OutboundIntent) => {
+      void _intent;
+      return { status: "sent" as const, messageId: "mock-out" };
+    });
+
+    await handleEvent(
+      { type: "wish.updated", game_id: game.id, player_id: joined[0].id },
+      { db, scoutGiver, requestPot, outboundSend }
+    );
+
+    expect(db.rows("games")[0].state).toBe("COLLECTING");
+    expect(scoutGiver).toHaveBeenCalledTimes(3);
+    const scoutIntents = outboundSend.mock.calls.map(([intent]) => intent).filter((intent) => intent.agent === "giftscout");
+    expect(scoutIntents).toHaveLength(2);
+    expect(scoutIntents.every((intent) => intent.chatId !== null)).toBe(true);
+  });
+
+  it("skips givers who left and players without an assignment", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { game, joined } = await seedDrawnInterviewedGame(db);
+    await players.update(joined[2].id, { state: "LEFT" }, db);
+    await seedCompleteWish(db, game.id, joined[2].id);
+    const scoutGiver = vi.fn(async (_gameId: string, giverId: string) => {
+      void giverId;
+      return {
+        ideas: [],
+        message: "Three ideas under the budget. Text STOP if you want to leave.\n1. MOCK idea, £9.00"
+      };
+    });
+    const requestPot = vi.fn(async () => []);
+    const outboundSend = vi.fn(async (_intent: OutboundIntent) => {
+      void _intent;
+      return { status: "sent" as const, messageId: "mock-out" };
+    });
+
+    await handleEvent(
+      { type: "wish.updated", game_id: game.id, player_id: joined[0].id },
+      { db, scoutGiver, requestPot, outboundSend }
+    );
+
+    expect(db.rows("games")[0].state).toBe("COLLECTING");
+    expect(scoutGiver).toHaveBeenCalledTimes(2);
+    expect(scoutGiver.mock.calls.map((call) => call[1]).sort()).toEqual([joined[0].id, joined[1].id].sort());
+  });
+
+  it("does not run Gift Scout when there are no assignments", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create(
+      { code: "NOSCOUT", name: "MOCK no assignments", state: "INTERVIEWING", group_chat_id: "group-chat-1", budget_minor: 2000 },
+      db
+    );
+    const joined = await seedPlayers(db, game.id, 3);
+    for (const player of joined) await seedCompleteWish(db, game.id, player.id);
+    const scoutGiver = vi.fn(async (_gameId: string, giverId: string) => {
+      void giverId;
+      return { ideas: [], message: "MOCK" };
+    });
+    const requestPot = vi.fn(async () => []);
+    const outboundSend = vi.fn(async (_intent: OutboundIntent) => {
+      void _intent;
+      return { status: "sent" as const, messageId: "mock-out" };
+    });
+
+    await handleEvent(
+      { type: "wish.updated", game_id: game.id, player_id: joined[0].id },
+      { db, scoutGiver, requestPot, outboundSend }
+    );
+
+    expect(db.rows("games")[0].state).toBe("COLLECTING");
+    expect(scoutGiver).not.toHaveBeenCalled();
+    expect(outboundSend.mock.calls.map(([intent]) => intent).filter((intent) => intent.agent === "giftscout")).toHaveLength(0);
   });
 
 });
