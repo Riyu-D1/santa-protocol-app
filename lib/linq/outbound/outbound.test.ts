@@ -387,4 +387,26 @@ describe("[MOCK] outbound.send", () => {
     expect(db.rows("guardian_events")[0]).toMatchObject({ verdict: "blocked", rule_id: "G7" });
   });
 
+  it("fails closed when the DM recipient cannot be resolved", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { game } = await seedDmChat(db);
+    const sendMessage = vi.fn();
+
+    const result = await send(
+      {
+        gameId: game.id,
+        chatId: "unknown-dm-chat",
+        parts: [{ type: "text", value: "test" }],
+        idempotencyKey: "mock-unknown-recipient",
+        agent: "conductor"
+      },
+      { db, linq: { sendMessage } }
+    );
+
+    expect(result.status).toBe("blocked");
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(db.rows("outbox")).toHaveLength(0);
+    expect(db.rows("guardian_events")[0]).toMatchObject({ verdict: "blocked", rule_id: "G7" });
+  });
+
 });
