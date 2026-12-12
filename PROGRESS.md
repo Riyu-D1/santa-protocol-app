@@ -46,7 +46,7 @@ Not yet complete.
 ### Decisions
 - `linq` remains the default when `MESSAGING_PROVIDER` is unset so the current hackathon behavior is preserved unless deliberately switched.
 - Sticky assignment is a deterministic hash of `game.id` rather than a database column. This avoids a schema migration in this workstream and is stable while the pool composition is stable. Changing a pool can reassign later direct sends for existing games.
-- Linq sender selection happens when a native group is created; direct replies use the existing Linq chat id because the Linq API does not need a `from` for messages in an existing chat.
+- Linq uses `LINQ_FROM_NUMBER` for native group creation because Linq inbound-first consent is line-specific; multi-number Linq pools are rejected unless a future join flow can assign the same line before players text it. Direct replies use the existing Linq chat id because the Linq API does not need a `from` for messages in an existing chat.
 - Twilio direct messages use `TWILIO_FROM_NUMBER(S)`. Inbound fan-out attribution needs dedicated `TWILIO_GROUP_FROM_NUMBERS`: the chosen group number becomes the group thread identity. Without that dedicated pool, outbound fan-out still works but inbound replies cannot be reliably distinguished as group replies versus direct messages.
 - SMS fan-out is inherently one-way threading plus application relay. Replies sent to a dedicated group number are treated as group messages; replies to the direct sender number remain direct messages.
 - The fake provider is process-local by design. Its HTTP inbox is for local development and tests, not multi-instance serverless state.

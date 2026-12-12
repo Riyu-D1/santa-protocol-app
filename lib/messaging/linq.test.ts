@@ -18,7 +18,7 @@ describe("[MOCK] Linq messaging adapter", () => {
     const client = clientMock();
     const provider = createLinqMessagingProvider({
       client,
-      env: { LINQ_FROM_NUMBERS: "+15550001000,+15550001001" }
+      env: { LINQ_FROM_NUMBER: "+15550001000", LINQ_FROM_NUMBERS: "+15550001000,+15550001001" }
     });
 
     const first = await provider.createGroup({
@@ -31,9 +31,24 @@ describe("[MOCK] Linq messaging adapter", () => {
 
     expect(first).toEqual({ groupId: "chat-1", messageId: "message-1", fanout: false });
     const input = vi.mocked(client.createChat).mock.calls[0][0];
-    expect(input.from).toMatch(/^\+1555000100[01]$/);
+    expect(input.from).toBe("+15550001000");
     expect(input.message.idempotency_key).toBe("group-key");
     expect(client.updateChat).toHaveBeenCalledWith("chat-1", { display_name: "Santa Protocol ABCD" });
+  });
+
+  it("rejects pool-only multi-line Linq configuration instead of choosing a line players never texted", async () => {
+    const provider = createLinqMessagingProvider({
+      client: clientMock(),
+      env: { LINQ_FROM_NUMBERS: "+15550001000,+15550001001" }
+    });
+
+    await expect(provider.createGroup({
+      gameId: "game-1",
+      code: "ABCD",
+      recipients: [{ handle: "+15550000001" }],
+      openingText: "Crew assembled.",
+      idempotencyKey: "group-key"
+    })).rejects.toThrow("inbound-first");
   });
 
   it("can skip the poll question when the caller already sent it", async () => {

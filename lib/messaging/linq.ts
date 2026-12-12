@@ -3,7 +3,6 @@ import { normaliseWebhookPayload } from "../linq/normalise";
 import { verifyLinqWebhookSignature } from "../linq/signature";
 import {
   parseNumberPool,
-  stickySenderNumber,
   type MessagingProvider,
   type MessagingWebhookInput,
   type NormalizedInboundEvent
@@ -20,6 +19,7 @@ function withProvider(event: ReturnType<typeof normaliseWebhookPayload>): Normal
 
 export function createLinqMessagingProvider(options: LinqMessagingProviderOptions = {}): MessagingProvider {
   const env = options.env ?? process.env;
+  const poolNumbers = parseNumberPool(env.LINQ_FROM_NUMBERS);
   const numbers = parseNumberPool(env.LINQ_FROM_NUMBERS, env.LINQ_FROM_NUMBER);
   let client: LinqClient | undefined = options.client;
   const linq = () => {
@@ -43,8 +43,11 @@ export function createLinqMessagingProvider(options: LinqMessagingProviderOption
     },
 
     async createGroup(input) {
-      const from = stickySenderNumber(numbers, input.gameId);
-      if (!from) throw new Error("Missing required environment variables: LINQ_FROM_NUMBER or LINQ_FROM_NUMBERS");
+      if (poolNumbers.length > 1 && !env.LINQ_FROM_NUMBER) {
+        throw new Error("Linq sender pools are unsafe with inbound-first lines; set LINQ_FROM_NUMBER to the line players texted");
+      }
+      const from = env.LINQ_FROM_NUMBER ?? poolNumbers[0];
+      if (!from) throw new Error("Missing required environment variables: LINQ_FROM_NUMBER");
       const result = await linq().createChat({
         from,
         to: input.recipients.map((recipient) => recipient.handle),
