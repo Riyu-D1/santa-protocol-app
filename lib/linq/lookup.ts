@@ -40,11 +40,15 @@ export async function findPlayerContextByChat(chatId: string, handle: string, cl
   return null;
 }
 
-export async function findGameByGroupChatId(chatId: string, client?: DatabaseClient): Promise<Game | null> {
-  for (const game of await listActiveGames(client)) {
-    if (game.group_chat_id === chatId) return game;
+export async function findGameByGroupChatId(chatId: string, handle?: string, client?: DatabaseClient): Promise<Game | null> {
+  const matches = (await listActiveGames(client)).filter((game) => game.group_chat_id === chatId);
+  if (matches.length <= 1 || !handle) return matches[0] ?? null;
+
+  const senderGames: Game[] = [];
+  for (const game of matches) {
+    if (await players.getByGameAndHandle(game.id, handle, client)) senderGames.push(game);
   }
-  return null;
+  return senderGames.length === 1 ? senderGames[0] : null;
 }
 
 export function isSeededOrMockPlayer(game: Game | null, player: Player | null): boolean {

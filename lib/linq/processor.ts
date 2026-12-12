@@ -359,7 +359,7 @@ async function processInboundMessage(event: NormalisedMessageEvent, deps: Proces
   const join = parseJoinText(event.text);
   const codedJoin = join && join.code !== null ? join : null;
   const joinGame = codedJoin ? await games.getByCode(codedJoin.code, db) : null;
-  const groupGame = event.isGroup ? await findGameByGroupChatId(event.chatId, db) : null;
+  const groupGame = event.isGroup ? await findGameByGroupChatId(event.chatId, event.senderHandle, db) : null;
   const groupPlayer = groupGame ? await findPlayerInGame(groupGame.id, event.senderHandle, db) : null;
   const existingContext = event.isGroup ? null : await findPlayerContextByChat(event.chatId, event.senderHandle, db);
   const demoMode = deps.demoMode ?? process.env.DEMO_MODE === "true";

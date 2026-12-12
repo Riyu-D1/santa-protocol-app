@@ -146,6 +146,53 @@ describe("[MOCK] fan-out group relay integration", () => {
     expect(conductor).not.toHaveBeenCalled();
   });
 
+
+  it("drops ambiguous fan-out replies when colliding games both include the sender", async () => {
+    const db = new MockMemoryDatabaseClient();
+    for (const code of ["ABCD", "WXYZ"]) {
+      const game = await games.create(
+        { code, name: `MOCK fanout ${code}`, state: "OPEN", group_chat_id: "twilio-fanout:+15550001000" },
+        db
+      );
+      await players.create(
+        {
+          game_id: game.id,
+          handle: "+15550000001",
+          display_name: "Sam",
+          dm_chat_id: `dm-${code}`,
+          state: "CONSENTED",
+          joined_via: "manual"
+        },
+        db
+      );
+    }
+    const outboundSend = vi.fn(async () => ({ status: "sent" as const, messageId: "relay-1" }));
+    const conductor = vi.fn(async () => undefined);
+
+    await processNormalizedInboundEvent(
+      {
+        kind: "message",
+        eventType: "message.received",
+        eventId: "event-ambiguous",
+        messageId: "message-ambiguous",
+        chatId: "twilio-fanout:+15550001000",
+        isGroup: true,
+        senderHandle: "+15550000001",
+        text: "ambiguous reply",
+        media: []
+      },
+      {
+        db,
+        outboundSend,
+        conductor,
+        messagingProvider: { capabilities: { nativeGroups: false, nativePolls: false, fanoutGroups: true } }
+      }
+    );
+
+    expect(outboundSend).not.toHaveBeenCalled();
+    expect(conductor).not.toHaveBeenCalled();
+  });
+
   it("relays a normalized group message with the Santa prefix and sender metadata", async () => {
     const db = new MockMemoryDatabaseClient();
     const game = await games.create(
