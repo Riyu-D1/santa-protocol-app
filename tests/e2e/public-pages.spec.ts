@@ -1,0 +1,173 @@
+/**
+ * Public-surface spec tests: privacy, security headers, legal pages, and the
+ * unauthenticated-route privacy scan required by the final spec (D5/D7/D8).
+ *
+ * Assertions for surfaces owned by in-flight workstreams are wrapped in
+ * `gated(...)` — see integration-gate.ts. As each workstream merges, its gap
+ * id is removed and the assertion becomes hard. Everything not gated is hard
+ * today.
+ */
+import { expect, test } from "@playwright/test";
+import { gated } from "./integration-gate";
+
+const E164_PATTERN = /\+\d{7,15}/;
+const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+async function bodyText(page: import("@playwright/test").Page): Promise<string> {
+  return (await page.textContent("body")) ?? "";
+}
+
+test.describe("security headers", () => {
+  test("the landing page carries the full required header set", async ({ page }) => {
+    const response = await page.goto("/");
+    expect(response).not.toBeNull();
+    await gated("ws-d-security-headers", async () => {
+      const headers = response!.headers();
+      expect(headers["content-security-policy"]).toBeTruthy();
+      expect(headers["x-frame-options"]).toBe("DENY");
+      expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+      expect(headers["x-content-type-options"]).toBe("nosniff");
+      expect(headers["permissions-policy"]).toBeTruthy();
+      // HSTS was already present and must survive.
+      expect(headers["strict-transport-security"]).toBeTruthy();
+    });
+  });
+});
+
+test.describe("legal pages", () => {
+  test("/privacy exists and is specific to this product", async ({ page }) => {
+    const response = await page.goto("/privacy");
+    await gated("ws-d-legal-pages", async () => {
+      expect(response?.status()).toBe(200);
+      const text = (await bodyText(page)).toLowerCase();
+      expect(text).toContain("phone number");
+      expect(text).toContain("wishlist");
+      expect(text).toContain("delete me");
+    });
+  });
+
+  test("/terms exists", async ({ page }) => {
+    const response = await page.goto("/terms");
+    await gated("ws-d-legal-pages", async () => {
+      expect(response?.status()).toBe(200);
+      expect((await bodyText(page)).length).toBeGreaterThan(500);
+    });
+  });
+
+  test("the landing footer links to privacy and terms", async ({ page }) => {
+    await page.goto("/");
+    await gated("ws-d-legal-pages", async () => {
+      const privacy = page.locator("a[href='/privacy']");
+      const terms = page.locator("a[href='/terms']");
+      expect(await privacy.count()).toBeGreaterThan(0);
+      expect(await terms.count()).toBeGreaterThan(0);
+    });
+  });
+});
+
+test.describe("landing compliance", () => {
+  test("hero does not present the game as iMessage-only", async ({ page }) => {
+    await page.goto("/");
+    await gated("ws-d-landing-compliance", async () => {
+      const text = await bodyText(page);
+      // It may mention iMessage as one supported channel, but the hero copy
+      // must claim plain text messaging.
+      expect(/text messages/i.test(text)).toBe(true);
+    });
+  });
+
+  test("opt-in disclosure sits next to the JOIN call to action", async ({ page }) => {
+    await page.goto("/");
+    await gated("ws-d-landing-compliance", async () => {
+      const text = await bodyText(page);
+      expect(/message and data rates may apply/i.test(text)).toBe(true);
+      expect(/reply stop to opt out/i.test(text)).toBe(true);
+      expect(/help for help|text help/i.test(text)).toBe(true);
+    });
+  });
+
+  test("no sponsor or tracking marks survive", async ({ page }) => {
+    await page.goto("/");
+    const text = (await bodyText(page)).toLowerCase();
+    await gated("ws-d-landing-compliance", async () => {
+      expect(text).not.toContain("nebius");
+      expect(text).not.toContain("luxor");
+      expect(text).not.toContain("merry shipmas");
+    });
+    // Hard everywhere, gated or not: the tracking pixel domain must be gone.
+    const html = await page.content();
+    expect(html).not.toContain("merryshipmas");
+  });
+});
+
+test.describe("privacy scan of public routes", () => {
+  const publicRoutes = ["/", "/j/ABCDEF", "/live/ABCDEF", "/privacy", "/terms"];
+
+  for (const route of publicRoutes) {
+    test(`${route} never leaks handles, uuids or pair data`, async ({ page }) => {
+      const response = await page.goto(route);
+      // 404 is acceptable for unknown game codes; whatever renders must be clean.
+      if (!response || response.status() >= 500) {
+        throw new Error(`${route} returned ${response?.status()}`);
+      }
+      const text = await bodyText(page);
+      const html = await page.content();
+      await gated("ws-d-viewer-token", async () => {
+        // No player UUIDs in markup.
+        expect(UUID_PATTERN.test(html)).toBe(false);
+        // No raw E.164 numbers anywhere in the rendered page.
+        expect(E164_PATTERN.test(text)).toBe(false);
+      });
+    });
+  }
+
+  test("/api/dashboard/state without a viewer token does not return player data", async ({
+    request
+  }) => {
+    const response = await request.get("/api/dashboard/state?game=ABCDEF");
+    await gated("ws-d-viewer-token", async () => {
+      // Must be 401/403/404 — never a 200 with data.
+      expect([401, 403, 404]).toContain(response.status());
+      const body = await response.text();
+      expect(UUID_PATTERN.test(body)).toBe(false);
+      expect(E164_PATTERN.test(body)).toBe(false);
+    });
+  });
+
+  test("/api/join-info does not hand out a stranger's game code", async ({ request }) => {
+    const response = await request.get("/api/join-info");
+    await gated("ws-b-join-info-privacy", async () => {
+      const body = await response.text();
+      // Whatever it returns, a 6-char game code for someone else's open game
+      // must not be in it. (Heuristic: no uppercase 6-char code-shaped token
+      // labelled as a joinable game.)
+      const parsed = body.length ? JSON.parse(body) : {};
+      expect(parsed.code ?? parsed.game ?? null).toBeNull();
+    });
+  });
+});
+
+test.describe("live board viewer token", () => {
+  test("/live/CODE without a token is a demo-labelled scene or a 404", async ({ page }) => {
+    await page.goto("/live/ABCDEF");
+    await gated("ws-d-viewer-token", async () => {
+      const text = await bodyText(page);
+      const statusOk = true; // page loaded; either outcome is acceptable below
+      expect(statusOk).toBe(true);
+      // If anything renders it must be clearly labelled DEMO, never real data.
+      if (text.trim().length > 0) {
+        expect(/demo|not found|404/i.test(text)).toBe(true);
+      }
+    });
+  });
+});
+
+test.describe("error pages", () => {
+  test("unknown routes render a styled 404, not an error dump", async ({ page }) => {
+    const response = await page.goto("/no-such-page-exists");
+    expect(response?.status()).toBe(404);
+    const text = await bodyText(page);
+    expect(text).not.toContain("stack");
+    expect(text).not.toContain("at Object.");
+  });
+});
