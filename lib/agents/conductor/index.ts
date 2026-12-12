@@ -1,7 +1,8 @@
 import { assignments, exclusions, games, messages as messageLog, payments, players, polls, wishes, type DatabaseClient } from "../../db";
 import type { Game, GameState, InternalEvent, Player, Poll } from "../../types";
 import { draw as matchmakerDraw } from "../matchmaker";
-import { createInterviewer, startInterview as interviewerStartInterview } from "../interviewer";
+import { createInterviewer, factsFromWish, startInterview as interviewerStartInterview } from "../interviewer";
+import { isInterviewComplete } from "../interviewer/extract";
 import { requestPot as treasurerRequestPot } from "../treasurer";
 import { reveal as santaReveal } from "../santa";
 import { createGameChat } from "../../linq/groups";
@@ -248,7 +249,11 @@ async function moveToCollectingIfReady(gameId: string, deps: ConductorDependenci
   const game = await games.getById(gameId, db);
   if (!game || game.state !== "INTERVIEWING") return;
   const joined = await activePlayers(gameId, db);
-  const wishedPlayerIds = new Set((await wishes.listByGame(gameId, db)).map((wish) => wish.player_id));
+  const wishedPlayerIds = new Set(
+    (await wishes.listByGame(gameId, db))
+      .filter((wish) => isInterviewComplete(factsFromWish(wish)))
+      .map((wish) => wish.player_id)
+  );
   if (joined.length === 0 || joined.some((player) => !wishedPlayerIds.has(player.id))) return;
 
   const updated = await updateGameState(game, "COLLECTING", deps);
