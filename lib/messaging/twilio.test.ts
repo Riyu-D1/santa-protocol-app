@@ -113,6 +113,25 @@ describe("[MOCK] Twilio messaging provider", () => {
     expect(formBodies(fetchImpl)[1].get("To")).toBe("+15550000002");
   });
 
+  it("passes group media attachments through fan-out MMS", async () => {
+    const fetchImpl = okFetch();
+    const provider = createTwilioMessagingProvider({ env, fetchImpl });
+
+    await provider.sendGroup({
+      gameId: "game-1",
+      groupId: "twilio-fanout:game-1",
+      code: "ABCD",
+      recipients: [{ handle: "+15550000001" }],
+      parts: [
+        { type: "text", value: "photo" },
+        { type: "media", url: "https://media.example.test/photo.jpg", mime: "image/jpeg" }
+      ],
+      idempotencyKey: "media-key"
+    });
+
+    expect(formBodies(fetchImpl)[0].get("MediaUrl")).toBe("https://media.example.test/photo.jpg");
+  });
+
   it("falls back to numbered text polls", async () => {
     const fetchImpl = okFetch();
     const provider = createTwilioMessagingProvider({ env, fetchImpl });

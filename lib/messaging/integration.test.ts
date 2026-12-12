@@ -176,7 +176,7 @@ describe("[MOCK] fan-out group relay integration", () => {
         isGroup: true,
         senderHandle: player.handle,
         text: "I can do the wrapping",
-        media: []
+        media: [{ url: "https://media.example.test/inbound.jpg", mime: "image/jpeg", kind: "image" }]
       },
       {
         db,
@@ -191,7 +191,10 @@ describe("[MOCK] fan-out group relay integration", () => {
         gameId: game.id,
         chatId: "fake-fanout:game-1",
         senderPlayerId: player.id,
-        parts: [{ type: "text", value: "[Santa · ABCD] Sam: I can do the wrapping" }]
+        parts: [
+          { type: "text", value: "[Santa · ABCD] Sam: I can do the wrapping" },
+          { type: "media", url: "https://media.example.test/inbound.jpg", mime: "image/jpeg" }
+        ]
       }),
       { db }
     );

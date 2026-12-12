@@ -126,6 +126,7 @@ export function createTwilioMessagingProvider(options: TwilioMessagingProviderOp
     code?: string;
     recipients: MessagingRecipient[];
     body: string;
+    media?: string[];
     idempotencyKey: string;
     senderHandle?: string;
     senderDisplayName?: string;
@@ -141,6 +142,7 @@ export function createTwilioMessagingProvider(options: TwilioMessagingProviderOp
           gameId: input.gameId,
           to: recipient.handle,
           body: input.body.startsWith("[Santa") ? input.body : `${prefix}${input.body}`,
+          media: input.media,
           idempotencyKey: `${input.idempotencyKey}:fanout:${index}`,
           from: input.from
         });
@@ -200,6 +202,7 @@ export function createTwilioMessagingProvider(options: TwilioMessagingProviderOp
         senderHandle: input.senderHandle,
         senderDisplayName: input.senderDisplayName,
         body: flatten(input),
+        media: mediaUrls(input),
         idempotencyKey: input.idempotencyKey,
         from: groupSender
       });

@@ -393,12 +393,19 @@ async function processInboundMessage(event: NormalisedMessageEvent, deps: Proces
     }
     await logInbound(game, player, event, db);
     const messagingProvider = deps.messagingProvider ?? getMessagingProvider();
-    if (messagingProvider.capabilities.fanoutGroups && !messagingProvider.capabilities.nativeGroups && event.text.trim()) {
+    if (
+      messagingProvider.capabilities.fanoutGroups &&
+      !messagingProvider.capabilities.nativeGroups &&
+      (event.text.trim() || event.media.length > 0)
+    ) {
       await (deps.outboundSend ?? send)(
         {
           gameId: game.id,
           chatId: event.chatId,
-          parts: [{ type: "text", value: `${fanoutPrefix(game.code, player.display_name)}${event.text}` }],
+          parts: [
+            { type: "text", value: `${fanoutPrefix(game.code, player.display_name)}${event.text}` },
+            ...event.media.map((media) => ({ type: "media", url: media.url, mime: media.mime }))
+          ],
           idempotencyKey: `game:${game.id}:fanout-relay:${inboundMessageKey(event)}`,
           agent: "system",
           senderPlayerId: player.id
