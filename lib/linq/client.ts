@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { requireEnv } from "../config/env";
 import type { OutboundEffect, OutboundExperience, OutboundPart } from "../types";
 
@@ -73,11 +74,70 @@ function normaliseBaseUrl(value: string): string {
   return withoutSlash.endsWith("/v3") ? withoutSlash.slice(0, -3) : withoutSlash;
 }
 
+// MOCK: in-memory LinqClient for rehearsal runs (LINQ_REHEARSAL=true). Never performs
+// network calls; ids are unique within this server process and clearly test-labelled.
+const rehearsalRunToken = randomUUID().replaceAll("-", "").slice(0, 12);
+let rehearsalChatCounter = 0;
+let rehearsalMessageCounter = 0;
+let rehearsalPollCounter = 0;
+
+function rehearsalId(kind: "chat" | "message" | "poll", index: number): string {
+  return `rehearsal-${rehearsalRunToken}-${kind}-${index}`;
+}
+
+function createRehearsalLinqClient(): LinqClient {
+  return {
+    async createChat() {
+      rehearsalChatCounter += 1;
+      rehearsalMessageCounter += 1;
+      return {
+        chatId: rehearsalId("chat", rehearsalChatCounter),
+        messageId: rehearsalId("message", rehearsalMessageCounter)
+      };
+    },
+
+    async updateChat() {
+      // Rehearsal no-op: there is no real chat to update.
+    },
+
+    async sendMessage() {
+      rehearsalMessageCounter += 1;
+      return { messageId: rehearsalId("message", rehearsalMessageCounter) };
+    },
+
+    async createPoll(_chatId, options) {
+      rehearsalPollCounter += 1;
+      const messageId = rehearsalId("poll", rehearsalPollCounter);
+      return {
+        messageId,
+        optionIds: options.map((_, index) => `${messageId}-option-${index + 1}`)
+      };
+    },
+
+    async getPoll() {
+      // Votes only arrive as webhooks, so a real tally would be invented data here;
+      // throwing sends callers down their local webhook-tally fallback path instead.
+      throw new LinqApiError(
+        "Linq rehearsal mode: poll tallies are unavailable; use the local webhook tally fallback",
+        501
+      );
+    },
+
+    async createWebhookSubscription() {
+      throw new LinqApiError("Linq rehearsal mode: webhook subscriptions are unsupported", 501);
+    }
+  };
+}
+
 export function createLinqClient(input?: {
   apiKey?: string;
   baseUrl?: string;
   fetchImpl?: FetchLike;
 }): LinqClient {
+  if (process.env.LINQ_REHEARSAL === "true") {
+    return createRehearsalLinqClient();
+  }
+
   const env = input?.apiKey
     ? { LINQ_API_KEY: input.apiKey, LINQ_API_BASE: input.baseUrl }
     : requireEnv(["LINQ_API_KEY"]);

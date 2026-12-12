@@ -1,5 +1,6 @@
 import { assignments, games, giftIdeas, wishes, type DatabaseClient } from "../../db";
 import type { GiftIdea, Wish } from "../../types";
+import { formatGiftIdeasMessage } from "./format";
 import { enforceBudget, generateIdeas as defaultGenerateIdeas } from "./ideas";
 import { composeGiftScoutMessage } from "./message";
 import { giftScoutReply, type ReplyRequest, type ReplyResult } from "./reply";
@@ -56,7 +57,30 @@ async function receiverForGiver(gameId: string, giverId: string, client?: Databa
   return rows.find((row) => row.giver_id === giverId)?.receiver_id ?? null;
 }
 
-export async function suggest(gameId: string, giverId: string, options: SuggestOptions = {}): Promise<GiftIdea[]> {
+export interface ScoutRun {
+  ideas: GiftIdea[];
+  message: string;
+}
+
+async function composeBubble(
+  saved: GiftIdea[],
+  reply: (request: ReplyRequest) => Promise<ReplyResult | null>
+): Promise<string> {
+  try {
+    return await composeGiftScoutMessage(saved, reply);
+  } catch {
+    console.info("giftscout.reply provider=mock reason=reply_error");
+    return formatGiftIdeasMessage(saved);
+  }
+}
+
+/**
+ * Runs the full Gift Scout pass for one giver: draft ideas for their receiver,
+ * cap them at the budget, save the gift_ideas rows and compose the giver DM bubble
+ * once. The message is always defined, falling back to the deterministic local
+ * format when no model is configured or the reply provider errors.
+ */
+export async function scoutGiver(gameId: string, giverId: string, options: SuggestOptions = {}): Promise<ScoutRun> {
   const client = options.client;
   const game = await games.getById(gameId, client);
   if (!game) throw new GiftScoutError("Gift scout could not find that game.");
@@ -98,8 +122,11 @@ export async function suggest(gameId: string, giverId: string, options: SuggestO
     count: saved.length,
     client
   });
-  await composeGiftScoutMessage(saved, options.reply ?? giftScoutReply).catch(() => {
-    console.info("giftscout.reply provider=mock reason=reply_error");
-  });
-  return saved;
+  const message = await composeBubble(saved, options.reply ?? giftScoutReply);
+  return { ideas: saved, message };
+}
+
+export async function suggest(gameId: string, giverId: string, options: SuggestOptions = {}): Promise<GiftIdea[]> {
+  const run = await scoutGiver(gameId, giverId, options);
+  return run.ideas;
 }

@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
-export const alt = "Santa Protocol. Seven agents run your Secret Santa in iMessage.";
+export const alt = "Santa Protocol. Secret Santa run by AI elves over iMessage.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -32,7 +32,7 @@ export default async function OpenGraphImage() {
           <div>SANTA</div>
           <div>PROTOCOL</div>
         </div>
-        <div style={{ fontFamily: "Doto", fontSize: 32, color: "#A3A3A3" }}>TEXT JOIN TO START</div>
+        <div style={{ fontFamily: "Doto", fontSize: 32, color: "#A3A3A3" }}>NO APP. TEXT JOIN.</div>
       </div>
     ),
     {

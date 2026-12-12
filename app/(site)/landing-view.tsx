@@ -1,24 +1,38 @@
 import { LandingJoin } from "@/components/landing-join";
 import { LandingPhoneMock } from "@/components/landing-phone-mock";
+import Image from "next/image";
 import Link from "next/link";
-import { agents, steps } from "./agents";
-import { formatCount, type LiveCounts } from "./counts";
+import { elves, steps } from "./agents";
 
 export type LandingViewProps = {
   smsHref: string | null;
   qrDataUrl: string | null;
   maskedNumber: string | null;
-  counts: LiveCounts;
   referralName: string | null;
 };
 
-export function LandingView({
-  smsHref,
-  qrDataUrl,
-  maskedNumber,
-  counts,
-  referralName
-}: LandingViewProps) {
+const flakes = [
+  { left: "4%", delay: "-1.2s", duration: "13s", size: 4 },
+  { left: "12%", delay: "-6s", duration: "16s", size: 3 },
+  { left: "19%", delay: "-3.4s", duration: "11s", size: 5 },
+  { left: "28%", delay: "-8s", duration: "15s", size: 3 },
+  { left: "36%", delay: "-2s", duration: "12s", size: 4 },
+  { left: "44%", delay: "-9.5s", duration: "17s", size: 3 },
+  { left: "53%", delay: "-4.2s", duration: "14s", size: 5 },
+  { left: "61%", delay: "-7s", duration: "12s", size: 3 },
+  { left: "69%", delay: "-1.8s", duration: "16s", size: 4 },
+  { left: "77%", delay: "-10s", duration: "13s", size: 3 },
+  { left: "84%", delay: "-5s", duration: "15s", size: 5 },
+  { left: "92%", delay: "-3s", duration: "11s", size: 3 }
+];
+
+const poweredBy = [
+  { name: "Linq", role: "iMessage", labelled: false },
+  { name: "Nebius", role: "AI", labelled: false },
+  { name: "Luxor", role: "sandbox", labelled: true }
+] as const;
+
+export function LandingView({ smsHref, qrDataUrl, maskedNumber, referralName }: LandingViewProps) {
   return (
     <>
       <a
@@ -28,13 +42,28 @@ export function LandingView({
         Skip to content
       </a>
       <main id="content">
-        <section className="dot-grid relative" aria-labelledby="wordmark">
-          <div className="mx-auto flex min-h-dvh max-w-page flex-col justify-center px-5 py-16 md:px-10">
+        <section className="dot-grid relative min-h-dvh overflow-hidden" aria-labelledby="wordmark">
+          <div className="landing-snow" aria-hidden="true">
+            {flakes.map((flake) => (
+              <span
+                key={flake.left}
+                className="landing-flake"
+                style={{
+                  left: flake.left,
+                  animationDelay: flake.delay,
+                  animationDuration: flake.duration,
+                  width: flake.size,
+                  height: flake.size
+                }}
+              />
+            ))}
+          </div>
+          <div className="relative z-[1] mx-auto grid max-w-page items-center gap-12 px-5 py-12 md:px-10 md:py-16 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-16 lg:py-20">
             <div className="landing-enter">
               <h1
                 id="wordmark"
                 translate="no"
-                className="font-doto text-[44px] font-semibold uppercase leading-[0.95] tracking-normal sm:text-6xl md:text-[72px]"
+                className="font-doto text-[44px] font-semibold uppercase leading-[0.95] tracking-normal sm:text-6xl lg:text-[80px]"
               >
                 <span className="block">Santa</span>
                 <span className="inline-flex items-center gap-3 sm:gap-4">
@@ -43,7 +72,7 @@ export function LandingView({
                 </span>
               </h1>
               <p className="mt-6 max-w-xl text-pretty text-lg leading-7 text-ink md:text-xl">
-                Seven agents run your Secret Santa in iMessage.
+                Secret Santa run entirely by AI elves over iMessage.
               </p>
               <LandingJoin
                 smsHref={smsHref}
@@ -52,93 +81,142 @@ export function LandingView({
                 referralName={referralName}
               />
             </div>
-          </div>
-        </section>
-
-        <section className="bg-paper" aria-labelledby="how-heading">
-          <div className="mx-auto grid max-w-page items-center gap-12 px-5 py-16 md:px-10 md:py-24 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-16">
-            <div>
-              <h2 id="how-heading" className="text-2xl font-medium tracking-[-0.02em] text-ink md:text-3xl">
-                How it works
-              </h2>
-              <ol className="mt-10 space-y-8">
-                {steps.map((step) => (
-                  <li key={step.numeral} className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-4">
-                    <span className="font-doto text-4xl font-medium leading-none tabular-nums">{step.numeral}</span>
-                    <div>
-                      <h3 className="text-lg font-medium tracking-[-0.02em]">{step.title}</h3>
-                      <p className="mt-2 max-w-md text-base leading-6 text-grey">{step.body}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </div>
             <LandingPhoneMock />
           </div>
         </section>
 
-        <section className="bg-snow" aria-labelledby="agents-heading">
+        <section className="bg-paper" aria-labelledby="elves-heading">
           <div className="mx-auto max-w-page px-5 py-16 md:px-10 md:py-24">
-            <h2 id="agents-heading" className="text-2xl font-medium tracking-[-0.02em] md:text-3xl">
-              The seven agents
+            <h2 id="elves-heading" className="text-2xl font-medium tracking-[-0.02em] text-ink md:text-3xl">
+              Meet the elves
             </h2>
-            <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {agents.map((agent) => (
-                <li key={agent.name} className="rounded-card border border-line bg-snow p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <h3 className="font-mono text-sm font-medium uppercase tracking-[0.05em]">{agent.name}</h3>
-                    <span
-                      className={`size-2 shrink-0 rounded-full ${agent.signal ? "bg-red-signal" : "border border-ink"}`}
-                      aria-hidden="true"
-                    />
+            <ul className="mt-10 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+              {elves.map((elf) => (
+                <li
+                  key={elf.name}
+                  className="elf-card overflow-hidden rounded-card border border-line bg-snow"
+                  style={{ borderTopColor: elf.accent }}
+                >
+                  <Image
+                    src={elf.image}
+                    alt=""
+                    width={640}
+                    height={640}
+                    sizes="(min-width: 1280px) 200px, (min-width: 640px) 45vw, 100vw"
+                    className="aspect-square w-full object-cover"
+                  />
+                  <div className="p-4">
+                    <h3 className="font-mono text-sm font-medium uppercase tracking-[0.05em]">{elf.name}</h3>
+                    <p className="mt-3 text-base leading-6 text-grey">{elf.job}</p>
                   </div>
-                  <p className="mt-4 text-base leading-6 text-grey">{agent.body}</p>
-                  <p className="sr-only">{agent.signal ? "Signal on." : "Standing by."}</p>
                 </li>
               ))}
             </ul>
           </div>
         </section>
 
-        <section className="bg-paper" aria-labelledby="live-heading">
+        <section className="bg-snow" aria-labelledby="how-heading">
           <div className="mx-auto max-w-page px-5 py-16 md:px-10 md:py-24">
-            <div className="flex items-center gap-3">
-              <span className="size-2 rounded-full bg-red-signal" aria-hidden="true" />
-              <h2 id="live-heading" className="font-doto text-sm font-medium uppercase leading-none tracking-normal">
-                Live
-              </h2>
-            </div>
-            <p className="mt-4 max-w-xl text-base leading-6 text-grey">Games and players recorded on the line.</p>
-            <dl className="mt-10 grid max-w-3xl grid-cols-2 gap-8">
-              <Count term="Games" testId="live-games" value={counts.games} read={counts.read} />
-              <Count term="Players" testId="live-players" value={counts.players} read={counts.read} />
-            </dl>
+            <h2 id="how-heading" className="text-2xl font-medium tracking-[-0.02em] text-ink md:text-3xl">
+              How it works
+            </h2>
+            <ol className="mt-10 grid gap-10 md:grid-cols-3 md:gap-8">
+              {steps.map((step) => (
+                <li key={step.numeral}>
+                  <div className="flex items-center gap-3 text-ink">
+                    <StepIcon numeral={step.numeral} />
+                    <span className="font-doto text-4xl font-medium leading-none tabular-nums">{step.numeral}</span>
+                  </div>
+                  <h3 className="mt-4 text-lg font-medium tracking-[-0.02em]">{step.title}</h3>
+                  <p className="mt-2 max-w-sm text-base leading-6 text-grey">{step.body}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section className="border-y border-line bg-paper" aria-label="Privacy">
+          <p className="mx-auto max-w-page px-5 py-10 text-lg leading-7 text-ink md:px-10 md:py-12 md:text-xl">
+            Your wishlist stays private. Nobody sees who drew whom. The Guardian agent blocks leaks.
+          </p>
+        </section>
+
+        <section className="bg-snow" aria-labelledby="powered-heading">
+          <div className="mx-auto max-w-page px-5 py-16 md:px-10 md:py-20">
+            <h2 id="powered-heading" className="text-base leading-6 text-grey">
+              Powered by
+            </h2>
+            <ul className="mt-8 grid gap-8 sm:grid-cols-3">
+              {poweredBy.map((mark) => (
+                <li key={mark.name} className="border-t border-line pt-4">
+                  <p className="text-lg font-medium tracking-[-0.02em] text-ink">{mark.name}</p>
+                  <p className="mt-1 flex items-center gap-2 text-base leading-6 text-grey">
+                    <span>{mark.role}</span>
+                    {mark.labelled ? (
+                      <span className="rounded-full border border-line px-2 py-0.5 font-mono text-[11px] font-medium uppercase tracking-[0.05em]">
+                        Labelled
+                      </span>
+                    ) : null}
+                  </p>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
       </main>
       <footer className="border-t border-line bg-snow">
-        <div className="mx-auto flex max-w-page flex-col gap-4 px-5 py-8 text-base leading-6 text-grey md:flex-row md:items-center md:justify-between md:px-10">
-          <p>Not affiliated with Apple.</p>
-          <p>Doto, Geist and Geist Mono, SIL Open Font License.</p>
+        <div className="mx-auto flex max-w-page flex-col gap-4 px-5 py-8 text-base leading-6 text-grey md:flex-row md:flex-wrap md:items-center md:justify-between md:px-10">
+          <p>Built for Merry Shipmas</p>
+          <a
+            href="https://github.com/Riyu-D1/santa-protocol-app"
+            className="landing-link underline decoration-line underline-offset-4"
+          >
+            GitHub
+          </a>
           <Link href="/live" className="landing-link underline decoration-line underline-offset-4">
             Live board
           </Link>
+          <p>Not affiliated with Apple.</p>
         </div>
       </footer>
     </>
   );
 }
 
-function Count({ term, value, read, testId }: { term: string; value: number; read: boolean; testId: string }) {
+function StepIcon({ numeral }: { numeral: (typeof steps)[number]["numeral"] }) {
+  const common = {
+    width: 24,
+    height: 24,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.5,
+    "aria-hidden": true as const
+  };
+
+  if (numeral === "01") {
+    return (
+      <svg {...common}>
+        <path d="M5 6.5h14v9H8.5L5 18.5V6.5Z" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+
+  if (numeral === "02") {
+    return (
+      <svg {...common}>
+        <path d="M8 7.5h10M8 12h10M8 16.5h6" strokeLinecap="round" />
+        <circle cx="5" cy="7.5" r="0.8" fill="currentColor" stroke="none" />
+        <circle cx="5" cy="12" r="0.8" fill="currentColor" stroke="none" />
+        <circle cx="5" cy="16.5" r="0.8" fill="currentColor" stroke="none" />
+      </svg>
+    );
+  }
+
   return (
-    <div>
-      <dt className="font-mono text-xs font-medium uppercase tracking-[0.05em] text-grey">{term}</dt>
-      <dd data-testid={testId} className="mt-3 font-doto text-6xl font-medium tabular-nums leading-none md:text-7xl">
-        {formatCount(read ? value : 0)}
-      </dd>
-      {read ? null : (
-        <p className="mt-3 font-mono text-xs font-medium uppercase tracking-[0.05em] text-grey">Unread</p>
-      )}
-    </div>
+    <svg {...common}>
+      <circle cx="12" cy="12" r="7.5" />
+      <path d="M8.5 12.2 11 14.5 15.5 9.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
