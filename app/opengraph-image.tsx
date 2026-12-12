@@ -32,9 +32,7 @@ export default async function OpenGraphImage() {
           <div>SANTA</div>
           <div>PROTOCOL</div>
         </div>
-        <div style={{ fontSize: 32, color: "#A3A3A3", fontFamily: "sans-serif" }}>
-          Seven agents run your Secret Santa in iMessage.
-        </div>
+        <div style={{ fontFamily: "Doto", fontSize: 32, color: "#A3A3A3" }}>TEXT JOIN TO START</div>
       </div>
     ),
     {
