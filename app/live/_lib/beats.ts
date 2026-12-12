@@ -1,6 +1,6 @@
 import type { GameState } from "@/lib/types";
 import type { WorkshopKind } from "@/lib/workshop/summary";
-import type { PublicLiveView, PublicPair } from "./public-view";
+import { TEST_PAYMENT_LABEL, type PublicLiveView, type PublicPair } from "./public-view";
 import { playerInitials, type WorkshopAgentId, type WorkshopEvent } from "./workshop";
 
 /**
@@ -39,6 +39,8 @@ export interface ScenePayment {
   stamped: boolean;
   /** True for labelled mock/demo payments. */
   mock: boolean;
+  /** Ticket text: "Test payment" for demo/test rows, otherwise "Paid" or "Requested". */
+  statusLabel: string;
 }
 
 export interface ScenePoll {
@@ -207,7 +209,8 @@ export function sceneSnapshot(view: PublicLiveView, played: SceneBeat[]): SceneS
         id: payment.id,
         label: payment.playerLabel,
         stamped: payment.status === "succeeded",
-        mock: payment.mock
+        mock: payment.mock,
+        statusLabel: payment.mock ? TEST_PAYMENT_LABEL : payment.status === "succeeded" ? "Paid" : "Requested"
       }))
     : [];
 

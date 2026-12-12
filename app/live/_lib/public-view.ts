@@ -13,6 +13,7 @@ import type {
   PlayerState,
   Poll
 } from "@/lib/types";
+import { isMockPayment } from "@/lib/agents/treasurer/view";
 import { looksLikeContact, maskHandle, maskText } from "./mask";
 import { mockWorkshopEvents, toWorkshopEvent, type WorkshopEvent } from "./workshop";
 
@@ -51,9 +52,13 @@ export interface PublicBlock {
   reason: string;
 }
 
+/** Shown in place of any amount for demo/test payments. */
+export const TEST_PAYMENT_LABEL = "Test payment";
+
 export interface PublicPayment {
   id: string;
   playerLabel: string;
+  /** Always 0 for test payments so no amount reaches the board. */
   amountMinor: number;
   currency: string;
   status: PaymentStatus;
@@ -232,14 +237,17 @@ export function toPublicView(records: LiveRecords): PublicLiveView {
     feed,
     blocks,
     leaksBlocked: blocks.length,
-    payments: records.payments.map((payment) => ({
-      id: payment.id,
-      playerLabel: playerLabel(byId.get(payment.player_id)),
-      amountMinor: payment.amount_minor,
-      currency: payment.currency,
-      status: payment.status,
-      mock: mockPayments
-    })),
+    payments: records.payments.map((payment) => {
+      const mock = mockPayments || isMockPayment(payment);
+      return {
+        id: payment.id,
+        playerLabel: playerLabel(byId.get(payment.player_id)),
+        amountMinor: mock ? 0 : payment.amount_minor,
+        currency: payment.currency,
+        status: payment.status,
+        mock
+      };
+    }),
     assignmentCount: records.assignments.length,
     revealed,
     pairs,

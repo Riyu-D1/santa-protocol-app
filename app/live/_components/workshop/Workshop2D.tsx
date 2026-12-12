@@ -287,8 +287,7 @@ export function Workshop2D({
             {snapshot.payments.map((payment) => (
               <li key={payment.id} className={styles.ticket} data-stamped={payment.stamped ? "true" : "false"}>
                 <span className={styles.ticketName}>{payment.label}</span>
-                <span className={styles.ticketStatus}>{payment.stamped ? "Paid" : "Requested"}</span>
-                {payment.mock ? <span className={styles.mockTag}>Mock</span> : null}
+                <span className={styles.ticketStatus}>{payment.statusLabel}</span>
               </li>
             ))}
           </ul>

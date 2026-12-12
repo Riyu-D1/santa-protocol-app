@@ -15,7 +15,7 @@ import type {
   Player
 } from "../../types";
 import { LINQ_USD_MIN_MINOR, resolvePerPlayerCap, splitPot } from "./amounts";
-import { potReminderText, potRequestText } from "./copy";
+import { TEST_MODE_PAYMENT_TEXT, potReminderText, potRequestText } from "./copy";
 import { TreasurerError } from "./errors";
 import {
   createLinqPaymentRequest,
@@ -36,7 +36,7 @@ export interface TreasurerDeps {
   send: (intent: OutboundIntent) => Promise<OutboundSendResult>;
   createPaymentRequest: (input: CreateLinqPaymentRequestInput) => Promise<LinqPaymentRequest>;
   retrievePaymentRequest: (linqPaymentRequestId: string) => Promise<LinqPaymentRequest>;
-  notifyConductor: (event: { type: "game.ready_to_reveal"; game_id: string }) => Promise<void>;
+  notifyConductor: (event: { type: "game.ready_to_reveal"; game_id: string } | PaymentSucceededEvent) => Promise<void>;
 }
 
 export interface PaymentStatusEvent {
@@ -94,9 +94,10 @@ async function createPotRow(
   amountMinor: number,
   currency: string,
   demo: boolean,
-  deps: TreasurerDeps
+  deps: TreasurerDeps,
+  forceStatus?: "succeeded"
 ): Promise<Payment> {
-  const zero = amountMinor === 0;
+  const zero = amountMinor === 0 || forceStatus === "succeeded";
   const linqId = demo ? mockPaymentRequestId(game.id, player.id) : null;
   const status: PaymentStatus = zero ? "succeeded" : "requested";
   try {
@@ -328,6 +329,105 @@ async function applyEvent(
   await applyTerminal(payment, next, "linq", deps);
 }
 
+/**
+ * Demo rail: never asks anyone to pay and never calls Linq. Each player's pot row is
+ * stored as a MOCK record already marked succeeded, the player gets the test-mode
+ * notice once, and the game carries on as if everyone had paid.
+ */
+async function requestDemoPot(
+  game: Game,
+  players: Player[],
+  shares: number[],
+  existing: Payment[],
+  byPlayer: Map<string, Payment>,
+  currency: string,
+  deps: TreasurerDeps
+): Promise<Payment[]> {
+  let allocated = existing.reduce((sum, row) => sum + row.amount_minor, 0);
+  const results: Payment[] = [];
+  const newlyPaid: Payment[] = [];
+  for (let index = 0; index < players.length; index += 1) {
+    const player = players[index];
+    if (!player) continue;
+    let payment = byPlayer.get(player.id);
+    if (!payment) {
+      const share = shares[index] ?? 0;
+      const amount = Math.max(0, Math.min(share, game.budget_minor - allocated));
+      allocated += amount;
+      payment = await createPotRow(game, player, amount, currency, true, deps, "succeeded");
+      newlyPaid.push(payment);
+    } else if (isMockPayment(payment) && payment.status === "requested") {
+      payment =
+        (await paymentTable.update(
+          payment.id,
+          { status: "succeeded", paid_at: deps.now().toISOString(), checkout_url: null },
+          deps.client
+        )) ?? payment;
+      newlyPaid.push(payment);
+    }
+    results.push(await deliverTestNotice(game, player, payment, deps));
+  }
+
+  console.info("MOCK treasurer: demo pot marked paid without asking anyone to pay", {
+    gameId: game.id,
+    label: "MOCK",
+    money_moved: false
+  });
+  await recordWorkshopEvent({
+    gameId: game.id,
+    agent: "treasurer",
+    kind: "budget",
+    count: results.length,
+    client: deps.client
+  });
+  if (newlyPaid.length === 0) return results;
+  const paid = results.filter((row) => row.status === "succeeded").length;
+  if (paid > 0) {
+    await recordWorkshopEvent({
+      gameId: game.id,
+      agent: "treasurer",
+      kind: "payment",
+      count: paid,
+      client: deps.client
+    });
+  }
+  // Same path a real success takes: Conductor marks each player PAID, then moves to READY and reveal.
+  for (const row of newlyPaid) {
+    await deps.notifyConductor({
+      type: "payment.succeeded",
+      game_id: game.id,
+      player_id: row.player_id,
+      payment_id: row.id
+    });
+  }
+  await notifyIfAllPaid(game.id, deps);
+  return results;
+}
+
+async function deliverTestNotice(
+  game: Game,
+  player: Player,
+  payment: Payment,
+  deps: TreasurerDeps
+): Promise<Payment> {
+  if (!isMockPayment(payment) || payment.card_message_id || !player.dm_chat_id) return payment;
+  const intent: OutboundIntent = {
+    gameId: game.id,
+    chatId: player.dm_chat_id,
+    parts: [{ type: "text", value: TEST_MODE_PAYMENT_TEXT }],
+    idempotencyKey: potKey(game.id, "pot-test-mode", player.id),
+    agent: "treasurer"
+  };
+  const result = await deps.send(intent);
+  if (result.status === "blocked") return payment;
+  const updated = await paymentTable.update(
+    payment.id,
+    { card_message_id: result.messageId ?? intent.idempotencyKey },
+    deps.client
+  );
+  return updated ?? payment;
+}
+
 export async function requestPot(gameId: string, partial?: Partial<TreasurerDeps>): Promise<Payment[]> {
   const deps = await resolveDeps(partial);
   const game = await loadGame(gameId, deps);
@@ -360,6 +460,8 @@ export async function requestPot(gameId: string, partial?: Partial<TreasurerDeps
     const current = byPlayer.get(row.player_id);
     if (!current || row.created_at < current.created_at) byPlayer.set(row.player_id, row);
   }
+
+  if (demo) return requestDemoPot(game, players, split.shares, existing, byPlayer, currency, deps);
 
   let allocated = existing.reduce((sum, row) => sum + row.amount_minor, 0);
   let createdZero = false;
