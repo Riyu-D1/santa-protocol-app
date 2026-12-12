@@ -49,6 +49,10 @@ test("landing page loads and shows the JOIN link", async ({ page }, testInfo) =>
   await expect(join).toHaveAttribute("href", joinHrefPattern(e2eJoinNumber));
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Santa");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Protocol");
+  // The phone thread fades in over about a second. Shoot the resting frame.
+  const thread = page.getByText("The group stays in the dark.");
+  await expect(thread).toBeVisible();
+  await expect(thread).toHaveCSS("opacity", "1");
   await noteLayout(page, testInfo, "landing");
   await saveShot(page, testInfo, "landing");
   expect(problems).toEqual([]);
