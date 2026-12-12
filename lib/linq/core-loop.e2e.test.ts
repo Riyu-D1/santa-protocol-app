@@ -340,8 +340,11 @@ describe("[MOCK] temporary end-to-end W1 loop", () => {
     expect(voteEvents).toHaveLength(3);
     expect(voteEvents.every((event) => event.option_id === "opt-20" && event.op === "add")).toBe(true);
 
+    // The last vote closes the poll in the same request; the cron backstop then has nothing to do.
+    currentGame = must(await games.getById(game.id, db), "game after the last vote");
+    expect(currentGame.state).toBe("INTERVIEWING");
     const closed = await closeDuePolls({ ...conductorDeps, now: () => new Date(Date.now() + 11 * 60_000) });
-    expect(closed).toBe(1);
+    expect(closed).toBe(0);
     currentGame = must(await games.getById(game.id, db), "game after poll close");
     const closedPoll = must((await polls.listByGame(game.id, db))[0], "closed budget poll");
     expect(closedPoll.result_option_id).toBe("opt-20");

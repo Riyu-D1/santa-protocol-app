@@ -195,6 +195,27 @@ async function closePoll(game: Game, poll: Poll, deps: ConductorDependencies): P
   }
 }
 
+/** True once the poll holds at least one vote per active player. Tallies come from Linq. */
+export function everyoneVoted(poll: Pick<Poll, "options_json">, activePlayerCount: number): boolean {
+  if (activePlayerCount <= 0) return false;
+  const votes = poll.options_json.reduce((total, option) => total + option.votes, 0);
+  return votes >= activePlayerCount;
+}
+
+/**
+ * Closes the budget poll as soon as every active player has voted, then locks, draws and starts
+ * the interview DMs in the same request. The cron's closeDuePolls stays as the backstop.
+ */
+async function closePollIfEveryoneVoted(gameId: string, pollId: string, deps: ConductorDependencies): Promise<void> {
+  const game = await games.getById(gameId, deps.db);
+  if (!game || game.state !== "POLLING") return;
+  const poll = await polls.getById(pollId, deps.db);
+  if (!poll || poll.game_id !== gameId || poll.purpose !== "budget" || poll.result_option_id) return;
+  const joined = await activePlayers(gameId, deps.db);
+  if (!everyoneVoted(poll, joined.length)) return;
+  await closePoll(game, poll, deps);
+}
+
 export async function closeDuePolls(deps: ConductorDependencies = {}): Promise<number> {
   const now = deps.now?.() ?? new Date();
   let closed = 0;
@@ -446,7 +467,15 @@ export async function handleEvent(event: InternalEvent, deps: ConductorDependenc
         count: joined.length,
         client: deps.db
       });
-      await startPollingIfReady(game, deps);
+      // Create the group chat and send the budget poll in this request. On failure the game stays
+      // OPEN and the cron's recoverOpenGames retries it.
+      try {
+        await startPollingIfReady(game, deps);
+      } catch (error) {
+        console.error(
+          `conductor.budgetPoll failed game=${game.id} reason=${error instanceof Error ? error.name : "unknown"}`
+        );
+      }
     }
     return;
   }
@@ -454,7 +483,10 @@ export async function handleEvent(event: InternalEvent, deps: ConductorDependenc
     await answerGroupMessage(event, deps);
     return;
   }
-  if (event.type === "poll.vote") return;
+  if (event.type === "poll.vote") {
+    await closePollIfEveryoneVoted(event.game_id, event.poll_id, deps);
+    return;
+  }
   if (event.type === "game.locked") {
     await handleGameLocked(event.game_id, deps);
     return;
