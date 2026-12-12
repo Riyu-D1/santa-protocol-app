@@ -24,7 +24,6 @@ For a no-cost local run use:
 
 ```sh
 MESSAGING_PROVIDER=fake
-PAYMENTS_MODE=none
 FEATURE_POT_PAYMENTS=false
 FEATURE_BUDGET_VOTE=false
 ```
