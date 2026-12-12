@@ -93,6 +93,26 @@ describe("[MOCK] Twilio messaging provider", () => {
     expect(body.get("Body")).toBe("[Santa · ABCD] Sam: hello");
   });
 
+  it("continues fan-out after a permanent recipient rejection", async () => {
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ message: "unsubscribed" }), { status: 400 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ sid: "SM-later" }), { status: 201 })) as unknown as typeof fetch;
+    const provider = createTwilioMessagingProvider({ env, fetchImpl });
+
+    const result = await provider.sendGroup({
+      gameId: "game-1",
+      groupId: "twilio-fanout:game-1",
+      code: "ABCD",
+      recipients: [{ handle: "+15550000001" }, { handle: "+15550000002" }],
+      parts: [{ type: "text", value: "hello" }],
+      idempotencyKey: "relay-key"
+    });
+
+    expect(result.messageId).toBe("SM-later");
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(formBodies(fetchImpl)[1].get("To")).toBe("+15550000002");
+  });
+
   it("falls back to numbered text polls", async () => {
     const fetchImpl = okFetch();
     const provider = createTwilioMessagingProvider({ env, fetchImpl });

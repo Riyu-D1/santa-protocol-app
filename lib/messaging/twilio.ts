@@ -116,6 +116,11 @@ export function createTwilioMessagingProvider(options: TwilioMessagingProviderOp
     return text;
   }
 
+  function isPermanentRecipientError(error: unknown): boolean {
+    const status = typeof error === "object" && error !== null && "status" in error ? (error as { status?: unknown }).status : undefined;
+    return typeof status === "number" && status >= 400 && status < 500 && status !== 429;
+  }
+
   async function fanout(input: {
     gameId: string;
     code?: string;
@@ -128,17 +133,24 @@ export function createTwilioMessagingProvider(options: TwilioMessagingProviderOp
   }) {
     const recipients = input.recipients.filter((recipient) => recipient.handle !== input.senderHandle);
     let firstMessageId = "";
+    let firstPermanentError: unknown;
     for (const [index, recipient] of recipients.entries()) {
       const prefix = fanoutPrefix(input.code, input.senderDisplayName);
-      const result = await sendSms({
-        gameId: input.gameId,
-        to: recipient.handle,
-        body: input.body.startsWith("[Santa") ? input.body : `${prefix}${input.body}`,
-        idempotencyKey: `${input.idempotencyKey}:fanout:${index}`,
-        from: input.from
-      });
-      firstMessageId ||= result.messageId;
+      try {
+        const result = await sendSms({
+          gameId: input.gameId,
+          to: recipient.handle,
+          body: input.body.startsWith("[Santa") ? input.body : `${prefix}${input.body}`,
+          idempotencyKey: `${input.idempotencyKey}:fanout:${index}`,
+          from: input.from
+        });
+        firstMessageId ||= result.messageId;
+      } catch (error) {
+        if (!isPermanentRecipientError(error)) throw error;
+        firstPermanentError ??= error;
+      }
     }
+    if (!firstMessageId && firstPermanentError) throw firstPermanentError;
     return { messageId: firstMessageId || `${input.idempotencyKey}:no-recipients` };
   }
 
