@@ -3,7 +3,7 @@ import { assignments, games, players } from "../../db";
 import { payments, polls, wishes } from "../../db";
 import { MockMemoryDatabaseClient } from "../../linq/testing/memory-db";
 import type { OutboundIntent } from "../../types";
-import { canTransitionGame, closeDuePolls, handleEvent, shouldAnswerGroupMessage } from "./index";
+import { canTransitionGame, closeDuePolls, everyoneVoted, handleEvent, recoverOpenGames, shouldAnswerGroupMessage } from "./index";
 import { copy } from "./copy";
 
 async function seedPlayers(db: MockMemoryDatabaseClient, gameId: string, count = 3) {
@@ -276,7 +276,7 @@ describe("[MOCK] Conductor state machine", () => {
     expect(db.rows("agent_runs")).toHaveLength(3);
   });
 
-  it("uses the real W4 treasurer in demo mode and sends one pot request per player", async () => {
+  it("[DEMO] uses the real W4 treasurer: test payments are marked received and the game moves on", async () => {
     const db = new MockMemoryDatabaseClient();
     const game = await games.create(
       {
@@ -308,17 +308,27 @@ describe("[MOCK] Conductor state machine", () => {
       return { status: "sent" as const, messageId: "mock-out" };
     });
 
+    const reveal = vi.fn(async () => undefined);
+
     await handleEvent(
       { type: "wish.updated", game_id: game.id, player_id: joined[0].id },
-      { db, outboundSend }
+      { db, outboundSend, reveal: reveal as unknown as NonNullable<Parameters<typeof handleEvent>[1]>["reveal"] }
     );
 
-    expect(db.rows("games")[0].state).toBe("COLLECTING");
+    // No one is asked to pay: every row is a paid test record and the game carries on to the reveal.
+    expect(db.rows("games")[0].state).toBe("READY");
+    expect(reveal).toHaveBeenCalledTimes(1);
     expect(db.rows("payments")).toHaveLength(3);
     expect(db.rows("payments").every((row) => String(row.linq_payment_request_id).startsWith("MOCK:"))).toBe(true);
+    expect(db.rows("payments").every((row) => row.status === "succeeded" && !row.checkout_url)).toBe(true);
     const treasurerIntents = outboundSend.mock.calls.map(([intent]) => intent).filter((intent) => intent.agent === "treasurer");
     expect(treasurerIntents).toHaveLength(3);
     expect(new Set(treasurerIntents.map((intent) => intent.idempotencyKey)).size).toBe(3);
+    expect(
+      treasurerIntents.every((intent) =>
+        intent.parts.some((part) => part.type === "text" && part.value === "🧪 TEST MODE: no real money. Payment marked as received.")
+      )
+    ).toBe(true);
   });
 
   it("moves from COLLECTING to READY when Treasurer reports all demo payments paid", async () => {
@@ -551,4 +561,199 @@ describe("[MOCK] Conductor state machine", () => {
     expect(outboundSend.mock.calls.map(([intent]) => intent).filter((intent) => intent.agent === "giftscout")).toHaveLength(0);
   });
 
+});
+
+async function seedPollingGame(db: MockMemoryDatabaseClient, votes: [number, number, number], state: "POLLING" | "OPEN" = "POLLING") {
+  const game = await games.create(
+    { code: "VOTE", name: "MOCK early close", state, group_chat_id: "group-chat-1", budget_poll_message_id: "poll-message-1" },
+    db
+  );
+  const joined = await seedPlayers(db, game.id, 3);
+  const poll = await polls.create(
+    {
+      game_id: game.id,
+      purpose: "budget",
+      linq_message_id: "poll-message-1",
+      options_json: [
+        { option_id: "opt-10", text: "$10", votes: votes[0] },
+        { option_id: "opt-20", text: "$20", votes: votes[1] },
+        { option_id: "opt-30", text: "$30", votes: votes[2] }
+      ],
+      closes_at: "2026-12-12T11:00:00.000Z"
+    },
+    db
+  );
+  return { game, joined, poll };
+}
+
+function mockOutboundSend() {
+  return vi.fn(async (_intent: OutboundIntent) => {
+    void _intent;
+    return { status: "sent" as const, messageId: "mock-out" };
+  });
+}
+
+function sentTexts(outboundSend: ReturnType<typeof mockOutboundSend>): string[] {
+  return outboundSend.mock.calls.map(([intent]) => String(intent.parts[0]?.value));
+}
+
+describe("[MOCK] Conductor instant budget poll", () => {
+  it("logs and keeps the game OPEN when createPoll throws, then recoverOpenGames moves it to POLLING", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create({ code: "FAIL", name: "MOCK poll failure", state: "OPEN" }, db);
+    const joined = await seedPlayers(db, game.id);
+    const createGameChat = vi.fn(async () => "group-chat-1");
+    const failingPoll = vi.fn(async (): Promise<{ messageId: string; optionIds: string[] }> => {
+      const error = new Error("MOCK linq down");
+      error.name = "LinqError";
+      throw error;
+    });
+    const outboundSend = mockOutboundSend();
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    try {
+      await expect(
+        handleEvent(
+          { type: "player.joined", game_id: game.id, player_id: joined[2].id },
+          { db, createGameChat, createPoll: failingPoll, outboundSend }
+        )
+      ).resolves.toBeUndefined();
+
+      expect(failingPoll).toHaveBeenCalledTimes(1);
+      expect(consoleError).toHaveBeenCalledWith(expect.stringContaining("conductor.budgetPoll failed"));
+      expect(consoleError).toHaveBeenCalledWith(expect.stringContaining(`game=${game.id} reason=LinqError`));
+      expect(db.rows("games")[0]).toMatchObject({ state: "OPEN", group_chat_id: "group-chat-1" });
+      expect(db.rows("polls")).toHaveLength(0);
+
+      const createPoll = vi.fn(async () => ({ messageId: "poll-message-1", optionIds: ["opt-10", "opt-20", "opt-30"] }));
+      const recovered = await recoverOpenGames({ db, createGameChat, createPoll, outboundSend });
+
+      expect(recovered).toBe(1);
+      expect(createGameChat).toHaveBeenCalledTimes(1);
+      expect(createPoll).toHaveBeenCalledWith("group-chat-1", copy.pollIntro, ["$10", "$20", "$30"], { skipQuestion: true });
+      expect(db.rows("games")[0]).toMatchObject({
+        state: "POLLING",
+        group_chat_id: "group-chat-1",
+        budget_poll_message_id: "poll-message-1"
+      });
+      expect(db.rows("polls")).toHaveLength(1);
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
+  it("everyoneVoted needs at least one vote per active player", () => {
+    const poll = (votes: number[]) => ({
+      options_json: votes.map((count, index) => ({ option_id: `opt-${index}`, text: `$${(index + 1) * 10}`, votes: count }))
+    });
+    expect(everyoneVoted(poll([0, 2, 1]), 3)).toBe(true);
+    expect(everyoneVoted(poll([1, 1, 1]), 3)).toBe(true);
+    expect(everyoneVoted(poll([2, 2, 0]), 3)).toBe(true);
+    expect(everyoneVoted(poll([0, 2, 0]), 3)).toBe(false);
+    expect(everyoneVoted(poll([0, 0, 0]), 3)).toBe(false);
+    expect(everyoneVoted(poll([]), 3)).toBe(false);
+    expect(everyoneVoted(poll([1, 0, 0]), 0)).toBe(false);
+    expect(everyoneVoted(poll([1, 0, 0]), -1)).toBe(false);
+  });
+
+  it("leaves the poll open when only 2 of 3 players have voted", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { game, joined, poll } = await seedPollingGame(db, [0, 2, 0]);
+    const outboundSend = mockOutboundSend();
+    const startInterview = vi.fn(async () => []);
+
+    await handleEvent(
+      { type: "poll.vote", game_id: game.id, poll_id: poll.id, option_id: "opt-20", player_id: joined[1].id, op: "add" },
+      { db, outboundSend, startInterview }
+    );
+
+    expect(db.rows("games")[0].state).toBe("POLLING");
+    expect(db.rows("polls")[0].result_option_id ?? null).toBeNull();
+    expect(db.rows("assignments")).toHaveLength(0);
+    expect(outboundSend).not.toHaveBeenCalled();
+    expect(startInterview).not.toHaveBeenCalled();
+  });
+
+  it("closes the poll, draws and starts interviews as soon as all 3 players have voted", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { game, joined, poll } = await seedPollingGame(db, [0, 2, 1]);
+    const outboundSend = mockOutboundSend();
+    const startInterview = vi.fn(async () => []);
+
+    await handleEvent(
+      { type: "poll.vote", game_id: game.id, poll_id: poll.id, option_id: "opt-30", player_id: joined[2].id, op: "add" },
+      { db, outboundSend, startInterview }
+    );
+
+    expect(db.rows("polls").find((row) => row.id === poll.id)).toMatchObject({ result_option_id: "opt-20" });
+    expect(db.rows("games")[0]).toMatchObject({ budget_minor: 2000, state: "INTERVIEWING" });
+    expect(db.rows("assignments")).toHaveLength(3);
+    const texts = sentTexts(outboundSend);
+    expect(texts).toContain(copy.pollClosed);
+    expect(texts).toContain(copy.namesDrawn);
+    expect(startInterview).toHaveBeenCalledTimes(3);
+    expect(new Set(startInterview.mock.calls.map((call: unknown[]) => call[1]))).toEqual(new Set(joined.map((player) => player.id)));
+
+    const closed = await closeDuePolls({
+      db,
+      now: () => new Date("2026-12-12T11:01:00.000Z"),
+      outboundSend,
+      startInterview
+    });
+    expect(closed).toBe(0);
+    expect(db.rows("assignments")).toHaveLength(3);
+  });
+
+  it("ignores votes when the game is not POLLING", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { game, joined, poll } = await seedPollingGame(db, [1, 1, 1], "OPEN");
+    const outboundSend = mockOutboundSend();
+    const startInterview = vi.fn(async () => []);
+
+    await handleEvent(
+      { type: "poll.vote", game_id: game.id, poll_id: poll.id, option_id: "opt-10", player_id: joined[0].id, op: "add" },
+      { db, outboundSend, startInterview }
+    );
+
+    expect(db.rows("games")[0].state).toBe("OPEN");
+    expect(db.rows("polls")[0].result_option_id ?? null).toBeNull();
+    expect(db.rows("assignments")).toHaveLength(0);
+    expect(outboundSend).not.toHaveBeenCalled();
+  });
+
+  it("ignores votes on a budget poll that is already closed", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { game, joined, poll } = await seedPollingGame(db, [1, 1, 1]);
+    await polls.update(poll.id, { result_option_id: "opt-10" }, db);
+    const outboundSend = mockOutboundSend();
+    const startInterview = vi.fn(async () => []);
+
+    await handleEvent(
+      { type: "poll.vote", game_id: game.id, poll_id: poll.id, option_id: "opt-30", player_id: joined[2].id, op: "add" },
+      { db, outboundSend, startInterview }
+    );
+
+    expect(db.rows("games")[0].state).toBe("POLLING");
+    expect(db.rows("polls")[0].result_option_id).toBe("opt-10");
+    expect(db.rows("assignments")).toHaveLength(0);
+    expect(outboundSend).not.toHaveBeenCalled();
+  });
+
+  it("does not close twice when a second all-voted vote arrives", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { game, joined, poll } = await seedPollingGame(db, [0, 2, 1]);
+    const outboundSend = mockOutboundSend();
+    const startInterview = vi.fn(async () => []);
+    const vote = { type: "poll.vote", game_id: game.id, poll_id: poll.id, option_id: "opt-20", player_id: joined[0].id, op: "add" } as const;
+
+    await handleEvent(vote, { db, outboundSend, startInterview });
+    const sendsAfterFirst = outboundSend.mock.calls.length;
+    await handleEvent(vote, { db, outboundSend, startInterview });
+
+    expect(db.rows("games")[0].state).toBe("INTERVIEWING");
+    expect(db.rows("assignments")).toHaveLength(3);
+    expect(startInterview).toHaveBeenCalledTimes(3);
+    expect(outboundSend).toHaveBeenCalledTimes(sendsAfterFirst);
+    expect(sentTexts(outboundSend).filter((text) => text === copy.pollClosed)).toHaveLength(1);
+  });
 });

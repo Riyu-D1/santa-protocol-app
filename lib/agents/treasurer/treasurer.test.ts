@@ -16,6 +16,7 @@ import {
 } from "./index";
 import type { CreateLinqPaymentRequestInput } from "./linq-payments";
 import { MemoryDatabaseClient } from "./testing/memory-db";
+import { TEST_MODE_PAYMENT_TEXT } from "./copy";
 import { isMockPayment, toPaymentView } from "./view";
 
 interface FixtureOptions {
@@ -39,6 +40,7 @@ interface Fixture {
   created: CreateLinqPaymentRequestInput[];
   retrieved: string[];
   ready: string[];
+  succeeded: string[];
   deps: Partial<TreasurerDeps>;
 }
 
@@ -80,6 +82,7 @@ async function fixture(options: FixtureOptions = {}): Promise<Fixture> {
   const created: CreateLinqPaymentRequestInput[] = [];
   const retrieved: string[] = [];
   const ready: string[] = [];
+  const succeeded: string[] = [];
   let sequence = 0;
   const deps: Partial<TreasurerDeps> = {
     client,
@@ -112,10 +115,11 @@ async function fixture(options: FixtureOptions = {}): Promise<Fixture> {
       };
     },
     notifyConductor: async (event) => {
-      ready.push(event.game_id);
+      if (event.type === "game.ready_to_reveal") ready.push(event.game_id);
+      else succeeded.push(event.player_id);
     }
   };
-  return { client, game, players, sends, created, retrieved, ready, deps };
+  return { client, game, players, sends, created, retrieved, ready, succeeded, deps };
 }
 
 function textOf(intent: OutboundIntent): string {
@@ -163,23 +167,53 @@ describe("requestPot", () => {
     expect(row?.card_message_id).toContain("pot-link");
   });
 
-  it("stores a labelled MOCK row in demo mode and does not call Linq", async () => {
-    const { game, sends, created, deps } = await fixture({
+  it("in demo mode never asks to pay: marks MOCK rows paid, sends the test notice once and moves on", async () => {
+    const { game, players, sends, created, ready, succeeded, deps } = await fixture({
       players: 3,
       budget: 100,
       demoMode: true,
       currency: "gbp"
     });
+    const createSpy = vi.fn(deps.createPaymentRequest!);
+    deps.createPaymentRequest = createSpy;
     const rows = await requestPot(game.id, deps);
+    expect(createSpy).not.toHaveBeenCalled();
     expect(created).toHaveLength(0);
     expect(rows.map((row) => row.amount_minor)).toEqual([34, 33, 33]);
     expect(rows.every(isMockPayment)).toBe(true);
+    expect(rows.every((row) => row.status === "succeeded" && row.paid_at === "2026-12-12T12:00:00.000Z")).toBe(true);
     expect(rows.every((row) => row.checkout_url === null && row.currency === "gbp")).toBe(true);
+    expect(sends.map(textOf)).toEqual([TEST_MODE_PAYMENT_TEXT, TEST_MODE_PAYMENT_TEXT, TEST_MODE_PAYMENT_TEXT]);
+    expect(sends.map((intent) => intent.chatId)).toEqual(players.map((player) => player.dm_chat_id));
+    expect(sends.some((intent) => intent.experience || intent.parts.some((part) => part.type === "link"))).toBe(false);
+    expect(toPaymentView(rows[0]!)).toMatchObject({ label: "MOCK", demo_mode: true, money_moved: false });
+    expect(succeeded).toEqual(players.map((player) => player.id));
+    expect(ready).toEqual([game.id]);
+
+    await requestPot(game.id, deps);
     expect(sends).toHaveLength(3);
-    expect(textOf(sends[0]!)).toContain("MOCK");
-    expect(textOf(sends[0]!).toLowerCase()).not.toContain("apple pay");
-    expect(toPaymentView(rows[0]!).money_moved).toBe(false);
-    expect(toPaymentView(rows[0]!).label).toBe("MOCK");
+    expect(created).toHaveLength(0);
+    expect(ready).toEqual([game.id]);
+    expect(await paymentTable.countByGame(game.id, deps.client)).toBe(3);
+  });
+
+  it("treats an is_demo game as demo even when DEMO_MODE is off", async () => {
+    const { game, sends, created, ready, deps } = await fixture({ players: 2, isDemo: true });
+    const rows = await requestPot(game.id, deps);
+    expect(created).toHaveLength(0);
+    expect(rows.every((row) => isMockPayment(row) && row.status === "succeeded")).toBe(true);
+    expect(sends.map(textOf)).toEqual([TEST_MODE_PAYMENT_TEXT, TEST_MODE_PAYMENT_TEXT]);
+    expect(ready).toEqual([game.id]);
+  });
+
+  it("outside demo mode still asks to pay and does not move on", async () => {
+    const { game, sends, created, ready, deps } = await fixture({ players: 2 });
+    const rows = await requestPot(game.id, deps);
+    expect(created).toHaveLength(2);
+    expect(rows.every((row) => !isMockPayment(row) && row.status === "requested" && row.checkout_url)).toBe(true);
+    expect(sends.map(textOf)).not.toContain(TEST_MODE_PAYMENT_TEXT);
+    expect(textOf(sends[0]!)).toContain("Tap the card to pay");
+    expect(ready).toEqual([]);
   });
 
   it("refuses a non-usd game and a share below 50 when Linq would be called", async () => {
@@ -306,7 +340,7 @@ describe("payment state changes", () => {
       { type: "payment.succeeded", game_id: demo.game.id, player_id: demo.players[0].id, payment_id: row.id },
       demo.deps
     );
-    expect((await paymentTable.getById(row.id, demo.deps.client))?.status).toBe("requested");
+    expect((await paymentTable.getById(row.id, demo.deps.client))?.status).toBe("succeeded");
 
     const view = await markDemoPaid(row.id, demo.deps);
     expect(view).toMatchObject({ status: "succeeded", label: "MOCK", money_moved: false, demo_mode: true });
@@ -352,7 +386,7 @@ describe("payment state changes", () => {
     if (!mockRow) throw new Error("fixture missing mock payment");
     const [mockView] = await reconcilePayments({ paymentId: mockRow.id }, demo.deps);
     expect(demo.retrieved).toHaveLength(0);
-    expect(mockView).toMatchObject({ status: "requested", label: "MOCK", money_moved: false });
+    expect(mockView).toMatchObject({ status: "succeeded", label: "MOCK", money_moved: false });
   });
 
   it("does not apply a Linq payload whose amount disagrees", async () => {
@@ -374,13 +408,21 @@ describe("payment state changes", () => {
   });
 
   it("sends at most one reminder", async () => {
-    const { game, sends, deps } = await fixture({ players: 1, demoMode: true });
+    const { game, sends, deps } = await fixture({ players: 1 });
     await requestPot(game.id, deps);
     const before = sends.length;
     await remindPot(game.id, deps);
     await remindPot(game.id, deps);
     expect(sends).toHaveLength(before + 1);
-    expect(textOf(sends.at(-1)!)).toContain("MOCK");
+    expect(textOf(sends.at(-1)!)).toContain("reminder");
     expect(sends.at(-1)?.idempotencyKey).toContain(":treasurer:pot-reminder:");
+  });
+
+  it("never reminds anyone to pay in demo mode", async () => {
+    const { game, sends, deps } = await fixture({ players: 1, demoMode: true });
+    await requestPot(game.id, deps);
+    const before = sends.length;
+    await remindPot(game.id, deps);
+    expect(sends).toHaveLength(before);
   });
 });

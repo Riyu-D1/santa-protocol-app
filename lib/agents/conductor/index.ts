@@ -417,6 +417,10 @@ async function handlePaymentSucceeded(
       .map((payment) => payment.player_id)
   );
   if (joined.length === 0 || joined.some((player) => !successfulPayers.has(player.id))) return;
+  // Demo pots are all marked paid at once, so stamp every payer PAID before the reveal.
+  for (const payer of joined) {
+    if (payer.state !== "PAID" && payer.state !== "REVEALED") await players.update(payer.id, { state: "PAID" }, db);
+  }
 
   const updated = await updateGameState(game, "READY", deps);
   if (!updated) return;

@@ -13,6 +13,22 @@ import { emptyReferrals, type PublicLiveView } from "./public-view";
 
 const referrals = { ...emptyReferrals, source: "database" as const };
 
+describe("payment ticket labels", () => {
+  it("says Test payment for demo rows and Paid or Requested for real ones", () => {
+    const base = liveWithoutEvents("COLLECTING");
+    const view: PublicLiveView = {
+      ...base,
+      payments: [
+        { id: "p1", playerLabel: "Ada", amountMinor: 0, currency: "usd", status: "succeeded", mock: true },
+        { id: "p2", playerLabel: "Ben", amountMinor: 1000, currency: "usd", status: "succeeded", mock: false },
+        { id: "p3", playerLabel: "Chi", amountMinor: 1000, currency: "usd", status: "requested", mock: false }
+      ]
+    };
+    const snap = sceneSnapshot(view, []);
+    expect(snap.payments.map((payment) => payment.statusLabel)).toEqual(["Test payment", "Paid", "Requested"]);
+  });
+});
+
 function upTo(beats: SceneBeat[], kind: SceneBeat["kind"]): SceneBeat[] {
   const index = beats.findIndex((beat) => beat.kind === kind);
   return index < 0 ? beats : beats.slice(0, index + 1);
@@ -156,6 +172,7 @@ describe("sceneSnapshot", () => {
       ["Ben", false, true],
       ["Chi", false, true]
     ]);
+    expect(budget.payments.every((payment) => payment.statusLabel === "Test payment")).toBe(true);
     const end = sceneSnapshot(view, beats);
     expect(end.phase).toBe("Payments");
     expect(end.revealed).toBe(false);

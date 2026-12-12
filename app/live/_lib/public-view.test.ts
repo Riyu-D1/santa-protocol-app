@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mockPublicView, mockRecords } from "./mock-fixture";
 import { assertPublicSafe, emptyReferrals, toPublicView } from "./public-view";
+import { mockPaymentRequestId } from "@/lib/agents/treasurer/view";
 
 const referrals = { ...emptyReferrals, source: "database" as const };
 
@@ -85,5 +86,25 @@ describe("public live view", () => {
     const view = mockPublicView("paid", referrals);
     expect(view.payments.some((payment) => payment.status === "succeeded" && payment.mock)).toBe(true);
     expect(view.referrals).toEqual(referrals);
+  });
+
+  it("never exposes an amount for demo/test payments", () => {
+    const records = mockRecords("paid", referrals);
+    const view = toPublicView({ ...records, demoMode: true });
+    expect(view.payments.length).toBeGreaterThan(0);
+    expect(view.payments.every((payment) => payment.mock && payment.amountMinor === 0)).toBe(true);
+
+    const real = mockRecords("paid", referrals);
+    const realGame = { ...real.game, is_demo: false };
+    const [first, ...rest] = real.payments;
+    if (!first) throw new Error("fixture has payments");
+    const mixed = toPublicView({
+      ...real,
+      demoMode: false,
+      game: realGame,
+      payments: [{ ...first, linq_payment_request_id: mockPaymentRequestId(realGame.id, first.player_id) }, ...rest]
+    });
+    expect(mixed.payments[0]).toMatchObject({ mock: true, amountMinor: 0 });
+    expect(mixed.payments.slice(1).every((payment) => !payment.mock)).toBe(true);
   });
 });

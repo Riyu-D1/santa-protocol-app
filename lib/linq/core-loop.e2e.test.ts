@@ -13,6 +13,7 @@ import {
 import { isInterviewComplete } from "../agents/interviewer/extract";
 import { reveal as runSantaReveal } from "../agents/santa";
 import { isMockPayment, markDemoPaid, type PaymentView } from "../agents/treasurer";
+import { TEST_MODE_PAYMENT_TEXT } from "../agents/treasurer/copy";
 import { agentRuns, assignments, games, giftIdeas, payments, players, polls, wishes } from "../db";
 import type { InternalEvent, OutboundIntent } from "../types";
 import type { LinqClient, LinqMessageContent } from "./client";
@@ -385,7 +386,8 @@ describe("[MOCK] temporary end-to-end W1 loop", () => {
     }
 
     currentGame = must(await games.getById(game.id, db), "game after interviews");
-    expect(currentGame.state).toBe("COLLECTING");
+    // Demo payments are marked received at once, so the game carries straight on to the reveal.
+    expect(currentGame.state).toBe("REVEALED");
     const wishRows = await wishes.listByGame(game.id, db);
     expect(wishRows).toHaveLength(3);
     for (const [playerIndex, player] of joinedPlayers.entries()) {
@@ -404,7 +406,7 @@ describe("[MOCK] temporary end-to-end W1 loop", () => {
     expect(describeImageMock).toHaveBeenCalledWith("https://example.com/mock-wish.jpg", VISION_PROMPT);
     expect(describeImageMock).toHaveBeenCalledTimes(1);
     expect(transcribeMock).not.toHaveBeenCalled();
-    expect((await players.listByGame(game.id, db)).map((player) => player.state)).toEqual(["INTERVIEWED", "INTERVIEWED", "INTERVIEWED"]);
+    expect((await players.listByGame(game.id, db)).map((player) => player.state)).toEqual(["REVEALED", "REVEALED", "REVEALED"]);
     expect(interviewerReply).toHaveBeenCalledTimes(18);
     const interviewerRuns = (await agentRuns.listByGame(game.id, db)).filter((row) => row.agent === "interviewer");
     expect(interviewerRuns).toHaveLength(15);
@@ -436,7 +438,7 @@ describe("[MOCK] temporary end-to-end W1 loop", () => {
 
     const potRows = await payments.listByGame(game.id, db);
     expect(potRows).toHaveLength(3);
-    expect(potRows.every((payment) => payment.purpose === "pot" && payment.status === "requested")).toBe(true);
+    expect(potRows.every((payment) => payment.purpose === "pot" && payment.status === "succeeded" && typeof payment.paid_at === "string")).toBe(true);
     expect(potRows.every((payment) => isMockPayment(payment) && (payment.linq_payment_request_id ?? "").startsWith("MOCK:"))).toBe(true);
     expect(
       potRows.every(
@@ -446,7 +448,16 @@ describe("[MOCK] temporary end-to-end W1 loop", () => {
     expect(potRows.reduce((sum, payment) => sum + payment.amount_minor, 0)).toBe(2000);
     expect(potRows.every((payment) => payment.amount_minor > 0 && payment.currency === "usd")).toBe(true);
 
-    const readyNotifications: Array<{ type: "game.ready_to_reveal"; game_id: string }> = [];
+    const treasurerIntents = attemptedIntents.filter((intent) => intent.agent === "treasurer");
+    expect(treasurerIntents).toHaveLength(3);
+    for (const player of joinedPlayers) {
+      const intent = treasurerIntents.filter((row) => row.chatId === player.dm_chat_id);
+      expect(intent.map(textFromIntent)).toEqual([TEST_MODE_PAYMENT_TEXT]);
+    }
+    expect(treasurerIntents.some((intent) => intent.experience || intent.parts.some((part) => part.type === "link"))).toBe(false);
+
+    // Demo pot rows are already paid, so a late mark-paid or success event changes nothing.
+    const readyNotifications: Array<{ type: string; game_id: string }> = [];
     const paymentViews: PaymentView[] = [];
     for (const payment of potRows) {
       paymentViews.push(
@@ -465,7 +476,7 @@ describe("[MOCK] temporary end-to-end W1 loop", () => {
     }
     expect(paymentViews).toHaveLength(3);
     expect(paymentViews.every((view) => view.label === "MOCK" && view.demo_mode && !view.money_moved)).toBe(true);
-    expect(readyNotifications).toEqual([{ type: "game.ready_to_reveal", game_id: game.id }]);
+    expect(readyNotifications).toEqual([]);
     expect((await payments.listByGame(game.id, db)).every((payment) => payment.status === "succeeded" && typeof payment.paid_at === "string")).toBe(true);
     expect(playerStatesAtReveal).toHaveLength(3);
     expect(playerStatesAtReveal.every((state) => state === "PAID")).toBe(true);

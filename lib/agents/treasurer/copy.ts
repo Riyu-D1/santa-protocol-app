@@ -1,5 +1,8 @@
 import { formatMinor } from "./amounts";
 
+/** Sent instead of any pay request while DEMO_MODE is on (or the game is a demo). */
+export const TEST_MODE_PAYMENT_TEXT = "🧪 TEST MODE: no real money. Payment marked as received.";
+
 export function potRequestText(amountMinor: number, currency: string, demo: boolean): string {
   const share = formatMinor(amountMinor, currency);
   if (demo) {
