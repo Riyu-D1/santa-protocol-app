@@ -12,7 +12,7 @@ import { createTableHelper } from "./table-helper";
 
 const base = createTableHelper<Game, GameInsert, GameUpdate>("games", gameSchema);
 
-const GAME_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+const GAME_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const DEFAULT_UNIQUE_GAME_ATTEMPTS = 8;
 
 export type UniqueGameInsert = Omit<GameInsert, "code" | "ref_code">;
@@ -24,7 +24,7 @@ export interface CreateUniqueGameOptions {
 }
 
 export function randomGameCode(): string {
-  const bytes = randomBytes(4);
+  const bytes = randomBytes(6);
   return Array.from(bytes, (byte) => GAME_CODE_ALPHABET[byte % GAME_CODE_ALPHABET.length]).join("");
 }
 
