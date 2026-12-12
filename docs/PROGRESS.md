@@ -59,3 +59,9 @@ No load or latency measurement has been accepted yet. Existing scaffolding measu
 - Legacy Nebius/OpenAI/Luxor code remains in core agent modules until WS-C integration and orchestrator cleanup; public sponsor surfaces and tracking endpoint have already been removed.
 - Migration smoke requires a scratch Postgres server. A local Docker attempt in the orchestrator environment was rate-limited by Docker Hub, so SQL verification currently relies on the WS-A/WS-E child-session scratch-container reports plus CI.
 - Final remaining gates: full `pnpm verify`, seeded public-route privacy scan, provider fixture rehearsals, repo cleanup/docs refresh, final report and one draft `public-v1 -> main` PR.
+
+## Folded WS-A/migration audit notes
+
+The scratch-Postgres migration audit found and fixed four real pre-launch defects: the tightened `games.state` check conflicted with the legacy `DRAFT` default; `opt_outs` had duplicate re-enable columns; `suppression_list` duplicated `opt_outs`; and the two retention sweeps disagreed about retryable outbox rows and anonymisation format. The canonical implementation is now `run_retention`, with `privacy_retention_sweep` as a wrapper. The audit also verified trigger-name uniqueness, final `opt_outs` shape, terminal-game retention behaviour and repeat-run no-op behaviour on scratch Postgres. Vanilla Postgres requires Supabase's `anon`/`authenticated` roles for the privacy migration; CI and the quality harness mirror those roles because Supabase is the deployment target.
+
+`PROGRESS.md` at repository root was folded into this file and removed so `docs/PROGRESS.md` is the single canonical progress log. The original audit report moved to `docs/BASELINE-AUDIT.md`.
