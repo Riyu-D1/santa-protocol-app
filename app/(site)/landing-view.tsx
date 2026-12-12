@@ -3,6 +3,7 @@ import { LandingPhoneMock } from "@/components/landing-phone-mock";
 import Image from "next/image";
 import Link from "next/link";
 import { elves, steps } from "./agents";
+import { START_SMS_HREF } from "./sms";
 
 export type LandingViewProps = {
   smsHref: string | null;
@@ -74,6 +75,15 @@ export function LandingView({ smsHref, qrDataUrl, maskedNumber, referralName }: 
               <p className="mt-6 max-w-xl text-pretty text-lg leading-7 text-ink md:text-xl">
                 Secret Santa run entirely by AI elves over iMessage.
               </p>
+              <div className="mt-8">
+                <a
+                  href={START_SMS_HREF}
+                  data-testid="start-link"
+                  className="landing-cta inline-flex min-h-12 items-center justify-center rounded-full bg-ink px-6 text-base font-medium text-snow"
+                >
+                  Text START to host
+                </a>
+              </div>
               <LandingJoin
                 smsHref={smsHref}
                 qrDataUrl={qrDataUrl}

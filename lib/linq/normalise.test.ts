@@ -12,6 +12,11 @@ describe("JOIN parsing", () => {
     expect(parseJoinText("  jOiN\t")).toEqual({ code: null, bare: true });
   });
 
+  it("treats bare START exactly like bare JOIN", () => {
+    expect(parseJoinText("START")).toEqual({ code: null, bare: true });
+    expect(parseJoinText("  sTaRt\t")).toEqual({ code: null, bare: true });
+  });
+
   it("rejects non-JOIN text", () => {
     expect(parseJoinText("hello")).toBeNull();
   });
