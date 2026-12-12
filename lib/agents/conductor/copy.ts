@@ -5,7 +5,12 @@ export const copy = {
     "Santa Protocol · Conductor\nRight, you're in. I'll use this DM for secret bits; text STOP any time to leave.",
   alreadyJoined:
     "Santa Protocol · Conductor\nYou're already in. I'll use this DM for secret bits; text STOP any time to leave.",
-  joinUnknown: "I don't know that game code. Check it and text JOIN again, or text STOP to leave.",
+  joinUnknown: "I couldn't find that game. Text JOIN to start your own.",
+  zeroSignupWelcome: (code: string) =>
+    `Santa Protocol · Conductor\nYou're hosting Secret Santa ${code}. Friends join by texting JOIN ${code} to this number; text STOP to leave. 🎅`,
+  joinReminder: (code: string) =>
+    `You're already in ${code}. Friends join by texting JOIN ${code} to this number; text STOP to leave.`,
+  liveBoard: (url: string) => `Live board: ${url}\nText STOP to leave.`,
   stopped: "You're out. No more Santa Protocol messages. 🎄",
   groupOpening: "Santa Protocol · Conductor\nCrew assembled. Budget poll is next; text STOP to leave.",
   pollIntro: "Pick a budget cap. I'll close the poll at the deadline; text STOP to leave.",
@@ -25,6 +30,9 @@ export const fixedCopyValues = [
   copy.welcome,
   copy.alreadyJoined,
   copy.joinUnknown,
+  copy.zeroSignupWelcome("ABCD"),
+  copy.joinReminder("ABCD"),
+  copy.liveBoard("https://example.com/live/ABCD"),
   copy.stopped,
   copy.groupOpening,
   copy.pollIntro,

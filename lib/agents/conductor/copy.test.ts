@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowedEmoji, fixedCopyValues } from "./copy";
+import { allowedEmoji, copy, fixedCopyValues } from "./copy";
 
 function sentenceCount(text: string): number {
   return (text.match(/[.!?](?:\s|$)/g) ?? []).length;
@@ -21,4 +21,22 @@ describe("iMessage copy rules", () => {
       expect(emojis.every((emoji) => (allowedEmoji as readonly string[]).includes(emoji))).toBe(true);
     }
   );
+
+  it("uses the required friendly reply for an unknown JOIN code", () => {
+    expect(copy.joinUnknown).toBe("I couldn't find that game. Text JOIN to start your own.");
+  });
+
+  it("puts the game code and JOIN instructions in the no-link zero-signup welcome", () => {
+    const text = copy.zeroSignupWelcome("ABCD");
+    expect(text).toContain("ABCD");
+    expect(text).toContain(`JOIN ABCD`);
+    expect(text).not.toMatch(/(?:https?:\/\/|www\.)/i);
+  });
+
+  it("reminds an existing player of their code without creating copy for a second game", () => {
+    const text = copy.joinReminder("WXYZ");
+    expect(text).toContain("already in WXYZ");
+    expect(text).toContain("JOIN WXYZ");
+    expect(text).not.toMatch(/(?:https?:\/\/|www\.)/i);
+  });
 });

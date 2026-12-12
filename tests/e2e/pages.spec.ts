@@ -7,7 +7,7 @@ const screenshotDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "s
 
 function joinHrefPattern(number: string): RegExp {
   const escaped = number.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`^sms:${escaped}\\?&body=JOIN`);
+  return new RegExp(`^sms:${escaped}&body=JOIN$`);
 }
 
 function watchProblems(page: Page): string[] {

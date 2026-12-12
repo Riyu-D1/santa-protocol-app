@@ -1,9 +1,18 @@
 import type { EventMedia } from "../types";
 
-export interface JoinCommand {
+export interface CodedJoinCommand {
   code: string;
   refCode?: string;
+  bare?: false;
 }
+
+export interface BareJoinCommand {
+  code: null;
+  bare: true;
+  refCode?: undefined;
+}
+
+export type JoinCommand = CodedJoinCommand | BareJoinCommand;
 
 export interface NormalisedMessageEvent {
   kind: "message";
@@ -60,6 +69,7 @@ function mediaKind(mime: string): string {
 }
 
 export function parseJoinText(text: string): JoinCommand | null {
+  if (/^\s*join\s*$/i.test(text)) return { code: null, bare: true };
   const match = /^\s*join\s+([a-z0-9-]+)(?:\s+([a-z0-9_-]+))?\s*$/i.exec(text);
   if (!match) return null;
   return {

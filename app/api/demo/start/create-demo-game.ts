@@ -1,10 +1,10 @@
-import { randomBytes } from "node:crypto";
 import { loadEnv, type EnvSource } from "@/lib/config/env";
 import { games } from "@/lib/db";
 import type { DatabaseClient } from "@/lib/db/client";
+import { randomGameCode, randomGameRefCode } from "@/lib/db/games";
 import type { Game } from "@/lib/types/database";
 
-const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+export { isUniqueViolation } from "@/lib/db/errors";
 
 export type DemoControlCode =
   | "demo-off"
@@ -29,19 +29,11 @@ export function cleanDemoName(input: unknown): string {
 }
 
 export function randomCode(): string {
-  const bytes = randomBytes(4);
-  return Array.from(bytes, (byte) => CODE_ALPHABET[byte % CODE_ALPHABET.length]).join("");
+  return randomGameCode();
 }
 
 export function randomRef(): string {
-  return randomBytes(18).toString("base64url");
-}
-
-export function isUniqueViolation(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) return false;
-  const record = error as { code?: unknown; message?: unknown };
-  if (String(record.code) === "23505") return true;
-  return String(record.message ?? "").toLowerCase().includes("duplicate key");
+  return randomGameRefCode();
 }
 
 export interface CreateDemoOptions {
@@ -55,30 +47,19 @@ export async function createDemoGame(name: unknown, options: CreateDemoOptions =
   const env = loadEnv(options.envSource);
   if (!env.DEMO_MODE) throw new DemoControlError("demo-off");
 
-  const codeFactory = options.codeFactory ?? randomCode;
-  const refFactory = options.refFactory ?? randomRef;
-  let lastError: unknown;
-
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    try {
-      return await games.create(
-        {
-          code: codeFactory(),
-          name: cleanDemoName(name),
-          state: "OPEN",
-          is_demo: true,
-          currency: "usd",
-          budget_minor: 0,
-          rules_json: {},
-          ref_code: refFactory()
-        },
-        options.client
-      );
-    } catch (error) {
-      if (!isUniqueViolation(error)) throw error;
-      lastError = error;
+  return games.createUnique(
+    {
+      name: cleanDemoName(name),
+      state: "OPEN",
+      is_demo: true,
+      currency: "usd",
+      budget_minor: 0,
+      rules_json: {}
+    },
+    options.client,
+    {
+      codeFactory: options.codeFactory ?? randomCode,
+      refFactory: options.refFactory ?? randomRef
     }
-  }
-
-  throw lastError instanceof Error ? lastError : new DemoControlError("db");
+  );
 }

@@ -8,7 +8,6 @@ export type LandingViewProps = {
   smsHref: string | null;
   qrDataUrl: string | null;
   maskedNumber: string | null;
-  gameCode: string | null;
   counts: LiveCounts;
   referralName: string | null;
 };
@@ -17,7 +16,6 @@ export function LandingView({
   smsHref,
   qrDataUrl,
   maskedNumber,
-  gameCode,
   counts,
   referralName
 }: LandingViewProps) {
@@ -51,7 +49,6 @@ export function LandingView({
                 smsHref={smsHref}
                 qrDataUrl={qrDataUrl}
                 maskedNumber={maskedNumber}
-                gameCode={gameCode}
                 referralName={referralName}
               />
             </div>

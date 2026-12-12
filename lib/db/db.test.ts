@@ -170,6 +170,26 @@ describe("[MOCK] database helpers", () => {
     expect((await games.listReferred(client)).map((row) => row.id)).toEqual([referred.id]);
   });
 
+  it("retries unique game creation when a generated code collides", async () => {
+    const client = new MemoryDatabaseClient();
+    await games.create({ code: "TAKEN", name: "MOCK existing game" }, client);
+    const codes = ["TAKEN", "FRESH"];
+    const refs = ["ref-one", "ref-two"];
+
+    const game = await games.createUnique(
+      { name: "MOCK unique game", state: "OPEN" },
+      client,
+      {
+        codeFactory: () => codes.shift() ?? "FRESH",
+        refFactory: () => refs.shift() ?? "ref-two"
+      }
+    );
+
+    expect(game.code).toBe("FRESH");
+    expect(game.ref_code).toBe("ref-two");
+    expect(await client.count("games")).toBe(2);
+  });
+
   it("claims duplicate webhook events only once", async () => {
     const client = new MemoryDatabaseClient();
     const first = await webhookEvents.claim(
