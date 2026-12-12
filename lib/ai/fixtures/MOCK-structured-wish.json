@@ -1,0 +1,37 @@
+{
+  "label": "MOCK",
+  "responses": [
+    {
+      "id": "chatcmpl-MOCK-wish-invalid",
+      "object": "chat.completion",
+      "created": 1734000000,
+      "model": "gpt-4o-mini",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "likes wool, dislikes leather"
+          },
+          "finish_reason": "stop"
+        }
+      ]
+    },
+    {
+      "id": "chatcmpl-MOCK-wish",
+      "object": "chat.completion",
+      "created": 1734000001,
+      "model": "gpt-4o-mini",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\"likes\":[\"wool jumpers\"],\"dislikes\":[\"leather\"],\"notes\":\"Size medium.\"}"
+          },
+          "finish_reason": "stop"
+        }
+      ]
+    }
+  ]
+}
