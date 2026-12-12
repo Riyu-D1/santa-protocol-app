@@ -1,0 +1,21 @@
+{
+  "label": "MOCK",
+  "fullText": "I love wool jumpers and dark chocolate. I hate scented candles. Size medium, colour navy. No gift cards.",
+  "fullTextExpected": {
+    "likes": ["wool jumpers", "dark chocolate"],
+    "dislikes": ["scented candles"],
+    "sizes": ["medium"],
+    "colours": ["navy"],
+    "noGos": ["gift cards"]
+  },
+  "labelled": "likes: wool socks, books\ndislikes: scented candles\nsize: M\ncolour: green\nno-gos: nuts",
+  "labelledExpected": {
+    "likes": ["wool socks", "books"],
+    "dislikes": ["scented candles"],
+    "sizes": ["M"],
+    "colours": ["green"],
+    "noGos": ["nuts"]
+  },
+  "visionSummary": "MOCK navy wool scarf, soft knit. I love a navy wool scarf. Size medium. No sequins.",
+  "voiceTranscript": "I love board games. I don't like noisy toys. No plastic tat."
+}
