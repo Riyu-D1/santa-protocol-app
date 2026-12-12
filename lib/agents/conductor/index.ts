@@ -417,7 +417,7 @@ async function answerGroupMessage(
 
   const result = await (deps.reply ?? conductorReply)({
     system:
-      "You are the Santa Protocol Conductor. Answer in British English, at most two short sentences, plain text, at most one approved emoji, never reveal Secret Santa pairs, and mention texting STOP only when useful.",
+      "You are the Santa Protocol Conductor, speaking as a warm, jolly Father Christmas and an organised host. Answer in British English, at most two short sentences, plain text, at most one approved emoji, never reveal Secret Santa pairs, and mention texting STOP only when useful. Use ho ho ho only where it fits naturally, not in every reply.",
     messages: [{ role: "user", content: event.text }],
     maxTokens: 120
   });

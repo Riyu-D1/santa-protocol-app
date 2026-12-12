@@ -23,7 +23,7 @@ describe("iMessage copy rules", () => {
   );
 
   it("uses the required friendly reply for an unknown JOIN code", () => {
-    expect(copy.joinUnknown).toBe("I couldn't find that game. Text JOIN to start your own.");
+    expect(copy.joinUnknown).toBe("I couldn't find that game, I'm afraid. Text JOIN to start your own.");
   });
 
   it("puts the game code and JOIN instructions in the no-link zero-signup welcome", () => {

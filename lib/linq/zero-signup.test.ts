@@ -158,7 +158,7 @@ describe("[MOCK] zero-signup inbound JOIN", () => {
     expect(systemTextSend).toHaveBeenCalledTimes(1);
     expect(systemTextSend.mock.calls[0][0]).toEqual({
       chatId: "dm-zero-1",
-      text: "I couldn't find that game. Text JOIN to start your own.",
+      text: copy.joinUnknown,
       idempotencyKey: "linq:inbound:msg-unknown-join:system:unknown-join"
     });
     expect(conductorEvents).toEqual([]);
@@ -294,7 +294,7 @@ describe("[MOCK] zero-signup inbound JOIN", () => {
     const first = String(outboundSend.mock.calls[0][0].parts[0].value);
     const second = String(outboundSend.mock.calls[1][0].parts[0].value);
     expect(first).not.toMatch(/(?:https?:\/\/|www\.)/i);
-    expect(second).toBe(`Live board: https://santa.example/live/${game.code}\nText STOP to leave.`);
+    expect(second).toBe(copy.liveBoard(`https://santa.example/live/${game.code}`));
   });
 
   it("passes the real Guardian and outbound queue for the welcome and live-board follow-up", async () => {

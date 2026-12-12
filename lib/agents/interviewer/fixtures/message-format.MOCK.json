@@ -35,13 +35,13 @@
       "name": "assignment-leak-replaced",
       "draft": "Your Santa is Sam, and you are buying for Rowan.",
       "forbidden": ["Sam Rivera"],
-      "expected": "Let's stick to what you'd like. Text STOP any time."
+      "expected": "Let's stick to what you'd like for Christmas. Text STOP any time."
     },
     {
       "name": "other-player-name-replaced",
       "draft": "Ask Sam about the book.",
       "forbidden": ["Sam Rivera"],
-      "expected": "Let's stick to what you'd like. Text STOP any time."
+      "expected": "Let's stick to what you'd like for Christmas. Text STOP any time."
     }
   ]
 }

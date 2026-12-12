@@ -50,7 +50,7 @@ async function loadW3Reply(): Promise<RealReply | null> {
 export function mockConductorReply(input: AiReplyInput): AiReplyResult {
   void input;
   return {
-    text: "I'm checking the list and the budget. Keep it secret; text STOP to leave.",
+    text: "I'm checking the list and the budget, my friend. Keep it secret; text STOP to leave.",
     telemetry: {
       provider: "mock",
       model: "MOCK-no-model",

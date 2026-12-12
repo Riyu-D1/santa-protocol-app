@@ -96,9 +96,12 @@ export function formatGiftIdeasMessage(
     const title = shorten(idea.title);
     return `${index + 1}. ${title}, ${formatPrice(idea.est_price_minor, idea.currency)}`;
   });
-  const countWord = ["Nothing fitted the budget", "One idea under the budget", "Two ideas under the budget", "Three ideas under the budget"][
-    lines.length
+  const intros = [
+    "Nothing fitted the budget, I'm afraid. Text STOP if you want to leave.",
+    "One idea under the budget, and a jolly good one. Text STOP if you want to leave.",
+    "Two ideas under the budget, and jolly good ones. Text STOP if you want to leave.",
+    "Three ideas under the budget, and jolly good ones. Text STOP if you want to leave."
   ];
-  const intro = `${countWord ?? "Three ideas under the budget"}. Text STOP if you want to leave.`;
+  const intro = intros[lines.length] ?? intros[3];
   return capEmoji(capSentences([intro, ...lines].filter((line) => line.length > 0).join("\n"))).trim();
 }
