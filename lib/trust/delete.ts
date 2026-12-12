@@ -124,10 +124,12 @@ export async function purgeExpiredPersonalData(
   const candidates: Array<{ id: string; exchange_date: string | null; created_at: string; purged_at?: string | null }> = [];
   let cursor: string | null = null;
   for (let page = 0; page < 200; page += 1) {
-    const filters = [
-      { column: "created_at", operator: "lt" as const, value: fallbackCutoff },
-      ...(cursor ? [{ column: "created_at", operator: "gt" as const, value: cursor }] : [])
-    ];
+    // No created_at floor here: a recently created game can still be long past
+    // its exchange date, so every game must be a candidate and the due-check
+    // below decides.
+    const filters: Array<{ column: string; operator: "gt"; value: string }> = cursor
+      ? [{ column: "created_at", operator: "gt", value: cursor }]
+      : [];
     const rows = (await client
       .selectMany("games", { filters, orderBy: { column: "created_at", ascending: true }, limit: pageSize })
       .catch(() => [])) as Array<{ id: string; exchange_date: string | null; created_at: string; purged_at?: string | null }>;
@@ -152,14 +154,10 @@ export async function purgeExpiredPersonalData(
     })) as Array<{ id: string; handle: string }>;
 
     for (const player of playerRows) {
-      if (player.handle.startsWith("deleted:") || player.handle.startsWith("purged:")) continue;
-      const hash = hashPhone(player.handle);
-      playersScrubbed += 1;
-      await client.updateById("players", player.id, {
-        handle: `purged:${hash.slice(0, 16)}:${player.id}`,
-        display_name: tombstoneName,
-        dm_chat_id: null
-      });
+      const alreadyTombstoned = player.handle.startsWith("deleted:") || player.handle.startsWith("purged:");
+      // Wishes are scrubbed before (and independently of) the handle tombstone:
+      // if a sweep dies mid-player, the retry must still finish the wishlist
+      // rather than skipping it because the handle already says "purged".
       const wishes = (await client.selectMany("wishes", {
         filters: [{ column: "player_id", operator: "eq", value: player.id }],
         limit: 200
@@ -174,6 +172,14 @@ export async function purgeExpiredPersonalData(
           vision_summary: null
         });
       }
+      if (alreadyTombstoned) continue;
+      const hash = hashPhone(player.handle);
+      playersScrubbed += 1;
+      await client.updateById("players", player.id, {
+        handle: `purged:${hash.slice(0, 16)}:${player.id}`,
+        display_name: tombstoneName,
+        dm_chat_id: null
+      });
     }
 
     const ideas = (await client.selectMany("gift_ideas", {
@@ -195,9 +201,14 @@ export async function purgeExpiredPersonalData(
     const outboxRows = (await client.selectMany("outbox", {
       filters: [{ column: "game_id", operator: "eq", value: game.id }],
       limit: 2000
-    })) as Array<{ id: string }>;
+    })) as Array<{ id: string; status?: string }>;
     for (const row of outboxRows) {
-      await client.updateById("outbox", row.id, { payload_json: { purged: true } });
+      // Still-queued rows must never deliver after a purge: overwriting the
+      // payload alone would flush empty content, so they are cancelled too.
+      await client.updateById("outbox", row.id, {
+        payload_json: { purged: true },
+        ...(row.status === "queued" ? { status: "failed" } : {})
+      });
     }
 
     // Incomplete reads (a game big enough to hit a select cap) must not be
