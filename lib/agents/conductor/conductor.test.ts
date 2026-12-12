@@ -300,4 +300,34 @@ describe("[MOCK] Conductor state machine", () => {
     expect(reveal).toHaveBeenCalledWith(game.id, { db, send: outboundSend });
   });
 
+  it("stays INTERVIEWING when a wish row exists but the interview is incomplete", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create(
+      { code: "INCOMP", name: "MOCK incomplete wishes", state: "INTERVIEWING", group_chat_id: "group-chat-1" },
+      db
+    );
+    const joined = await seedPlayers(db, game.id, 3);
+    for (const player of joined) {
+      await wishes.create(
+        {
+          game_id: game.id,
+          player_id: player.id,
+          likes: ["books"],
+          dislikes: [],
+          sizes_json: { answered: ["likes"] },
+          source: "text"
+        },
+        db
+      );
+    }
+
+    await handleEvent(
+      { type: "wish.updated", game_id: game.id, player_id: joined[0].id },
+      { db, requestPot: vi.fn(async () => []), outboundSend: vi.fn(async () => ({ status: "sent" as const })) }
+    );
+
+    expect(db.rows("games")[0].state).toBe("INTERVIEWING");
+    expect(db.rows("payments")).toHaveLength(0);
+  });
+
 });
