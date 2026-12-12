@@ -3,7 +3,7 @@ import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { requireEnv } from "../config/env";
 
-export type DbFilterOperator = "eq" | "lt" | "lte" | "gt" | "gte" | "not_null";
+export type DbFilterOperator = "eq" | "lt" | "lte" | "gt" | "gte" | "not_null" | "is_null";
 
 export interface DbFilter {
   column: string;
@@ -33,10 +33,20 @@ export interface DatabaseClient {
     value: string | number | boolean,
     patch: object
   ): Promise<unknown | null>;
+  /**
+   * Compare-and-set update: applies the patch only to rows matching every filter
+   * and returns the number of rows updated. Two concurrent writers cannot both
+   * succeed when the filters include the pre-state, which is how cross-instance
+   * state machine transitions and job claims stay safe without advisory locks.
+   * Optional because some in-memory test clients predate it; use casUpdate()
+   * which emulates it for those.
+   */
+  updateWhere?(table: string, patch: object, filters: DbFilter[]): Promise<number>;
   count(table: string, filters?: DbFilter[]): Promise<number>;
 }
 
 interface FilterExecutor {
+  is(column: string, value: unknown): FilterExecutor;
   eq(column: string, value: unknown): FilterExecutor;
   lt(column: string, value: unknown): FilterExecutor;
   lte(column: string, value: unknown): FilterExecutor;
@@ -52,7 +62,9 @@ function applyFilters<Query>(query: Query, filters: DbFilter[] = []): Query {
     next =
       filter.operator === "not_null"
         ? next.not(filter.column, "is", null)
-        : next[filter.operator](filter.column, filter.value);
+        : filter.operator === "is_null"
+          ? next.is(filter.column, null)
+          : next[filter.operator](filter.column, filter.value);
   }
 
   return next as unknown as Query;
@@ -122,6 +134,14 @@ export class SupabaseDatabaseClient implements DatabaseClient {
       .maybeSingle();
     if (error) throw error;
     return data;
+  }
+
+  async updateWhere(table: string, patch: object, filters: DbFilter[]): Promise<number> {
+    let query = this.supabase.from(table).update(patch);
+    query = applyFilters(query, filters);
+    const { data, error } = await query.select("id");
+    if (error) throw error;
+    return Array.isArray(data) ? data.length : 0;
   }
 
   async count(table: string, filters: DbFilter[] = []): Promise<number> {

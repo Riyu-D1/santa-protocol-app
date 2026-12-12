@@ -330,11 +330,19 @@ export async function flushOutbox(options: {
       result = await linq.sendMessage(row.chat_id, content);
     } catch (error) {
       if (error instanceof LinqApiError && (error.status === 429 || error.status >= 500)) {
-        const backoff = error.retryAfterMs ?? Math.min(defaultRateLimitBackoffMs, 1000 * 2 ** Math.min(row.attempts, 6));
-        await rescheduleRemaining(due.slice(rowIndex), new Date(now.getTime() + backoff), db, true);
-        rateLimited = error.status === 429;
+        if (row.attempts + 1 >= 8) {
+          // Even retryable provider errors dead-letter eventually; otherwise a
+          // long provider outage would retry a message forever.
+          await outbox.markFailed(row.id, db, { now });
+          failed += 1;
+        } else {
+          const backoff = error.retryAfterMs ?? Math.min(defaultRateLimitBackoffMs, 1000 * 2 ** Math.min(row.attempts, 6));
+          await rescheduleRemaining(due.slice(rowIndex), new Date(now.getTime() + backoff), db, true);
+          rateLimited = error.status === 429;
+        }
       } else {
-        await outbox.markFailed(row.id, db);
+        const permanent = error instanceof LinqApiError && error.status >= 400 && error.status < 500;
+        await outbox.markFailed(row.id, db, { permanent, now });
         failed += 1;
       }
       continue;

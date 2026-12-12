@@ -66,7 +66,10 @@ function exclusionKey(first: PlayerId, second: PlayerId): string {
 }
 
 function validatePlayers(players: readonly PlayerId[]): void {
-  if (!Array.isArray(players) || players.length < 2 || players.length > 31) {
+  // A two-player "secret" Santa is meaningless (each person knows the other),
+  // so the minimum real game size of three is enforced here as well as in the
+  // conductor.
+  if (!Array.isArray(players) || players.length < 3 || players.length > 31) {
     fail();
   }
   const seen = new Set<PlayerId>();
@@ -212,7 +215,7 @@ function matchingGuidedDraw(
  * The function is deterministic for a supplied seed. It first tries seeded
  * random derangements, then falls back to a matching-guided search. The
  * fallback is guaranteed to find a draw whenever a perfect matching exists
- * for the 2-31 player sizes supported by the game.
+ * for the 3-31 player sizes supported by the game.
  */
 export function draw(
   players: readonly PlayerId[],

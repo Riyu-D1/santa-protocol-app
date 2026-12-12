@@ -15,6 +15,16 @@ vi.mock("@/lib/linq/outbound", () => ({
   flushOutbox: mocks.flushOutbox
 }));
 
+vi.mock("@/lib/jobs", () => ({
+  runDueJobs: vi.fn(async () => ({ ran: 0, failed: 0, dead: 0 }))
+}));
+
+vi.mock("@/lib/jobs/handlers", () => ({}));
+
+vi.mock("@/lib/linq/reaper", () => ({
+  reprocessStaleWebhookEvents: vi.fn(async () => ({ reprocessed: 0, failed: 0 }))
+}));
+
 import { GET } from "./route";
 
 const TEST_SECRET = "cron-test-token";

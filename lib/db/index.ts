@@ -8,6 +8,7 @@ export { assignments } from "./assignments";
 export { exclusions } from "./exclusions";
 export { games } from "./games";
 export { giftIdeas } from "./gift-ideas";
+export { jobs } from "./jobs";
 export { guardianEvents } from "./guardian-events";
 export { messages } from "./messages";
 export { outbox } from "./outbox";

@@ -13,6 +13,7 @@ import {
   paymentStatusSchema,
   playerStateSchema,
   pollPurposeSchema,
+  jobStatusSchema,
   webhookEventStatusSchema,
   wishSourceSchema
 } from "./enums";
@@ -232,13 +233,15 @@ export const webhookEventSchema = z.object({
   received_at: timestampSchema,
   processed_at: timestampSchema.nullable(),
   status: webhookEventStatusSchema,
+  payload_json: jsonObjectSchema.nullable(),
+  attempts: z.number().int().nonnegative(),
   created_at: timestampSchema,
   updated_at: timestampSchema
 });
 export type WebhookEvent = z.infer<typeof webhookEventSchema>;
-export type WebhookEventInsert = Omit<WebhookEvent, "received_at" | "processed_at" | "status" | "created_at" | "updated_at"> &
-  Partial<Pick<WebhookEvent, "received_at" | "processed_at" | "status" | "created_at" | "updated_at">>;
-export type WebhookEventUpdate = Partial<Pick<WebhookEvent, "message_id" | "type" | "processed_at" | "status">>;
+export type WebhookEventInsert = Omit<WebhookEvent, "received_at" | "processed_at" | "status" | "attempts" | "payload_json" | "created_at" | "updated_at"> &
+  Partial<Pick<WebhookEvent, "received_at" | "processed_at" | "status" | "attempts" | "payload_json" | "created_at" | "updated_at">>;
+export type WebhookEventUpdate = Partial<Pick<WebhookEvent, "message_id" | "type" | "processed_at" | "status" | "payload_json" | "attempts">>;
 
 export const pollOptionSchema = z.object({
   option_id: z.string().min(1),
@@ -313,7 +316,25 @@ export type AgentEventInsert = {
   summary: string;
 };
 
+export const jobSchema = z.object({
+  id: uuidSchema,
+  kind: z.string().min(1),
+  payload_json: jsonObjectSchema,
+  run_at: timestampSchema,
+  status: jobStatusSchema,
+  attempts: z.number().int().nonnegative(),
+  max_attempts: z.number().int().positive(),
+  last_error: z.string().nullable(),
+  idempotency_key: z.string().min(1),
+  created_at: timestampSchema,
+  updated_at: timestampSchema
+});
+export type Job = z.infer<typeof jobSchema>;
+export type JobInsert = DbInsert<Job, "run_at" | "status" | "attempts" | "max_attempts" | "last_error" | "payload_json">;
+export type JobUpdate = DbUpdate<Job>;
+
 export interface DatabaseTables {
+  jobs: Job;
   games: Game;
   players: Player;
   exclusions: Exclusion;

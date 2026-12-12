@@ -44,6 +44,16 @@ function applyDefaults(table: string, row: RowData): RowData {
     withIds.status ??= "received";
     withIds.processed_at ??= null;
     withIds.message_id ??= null;
+    withIds.payload_json ??= null;
+    withIds.attempts ??= 0;
+  }
+  if (table === "jobs") {
+    withIds.run_at ??= now;
+    withIds.status ??= "queued";
+    withIds.attempts ??= 0;
+    withIds.max_attempts ??= 8;
+    withIds.last_error ??= null;
+    withIds.payload_json ??= {};
   }
   if (table === "assignments") withIds.drawn_at ??= now;
   if (table === "payments") {
@@ -72,6 +82,7 @@ function matchesFilter(row: RowData, filter: DbFilter): boolean {
   const expected = filter.value;
   if (filter.operator === "eq") return actual === expected;
   if (filter.operator === "not_null") return actual !== null && actual !== undefined;
+  if (filter.operator === "is_null") return actual === null || actual === undefined;
   if (typeof actual !== "string" && typeof actual !== "number") return false;
   if (typeof expected !== "string" && typeof expected !== "number") return false;
   if (filter.operator === "lt") return actual < expected;
@@ -95,6 +106,7 @@ export class MockMemoryDatabaseClient implements DatabaseClient {
       players: ["game_id+handle"],
       webhook_events: ["event_id", "message_id"],
       outbox: ["idempotency_key"],
+      jobs: ["idempotency_key"],
       payments: ["linq_payment_request_id"]
     };
     for (const column of uniqueColumns[table] ?? []) {
@@ -160,6 +172,14 @@ export class MockMemoryDatabaseClient implements DatabaseClient {
     if (!row) return null;
     Object.assign(row, patch, { updated_at: new Date().toISOString() });
     return structuredClone(row);
+  }
+
+  async updateWhere(table: string, patch: object, filters: DbFilter[]): Promise<number> {
+    const matches = this.rows(table).filter((row) => filters.every((filter) => matchesFilter(row, filter)));
+    for (const row of matches) {
+      Object.assign(row, patch, { updated_at: new Date().toISOString() });
+    }
+    return matches.length;
   }
 
   async count(table: string, filters: DbFilter[] = []): Promise<number> {

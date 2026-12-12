@@ -1,0 +1,73 @@
+import { jobs, outbox, type DatabaseClient } from "./db";
+
+export interface ComponentHealth {
+  ok: boolean;
+  detail?: string;
+}
+
+export interface HealthReport {
+  ok: boolean;
+  components: {
+    database: ComponentHealth;
+    queue: ComponentHealth;
+    provider: ComponentHealth;
+  };
+  gitSha: string;
+  rehearsal: boolean;
+}
+
+export interface HealthDependencies {
+  db?: DatabaseClient;
+  env?: NodeJS.ProcessEnv;
+}
+
+function errorName(error: unknown): string {
+  return error instanceof Error ? error.name : "unknown";
+}
+
+export async function checkHealth(deps: HealthDependencies = {}): Promise<HealthReport> {
+  const env = deps.env ?? process.env;
+  let database: ComponentHealth;
+  let queue: ComponentHealth;
+
+  if (!deps.db) {
+    // No database available (e.g. unit tests without a client): report the
+    // component honestly instead of pretending.
+    database = { ok: false, detail: "no_client" };
+    queue = { ok: false, detail: "no_client" };
+  } else {
+    try {
+      await deps.db.count("games", []);
+      database = { ok: true };
+    } catch (error) {
+      database = { ok: false, detail: errorName(error) };
+    }
+    try {
+      const [deadJobs, deadOutbox] = await Promise.all([
+        jobs.countByStatus("dead", deps.db),
+        outbox.countByStatus("dead", deps.db)
+      ]);
+      // Dead letters mean a message needed a human; surface them in the detail
+      // but keep the component ok while the queue itself is drainable.
+      queue = {
+        ok: true,
+        detail: deadJobs + deadOutbox > 0 ? `dead_letters jobs=${deadJobs} outbox=${deadOutbox}` : undefined
+      };
+    } catch (error) {
+      queue = { ok: false, detail: errorName(error) };
+    }
+  }
+
+  // A health check must not place a billable/slow provider call; configuration
+  // presence is the right depth here. Deep provider verification belongs in
+  // the smoke scripts.
+  const missing = ["LINQ_API_KEY", "LINQ_WEBHOOK_SECRET"].filter((key) => !env[key]);
+  const provider: ComponentHealth = missing.length === 0 ? { ok: true } : { ok: false, detail: `missing ${missing.join(",")}` };
+
+  return {
+    ok: database.ok && queue.ok && provider.ok,
+    components: { database, queue, provider },
+    gitSha: env.VERCEL_GIT_COMMIT_SHA ?? env.GIT_SHA ?? "local",
+    rehearsal: env.LINQ_REHEARSAL === "true"
+  };
+}

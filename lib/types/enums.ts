@@ -10,7 +10,9 @@ export const gameStates = [
   "COLLECTING",
   "READY",
   "REVEALED",
-  "CLOSED"
+  "CLOSED",
+  "CANCELLED",
+  "EXPIRED"
 ] as const;
 export const gameStateSchema = z.enum(gameStates);
 export type GameState = z.infer<typeof gameStateSchema>;
@@ -76,6 +78,10 @@ export const pollPurposes = ["budget", "date", "theme"] as const;
 export const pollPurposeSchema = z.enum(pollPurposes);
 export type PollPurpose = z.infer<typeof pollPurposeSchema>;
 
-export const outboxStatuses = ["queued", "sent", "failed"] as const;
+export const outboxStatuses = ["queued", "sent", "failed", "dead"] as const;
 export const outboxStatusSchema = z.enum(outboxStatuses);
 export type OutboxStatus = z.infer<typeof outboxStatusSchema>;
+
+export const jobStatuses = ["queued", "running", "done", "failed", "dead"] as const;
+export const jobStatusSchema = z.enum(jobStatuses);
+export type JobStatus = z.infer<typeof jobStatusSchema>;
