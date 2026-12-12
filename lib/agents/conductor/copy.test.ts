@@ -29,14 +29,27 @@ describe("iMessage copy rules", () => {
   it("puts the game code and JOIN instructions in the no-link zero-signup welcome", () => {
     const text = copy.zeroSignupWelcome("ABCD");
     expect(text).toContain("ABCD");
+    expect(text).toContain("host");
     expect(text).toContain(`JOIN ABCD`);
+    expect(text).toContain("this number");
+    expect(text).toContain("group chat");
+    expect(text).toContain("STOP");
     expect(text).not.toMatch(/(?:https?:\/\/|www\.)/i);
+  });
+
+  it("tells a new player that this chat will ask for a gift", () => {
+    expect(copy.welcome).toContain("you're in");
+    expect(copy.welcome).toContain("gift");
+    expect(copy.welcome).toContain("STOP");
+    expect(copy.welcome).not.toMatch(/(?:https?:\/\/|www\.)/i);
   });
 
   it("reminds an existing player of their code without creating copy for a second game", () => {
     const text = copy.joinReminder("WXYZ");
     expect(text).toContain("already in WXYZ");
     expect(text).toContain("JOIN WXYZ");
+    expect(text).toContain("group chat");
+    expect(text).toContain("STOP");
     expect(text).not.toMatch(/(?:https?:\/\/|www\.)/i);
   });
 });

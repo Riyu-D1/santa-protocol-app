@@ -296,7 +296,8 @@ export function Workshop2D({
 
         {snapshot.revealed && snapshot.pairs ? (
           <div className={styles.reveal}>
-            <p className={styles.revealWord}>Revealed</p>
+            <p className={styles.revealWord}>Gifts revealed</p>
+            <p>Ho ho. Here&apos;s who is giving a gift to whom.</p>
             <ul className={styles.tags}>
               {snapshot.pairs.map((pair) => (
                 <li key={`${pair.giverLabel}-${pair.receiverLabel}`} className={styles.tag}>
