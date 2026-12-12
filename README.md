@@ -1,79 +1,98 @@
 # Santa Protocol
 
-Secret Santa run entirely over text messages. No app, no sign-up, no passwords.
+Secret Santa run entirely over text messages. No app install, no sign-up, no passwords.
 
-One person (the host) texts **JOIN** to the Santa number and gets a 4-letter game code. Everyone else scans a QR code or taps a link and texts `JOIN <CODE>`. Once three or more people are in, the group picks a budget by poll, names are drawn privately, and everyone gets gift ideas and gentle reminders up to the exchange date. A live board at `/live/<CODE>` shows progress — never the pairs.
+One person texts **JOIN** to the Santa number and becomes the host. The host shares a six-character game code; guests text `JOIN <CODE>`. The host sets names, budget, date and exclusions by text, then commands the draw. Every giver receives their recipient privately, wishlist updates are forwarded only to the correct giver, and the game finishes after the exchange. The core loop works as plain text on SMS, RCS and iMessage; richer provider features are optional enhancements only.
 
 ## Stack
 
-- Next.js (App Router) + TypeScript, deployed on Vercel
-- Supabase Postgres (tables: games, players, outbox, messages, polls, assignments, exclusions, gift_ideas, payments, webhook_events, agent_events)
-- Pluggable messaging providers behind `lib/messaging` (`linq`, `twilio`, `fake` — selected with `MESSAGING_PROVIDER`)
-- Pluggable AI behind `lib/ai` — any OpenAI-compatible endpoint (`AI_BASE_URL` / `AI_API_KEY` / `AI_MODEL`); every AI feature has a non-AI fallback
+- Next.js App Router, React and strict TypeScript
+- Supabase Postgres for domain state, durable inbox/outbox jobs and scheduled tasks
+- Vendor-neutral messaging in `lib/messaging` (`linq`, `twilio`, `fake`, `console`)
+- Optional OpenAI-compatible AI in `lib/ai`; the deterministic game loop does not require AI
+- Vitest, fast-check and Playwright
 
 ## Quick start
 
 ```sh
-pnpm install
-cp .env.example .env.local   # fill in values; never commit real secrets
+pnpm install --frozen-lockfile
+cp .env.example .env.local   # fill only local values; never commit real secrets
 pnpm dev
 ```
 
-Useful checks:
+For a no-cost local run use:
 
 ```sh
-pnpm lint         # eslint
-pnpm typecheck    # tsc --noEmit
-pnpm test         # vitest unit + integration tests
-pnpm build        # production build
+MESSAGING_PROVIDER=fake
+PAYMENTS_MODE=none
+FEATURE_POT_PAYMENTS=false
+FEATURE_BUDGET_VOTE=false
 ```
 
-For local development without any real phone number, set `MESSAGING_PROVIDER=fake` — inbound texts can be injected through the fake provider's local inbox and nothing ever leaves your machine. See `docs/DEPLOY.md` for a full fresh deployment walkthrough.
+The fake provider never sends real messages. `console` prints outbound messages for local development.
 
-## How people use it
+## Verification
 
-The full text-command reference for hosts and players lives in [`docs/COMMANDS.md`](docs/COMMANDS.md). In short:
+```sh
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm test:e2e
+pnpm rehearse
+```
 
-- `JOIN` — start a new game (you become the host)
-- `JOIN ABCD` — join the game with code ABCD
-- `START`, `STATUS`, `REMIND`, `CANCEL` — host controls
-- `WISHLIST …`, `ASK …` — player commands during the game
-- `STOP` / `START` / `HELP` / `DELETE ME` — privacy and consent, honoured on every provider
+`pnpm verify` is the aggregate gate when present. Test claims in release documentation must come from commands actually run.
+
+## Text commands
+
+The authoritative command reference is [`docs/COMMANDS.md`](docs/COMMANDS.md). Essential commands:
+
+- `JOIN`, `JOIN <CODE>`
+- `NAME`, `WISH`, `WISHES`, `PLAYERS`, `STATUS`
+- host-only `BUDGET`, `DATE`, `EXCLUDE`, `DRAW`, `REMIND`, `CANCEL`, `CLOSE`
+- compliance: `HELP`, `STOP`, `START`/`UNSTOP`, `LEAVE`, `DELETE ME`
 
 ## Configuration
 
-Every environment variable is documented in [`.env.example`](.env.example) with a clearly fake example value. Highlights:
+Every variable is documented in [`.env.example`](.env.example) without real values. Important groups:
 
-| Variable | Purpose |
+| Variables | Purpose |
 | --- | --- |
-| `MESSAGING_PROVIDER` | `linq`, `twilio` or `fake` (default for local dev) |
-| `AI_BASE_URL` / `AI_API_KEY` / `AI_MODEL` | Any OpenAI-compatible endpoint; AI is optional and always has a fallback |
-| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | Database (service role is server-side only) |
-| `PAYMENTS_MODE` | `none` (default — nobody handles money) or `stripe` (off unless keys are set) |
-| `CRON_SECRET` | Protects the sweep endpoint |
+| `MESSAGING_PROVIDER` plus provider credentials | Select and configure Linq, Twilio, fake or console messaging |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL` | Database access; service role is server-only |
+| `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | Optional OpenAI-compatible AI endpoint |
+| `PHONE_ENC_KEY`, `PHONE_HASH_KEY`, `HANDLE_HASH_SALT` | Privacy protection and durable opt-out hashing |
+| `NEXT_PUBLIC_JOIN_NUMBER`, `NEXT_PUBLIC_APP_URL` | Public join instructions and absolute links |
+| `CRON_SECRET`, `ADMIN_TOKEN` | Protect job runner and operator admin |
+| `FEATURE_POT_PAYMENTS`, `FEATURE_BUDGET_VOTE` | Experimental, default-off legacy features |
 
-## Testing
+## Deployment and operations
 
-- `pnpm test` — unit tests (state machine, matching, keyword handling, provider parsing) plus integration tests that run a whole game through the isolated fake messaging provider in `tests/integration/`
-- `pnpm tsx scripts/load-test.ts` — simulates 1,000 games of 5 players through the fake provider and reports webhook latency percentiles and stuck-game count
+- Deployment walkthrough: [`docs/DEPLOY.md`](docs/DEPLOY.md)
+- Provider setup: [`docs/PROVIDERS.md`](docs/PROVIDERS.md)
+- Migration plan and safety rules: [`docs/MIGRATION-PLAN.md`](docs/MIGRATION-PLAN.md)
+- Human-only launch tasks: [`docs/HUMAN-TODO.md`](docs/HUMAN-TODO.md)
 
-## Deploying
+Do not run production migrations or use production provider credentials from a development/test automation session. Apply migrations through the human-controlled Supabase workflow and register real sender numbers/webhooks manually.
 
-[`docs/DEPLOY.md`](docs/DEPLOY.md) has the exact steps for a fresh Vercel + Supabase project, including every env var and the provider registration a human must do (US A2P 10DLC or UK sender rules). You never need paid services to develop or test: the `fake` provider and the `none` payments mode cover the full game loop.
+## Privacy and compliance
 
-## Privacy and safety
-
-- We only ever text people who texted us first. Nobody can add another person's number.
-- The first message to anyone says who we are and how to stop (`Reply STOP to opt out`).
-- Phone numbers are stored hashed/encrypted; only the last 4 digits are ever shown.
-- `DELETE ME` erases a person's data; personal data is purged 60 days after the exchange date.
+- People are texted only after they text the service first.
+- The first message explains the programme and opt-out.
+- `STOP` is a global opt-out across games and persists as a salted hash even after deletion.
+- `DELETE ME` erases personal data after the sender leaves active games.
+- Live boards require per-game viewer tokens and do not expose handles, player UUIDs, private message text, AI photo descriptions or pairs.
+- Operational webhook/job rows and post-game personal content are retained only for the periods documented in [`docs/PRODUCT.md`](docs/PRODUCT.md).
 
 ## Project layout
 
-- `app/` — routes: landing page, `/live/[code]` board, API webhooks and cron
-- `lib/messaging/` — provider interface and adapters (`linq`, `twilio`, `fake`)
-- `lib/ai/` — OpenAI-compatible AI client with fallbacks
-- `lib/agents/` — game logic per role (conductor, matchmaker, gift scout, …)
-- `supabase/migrations/` — database migrations (apply to a branch or local DB, never straight to production)
-- `tests/` — vitest integration scaffolding; `scripts/` — rehearsal and load-test tooling
-- `PROGRESS.md` — running log of the public-v1 transformation: what's done, decisions, and what needs a human
+- `app/` — public pages, operator admin, API routes and webhooks
+- `lib/messaging/` — provider-neutral messaging interface and adapters
+- `lib/engine/` — conversation routing and command engine (target architecture)
+- `lib/game/` — game state transitions and domain rules
+- `lib/db/` — database helpers and concurrency primitives
+- `lib/agents/` — matchmaker, interviewer, gift ideas and legacy agent modules being integrated into the engine
+- `supabase/migrations/` — append-only database migrations
+- `tests/`, `scripts/` — regression, end-to-end, rehearsal and load tooling
+- `docs/` — product, architecture, migration, provider, decision and launch documentation
