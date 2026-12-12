@@ -3,10 +3,154 @@
 @tailwind utilities;
 
 :root {
+  --red: #c8102e;
+  --red-deep: #8e0b20;
+  --snow: #ffffff;
+  --paper: #f4f2ef;
+  --ink: #111111;
+  --night: #0a0a0a;
+  --night-card: #161616;
+  --night-line: #2a2a2a;
+  --grey: #6b6b6b;
+  --grey-light: #a3a3a3;
+  --line: #e4e1dd;
+  --ok: #1f7a4d;
   color-scheme: light;
 }
 
+/* Dark dashboard surface. Live and admin pages opt in with this class. */
+.theme-night {
+  color-scheme: dark;
+  background: var(--night);
+  color: var(--snow);
+}
+
+html {
+  background: var(--snow);
+}
+
 body {
-  background: #ffffff;
-  color: #111111;
+  background: var(--snow);
+  color: var(--ink);
+  text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--snow);
+}
+
+.dot-grid {
+  background-image: radial-gradient(circle, rgb(17 17 17 / 0.16) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.landing-cta {
+  transition-property: transform, background-color;
+  transition-duration: 100ms, 150ms;
+  transition-timing-function: ease-out, ease-out;
+}
+
+.landing-cta:focus-visible,
+.landing-link:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.landing-cta:active:not([aria-disabled="true"]) {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) {
+  .landing-cta:hover:not([aria-disabled="true"]) {
+    background-color: var(--red-deep);
+  }
+}
+
+.landing-phone {
+  width: min(100%, 280px);
+  border: 1px solid var(--ink);
+  border-radius: 36px;
+  background: var(--ink);
+  padding: 10px;
+  box-shadow: 0 24px 40px rgb(17 17 17 / 0.08);
+}
+
+.landing-phone-screen {
+  overflow: hidden;
+  border-radius: 28px;
+  background: var(--snow);
+  min-height: 520px;
+}
+
+.landing-bubble-in,
+.landing-poll {
+  border: 1px solid var(--line);
+  border-radius: 20px 20px 20px 8px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.landing-bubble-out {
+  margin-left: auto;
+  border-radius: 20px 20px 8px 20px;
+  background: var(--ink);
+  color: var(--snow);
+}
+
+@keyframes landing-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.landing-enter {
+  animation: landing-enter 400ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.landing-bubble {
+  animation: landing-enter 400ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.landing-bubble:nth-child(1) {
+  animation-delay: 40ms;
+}
+
+.landing-bubble:nth-child(2) {
+  animation-delay: 180ms;
+}
+
+.landing-bubble:nth-child(3) {
+  animation-delay: 320ms;
+}
+
+.landing-bubble:nth-child(4) {
+  animation-delay: 460ms;
+}
+
+.landing-bubble:nth-child(5) {
+  animation-delay: 600ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .landing-enter,
+  .landing-bubble {
+    animation: none;
+  }
+
+  .landing-cta:active {
+    transform: none;
+  }
 }
