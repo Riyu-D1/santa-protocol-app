@@ -44,3 +44,9 @@ No load or latency measurement has been accepted yet. Existing scaffolding measu
 - Merged `public-v1-ws-e-quality` into `public-v1`; lint, typecheck and 623 tests passed (1 migration smoke test skipped locally without scratch Postgres).
 - `pnpm rehearse` passes 25/25 assertions against the documented reference-engine binding; this is not yet evidence against the production engine and must be rewired after WS-B/WS-C land.
 - `main` remains untouched.
+
+2026-12-12 WS-D integration checkpoint:
+
+- Merged `public-v1-ws-d-web` into `public-v1`; lint, typecheck and 623 tests passed (1 migration smoke test skipped locally without scratch Postgres).
+- `pnpm build` passed after the merge.
+- WS-D evidence reported 25/26 Playwright tests passing with 1 skip; orchestrator end-to-end verification remains part of the final gate.
