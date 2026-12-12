@@ -11,13 +11,13 @@ export default async function LiveGamePage({
   searchParams
 }: {
   params: Promise<{ code: string }>;
-  searchParams: Promise<{ moment?: string; preview?: string }>;
+  searchParams: Promise<{ moment?: string; preview?: string; k?: string }>;
 }) {
   const { code } = await params;
   const query = await searchParams;
   const moment = momentFromUrl(query.moment ?? null);
   const decoded = decodeURIComponent(code);
-  const result = await readLive(decoded, moment);
+  const result = await readLive(decoded, moment, query.k ?? null);
 
   if (!result.ok && result.status === 404) notFound();
 
@@ -33,7 +33,7 @@ export default async function LiveGamePage({
 
   return (
     <main>
-      <LiveBoard initial={result.view} moment={moment} lobbyPreview={isMockCode(decoded) && query.preview === "lobby"} />
+      <LiveBoard initial={result.view} moment={moment} viewerToken={query.k ?? null} lobbyPreview={isMockCode(decoded) && query.preview === "lobby"} />
     </main>
   );
 }

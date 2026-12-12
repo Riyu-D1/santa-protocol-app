@@ -35,8 +35,11 @@ function game(state: Game["state"]): Game {
     ref_code: "mock-ref-not-a-player",
     referred_by_game_id: null,
     created_at: AT,
-    updated_at: LATER
-  };
+    updated_at: LATER,
+    // Demo games act as if the host already ran SHOW PAIRS, so the labelled
+    // demo scene can show the full reveal.
+    ...(state === "REVEALED" || state === "CLOSED" ? { show_pairs: true } : {})
+  } as Game;
 }
 
 const players: Player[] = [

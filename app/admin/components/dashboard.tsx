@@ -5,14 +5,18 @@ import { DemoControls } from "./demo-controls";
 import { OutsideUsers } from "./outside-users";
 import { Referrals } from "./referrals";
 import { AgentRoster } from "./roster";
+import { OperatorPanel } from "./operator";
+import type { OperatorSnapshot } from "../stats";
 
 export function AdminDashboard({
   demoMode,
   snapshot,
+  operator,
   flash
 }: {
   demoMode: boolean;
   snapshot: AdminSnapshot | null;
+  operator: OperatorSnapshot | null;
   flash: AdminFlash | null;
 }) {
   return (
@@ -40,6 +44,7 @@ export function AdminDashboard({
         <AgentRoster />
         <DemoControls demoMode={demoMode} games={snapshot ? snapshot.demoGames : null} flash={flash} />
         <div className={styles.side}>
+          <OperatorPanel snapshot={operator} />
           <OutsideUsers
             count={snapshot ? snapshot.outsideCount : null}
             countedOn={snapshot ? snapshot.countedOn : null}

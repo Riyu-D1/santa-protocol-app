@@ -93,3 +93,55 @@ export async function setOutsideUser(
   const updated = await players.update(playerId, { is_outside_user: isOutside }, client);
   return updated ? "ok" : "missing";
 }
+
+export interface OperatorSnapshot {
+  provider: {
+    name: string;
+    configured: boolean;
+  };
+  queue: {
+    outboxQueued: number | null;
+    outboxFailed: number | null;
+    inboundJobsPending: number | null;
+    scheduledTasksPending: number | null;
+  };
+}
+
+function messagingProviderHealth(): OperatorSnapshot["provider"] {
+  const name = process.env.MESSAGING_PROVIDER ?? "linq";
+  const configured =
+    name === "fake" ||
+    name === "console" ||
+    (name === "linq" && Boolean(process.env.LINQ_API_KEY)) ||
+    (name === "twilio" && Boolean(process.env.TWILIO_ACCOUNT_SID) && Boolean(process.env.TWILIO_AUTH_TOKEN));
+  return { name, configured };
+}
+
+async function safeCount(client: DatabaseClient, table: string, filters?: { column: string; operator?: string; value: string | number | boolean }[]): Promise<number | null> {
+  try {
+    return await client.count(table, filters as never);
+  } catch {
+    return null; // table not migrated yet — the panel shows "pending migration" rather than crashing
+  }
+}
+
+/**
+ * Operator panel data: provider health (booleans only, never key material) and
+ * job-queue depths. Tables that have not landed yet read as null.
+ */
+export async function loadOperatorSnapshot(client?: DatabaseClient): Promise<OperatorSnapshot> {
+  const provider = messagingProviderHealth();
+  try {
+    const { getDatabaseClient } = await import("@/lib/db/client");
+    const db = client ?? getDatabaseClient();
+    const [outboxQueued, outboxFailed, inboundJobsPending, scheduledTasksPending] = await Promise.all([
+      safeCount(db, "outbox", [{ column: "status", value: "queued" }]),
+      safeCount(db, "outbox", [{ column: "status", value: "failed" }]),
+      safeCount(db, "inbound_jobs", [{ column: "status", value: "pending" }]),
+      safeCount(db, "scheduled_tasks", [{ column: "status", value: "pending" }])
+    ]);
+    return { provider, queue: { outboxQueued, outboxFailed, inboundJobsPending, scheduledTasksPending } };
+  } catch {
+    return { provider, queue: { outboxQueued: null, outboxFailed: null, inboundJobsPending: null, scheduledTasksPending: null } };
+  }
+}

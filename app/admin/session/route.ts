@@ -4,6 +4,7 @@ import type { Game } from "@/lib/types/database";
 import { z } from "zod";
 import { createDemoGame, DemoControlError } from "@/app/api/demo/start/create-demo-game";
 import { ADMIN_COOKIE, readCookie, sessionMatches, tokensMatch } from "../auth";
+import { allowUnlockAttempt, clientIp, originAllowed, resetUnlockAttempts } from "../rate-limit";
 import { markDemoPaymentsPaid } from "../demo-payments";
 import { advanceDemoGame, leakDemoGame } from "../part-a";
 import { adminRedirect } from "../redirect";
@@ -52,13 +53,20 @@ export async function POST(request: Request) {
     return adminRedirect(request, { error: "failed" });
   }
 
+  if (!originAllowed(request)) {
+    return adminRedirect(request, { error: "denied" });
+  }
+
   const form = await request.formData();
   const intent = field(form, "intent");
 
   if (intent === "unlock") {
+    const ip = clientIp(request);
+    if (!allowUnlockAttempt(ip)) return adminRedirect(request, { error: "rate-limited" });
     const token = field(form, "token");
     if (!env.ADMIN_TOKEN) return adminRedirect(request, { error: "no-token" });
     if (!tokensMatch(token, env.ADMIN_TOKEN)) return adminRedirect(request, { error: "denied" });
+    resetUnlockAttempts(ip);
     return adminRedirect(request, { notice: "unlocked" }, { token: env.ADMIN_TOKEN });
   }
 

@@ -3,10 +3,8 @@
 import { useId, useState, useSyncExternalStore } from "react";
 import type { SceneBeat, ScenePhase } from "../../_lib/beats";
 import { formatTime, padCount } from "../../_lib/format";
-import type { BadgeReply } from "../../_lib/nebius-badge";
 import type { PublicPlayer } from "../../_lib/public-view";
 import { workshopAgent } from "../../_lib/workshop";
-import { LiveNebiusBadge } from "../LiveNebiusBadge";
 import styles from "./SideCard.module.css";
 
 const NARROW = "(max-width: 767px)";
@@ -34,11 +32,10 @@ export interface SideCardProps {
   leaksBlocked: number;
   /** Played beats, oldest first. The card shows the newest four. */
   played: SceneBeat[];
-  replies: BadgeReply[];
 }
 
 /** The one quiet panel next to the scene: code, players, phase, Guardian count and recent events. */
-export function SideCard({ code, playerCount, players, phase, leaksBlocked, played, replies }: SideCardProps) {
+export function SideCard({ code, playerCount, players, phase, leaksBlocked, played }: SideCardProps) {
   const narrow = useNarrow();
   const [choice, setChoice] = useState<boolean | null>(null);
   const open = choice ?? !narrow;
@@ -81,7 +78,6 @@ export function SideCard({ code, playerCount, players, phase, leaksBlocked, play
             {shown.map((player) => (
               <li key={player.id}>
                 <span className={styles.playerName}>{player.label}</span>
-                <span className={styles.handle}>{player.handleMasked}</span>
               </li>
             ))}
             {joined.length > shown.length ? (
@@ -112,11 +108,6 @@ export function SideCard({ code, playerCount, players, phase, leaksBlocked, play
             </ol>
           )}
         </div>
-      </div>
-
-      {/* Outside the collapsible panel: the model badge stays visible. */}
-      <div className={styles.badgeSlot}>
-        <LiveNebiusBadge replies={replies} />
       </div>
     </aside>
   );

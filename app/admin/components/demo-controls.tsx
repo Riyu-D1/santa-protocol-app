@@ -44,7 +44,7 @@ export function DemoControls({
             <div>
               <p className={styles.state}>{game.state}</p>
               <p className={styles.copy}>
-                {game.name} · <span className={styles.handle}>{game.code}</span>
+                {game.name} · {game.state}
               </p>
             </div>
             <div className={styles.buttonRow}>

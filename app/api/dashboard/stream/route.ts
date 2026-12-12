@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   const stream = new ReadableStream({
     start(controller) {
       const push = async () => {
-        const result = await readLive(code, moment);
+        const result = await readLive(code, moment, url.searchParams.get("k"));
         const payload = result.ok ? result.view : { error: result.error };
         controller.enqueue(encoder.encode(`event: state\ndata: ${JSON.stringify(payload)}\n\n`));
         if (!result.ok) {
