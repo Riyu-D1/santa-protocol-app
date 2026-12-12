@@ -1,8 +1,40 @@
-# PROGRESS.md — Santa Protocol public-v1 transformation
+# Public v1 progress
 
-This file is maintained per workstream. This section covers the **trust / safety / legal / privacy** workstream.
+## Done
 
-## Done (this branch)
+- Created long-lived `public-v1` branch from `main`; `main` has not been modified and nothing has been merged.
+- Completed Phase 0 audit in `AUDIT.md`.
+- Started four independent workstream sessions for messaging adapters, reliability/state machine, privacy/compliance, and product/docs/quality. Their PRs target `public-v1`; no PR will be merged by Devin.
+
+## Decisions
+
+- The brief simultaneously requires small PRs into `public-v1` and forbids Devin from merging. Default: implement coherent integration work directly on `public-v1` where necessary, keep review PRs unmerged for human review, and record the conflict here rather than blocking.
+- Existing hackathon state names will be mapped rather than blindly deleted until migrations and application code move together.
+- `pg-boss` is the preferred durable queue direction because the project already uses Supabase Postgres and it can run as a worker library without another paid service. Final justification pending implementation.
+- Payment mode `none` should mean players self-report bought status only; no payment requests, checkout links, or money movement should run.
+
+## In progress
+
+- Removing sponsor/hackathon coupling and defining provider-neutral messaging/AI interfaces.
+- Implementing reliable state transitions, compliance commands, tests, deployment docs and measurement gates.
+
+## Needs human
+
+- Paid/provider accounts and keys: production messaging provider registration and credentials, AI key, optional Stripe keys.
+- Legal review of `/privacy`, `/terms`, and texting consent flow.
+- Create the new Vercel and Supabase projects and run migrations there.
+- US A2P 10DLC or applicable UK/international sender registration and sender-number procurement.
+- Merge review PRs and ultimately merge `public-v1` after the hackathon judging freeze.
+
+## Acceptance evidence
+
+Not yet complete.
+
+---
+
+# Workstream: trust / safety / legal / privacy
+
+## Done (this workstream)
 
 - **Keyword handling** (`lib/trust/keywords.ts`): STOP, STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT → opt out; START/UNSTOP → opt back in; HELP; DELETE ME / DELETE MY DATA. Whole-message matching only, so prose and compound commands are never swallowed.
 - **Global suppression list** (`lib/trust/suppression.ts`, migration `20261213000000_trust_safety.sql`): keyed HMAC hashes only, never raw numbers. Wired into inbound processing (`lib/linq/processor.ts`) before any game logic, and enforced on outbound DMs in `lib/linq/outbound` — a DM to a suppressed number is blocked with guardian event rule `T1` and never enters the outbox.
@@ -13,9 +45,9 @@ This file is maintained per workstream. This section covers the **trust / safety
 - **Moderation & rate limiting** (`lib/trust/moderation.ts`): pattern-based abuse filter (hate speech, self-harm abuse, link spam, length cap) applied to group messages before relay; per-phone sliding-window rate limit (30 msg/min) backed by the `rate_limit_events` table, enforced in the processor.
 - **Pages**: `/privacy`, `/terms`, `/how-it-works` — plain English, UK GDPR + US-friendly, each marked draft-needs-legal-review, sharing `components/legal-page.tsx`.
 - **Supabase RLS review**: the initial migration already enables RLS on every table with zero policies (default-deny for anon/authenticated; service-role-only access). New tables follow the same pattern; review notes are in the migration file comments.
-- **Tests**: 4 new trust test files (keywords, phone crypto, moderation+rate limit, suppression/erase/purge/inbound flows) plus webhook-level tests for HELP, DELETE ME, and outbound suppression blocking. `pnpm test` 469 passing, typecheck/lint/build green.
+- **Tests**: 4 new trust test files (keywords, phone crypto, moderation+rate limit, suppression/erase/purge/inbound flows) plus webhook-level tests for HELP, DELETE ME, and outbound suppression blocking. `pnpm test` 468 passing, typecheck/lint/build green.
 
-## Decisions
+## Decisions (this workstream)
 
 - **CANCEL is an opt-out keyword**, per US carrier convention — the host game-cancellation command must be a compound (e.g. "CANCEL GAME"), which the whole-message matcher ignores.
 - **STOP confirms once.** One final confirmation text after opt-out is carrier-standard and explicitly permitted; after that, silence.
@@ -27,7 +59,7 @@ This file is maintained per workstream. This section covers the **trust / safety
 - **Copy rules won over verbose disclosure**: the full carrier disclosure (incl. "message frequency varies") lives in `/terms`; first messages carry the compact version within the 160-char house limit.
 - **Moderation is conservative pattern-matching** (clear abuse only) so normal gift chatter is never interrupted; upgrade path is an AI moderation endpoint behind an env flag.
 
-## Needs human
+## Needs human (this workstream)
 
 - Legal review of `/privacy`, `/terms` (marked draft in a comment on each page).
 - Set real `PHONE_ENC_KEY` / `PHONE_HASH_KEY` in production env before launch; the dev fallback key is public and must never protect production data.
