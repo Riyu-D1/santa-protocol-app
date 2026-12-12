@@ -345,7 +345,14 @@ export async function handleEvent(event: InternalEvent, deps: ConductorDependenc
     return;
   }
   if (event.type === "game.ready_to_reveal") {
-    const game = await games.getById(event.game_id, deps.db);
+    let game = await games.getById(event.game_id, deps.db);
+    if (game?.state === "COLLECTING") {
+      const updated = await updateGameState(game, "READY", deps);
+      if (updated) {
+        game = updated;
+        await sendGroupText(updated, copy.ready, "ready", deps);
+      }
+    }
     if (game?.state === "READY") await (deps.reveal ?? santaReveal)(event.game_id, { db: deps.db, send: deps.outboundSend });
   }
 }

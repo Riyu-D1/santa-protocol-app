@@ -278,4 +278,26 @@ describe("[MOCK] Conductor state machine", () => {
     expect(new Set(treasurerIntents.map((intent) => intent.idempotencyKey)).size).toBe(3);
   });
 
+  it("moves from COLLECTING to READY when Treasurer reports all demo payments paid", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create(
+      { code: "DREADY", name: "MOCK demo ready", state: "COLLECTING", group_chat_id: "group-chat-1" },
+      db
+    );
+    const reveal = vi.fn(async () => undefined);
+    const outboundSend = vi.fn(async (_intent: OutboundIntent) => {
+      void _intent;
+      return { status: "sent" as const, messageId: "mock-out" };
+    });
+
+    await handleEvent(
+      { type: "game.ready_to_reveal", game_id: game.id },
+      { db, reveal, outboundSend }
+    );
+
+    expect(db.rows("games")[0].state).toBe("READY");
+    expect(outboundSend).toHaveBeenCalledTimes(1);
+    expect(reveal).toHaveBeenCalledWith(game.id, { db, send: outboundSend });
+  });
+
 });
