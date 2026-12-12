@@ -3,7 +3,7 @@ import { classifyTrustKeyword, isOptOutKeyword } from "./keywords";
 
 describe("classifyTrustKeyword", () => {
   it("classifies every opt-out keyword", () => {
-    for (const word of ["STOP", "stop", "Stop", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"]) {
+    for (const word of ["STOP", "stop", "Stop", "STOPALL", "UNSUBSCRIBE", "END", "QUIT"]) {
       expect(classifyTrustKeyword(word)).toBe("stop");
     }
   });
@@ -33,6 +33,12 @@ describe("classifyTrustKeyword", () => {
   it("never matches prose or compound commands", () => {
     expect(classifyTrustKeyword("please stop the music")).toBeNull();
     expect(classifyTrustKeyword("cancel game")).toBeNull();
+  });
+
+  it("does not consume bare CANCEL — reserved as the host game command (final spec)", () => {
+    expect(classifyTrustKeyword("CANCEL")).toBeNull();
+    expect(classifyTrustKeyword("cancel")).toBeNull();
+    expect(classifyTrustKeyword("Cancel!")).toBeNull();
     expect(classifyTrustKeyword("can someone help me?")).toBeNull();
     expect(classifyTrustKeyword("unstoppable")).toBeNull();
     expect(classifyTrustKeyword("go ahead and start the game")).toBeNull();
