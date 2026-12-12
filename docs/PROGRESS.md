@@ -11,13 +11,13 @@ On a clean checkout of `main`/`public-v1` baseline before transformation:
 
 ## Current gap checklist
 
-- [ ] WS-A core domain/data migration and fake DB conditional helpers
+- [x] WS-A core domain/data migration and fake DB conditional helpers
 - [ ] WS-B provider abstraction exact to final spec, fast-ack webhooks and job runner
 - [ ] WS-C conversation engine, commands, simplified lifecycle, routing and copy
-- [ ] WS-D web/privacy/security/admin/design surfaces
-- [ ] WS-E regression/property/concurrency/rehearsal/e2e/CI gates
+- [x] WS-D web/privacy/security/admin/design surfaces
+- [ ] WS-E regression/property/concurrency/rehearsal/e2e/CI gates (harness merged; production-engine binding still open)
 - [x] Existing workstream PR contents selectively integrated or superseded
-- [ ] Repo cleanup and final docs
+- [ ] Repo cleanup and final docs (started; hackathon files removed/consolidated, vendor/core cleanup still open)
 - [ ] `pnpm verify` green
 - [ ] One draft PR `public-v1 -> main`
 
