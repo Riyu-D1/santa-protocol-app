@@ -17,7 +17,7 @@ export async function composeGiftScoutMessage(
     messages: [
       {
         role: "user",
-        content: `Write one iMessage bubble using these ideas and these prices exactly. No links.\n${facts}`
+        content: `Write one iMessage bubble in a warm Father Christmas voice, using these ideas and these prices exactly. No links.\n${facts}`
       }
     ]
   });

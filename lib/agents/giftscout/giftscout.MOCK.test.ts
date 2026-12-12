@@ -331,7 +331,7 @@ describe("Gift Scout scoutGiver run", () => {
       generateIdeas: async () => threeIdeas()
     });
 
-    expect(run.message).toContain("Three ideas under the budget");
+    expect(run.message).toContain("Three ideas under the budget, and jolly good ones.");
     expect(run.message).toContain("Wool walking socks");
     expect(run.message).not.toMatch(/https?:\/\//);
   });
@@ -349,7 +349,7 @@ describe("Gift Scout scoutGiver run", () => {
     });
 
     expect(run.ideas).toHaveLength(3);
-    expect(run.message).toContain("Three ideas under the budget");
+    expect(run.message).toContain("Three ideas under the budget, and jolly good ones.");
   });
 
   it("keeps suggest returning only the ideas", async () => {

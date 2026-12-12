@@ -3,18 +3,18 @@ import type { OutboundIntent } from "../../types";
 import type { Topic } from "./extract";
 import { finishBubble } from "./format";
 
-const INTRO = "Santa Protocol · Interviewer here. Tell me what you'd love to unwrap, just your own wishes. 🎁";
-const ASK = "Likes, dislikes, any sizes or colours, and the hard no-gos. Text STOP if you'd rather not.";
-const ALREADY = "Santa Protocol · Interviewer here. I've already got your list, and it stays private. ✅";
-const DONE = "Brilliant, that's plenty. I'll keep this to myself. ✅";
-const UPDATED = "Noted, I've updated your list. Text STOP any time.";
-const OPTED_OUT = "Understood, you're out. I won't message you again. ✅";
+const INTRO = "Santa Protocol · Interviewer here. Ho ho ho, tell me what you'd love to unwrap, just your own wishes 🎁.";
+const ASK = "Likes, dislikes, any sizes or colours, and the hard no-gos. Text STOP if you'd rather not, my dear.";
+const ALREADY = "Santa Protocol · Interviewer here. I've already got your list, safe with me, and it stays private ✅.";
+const DONE = "Splendid, that's plenty. I'll keep this to myself ✅.";
+const UPDATED = "Noted, I've updated your list for Christmas. Text STOP any time 🎄.";
+const OPTED_OUT = "Understood, you're out. I won't message you again, and take care ✅.";
 
 const QUESTIONS: Record<Topic, string> = {
-  likes: "What would make you smile on Christmas morning? A photo works too.",
-  dislikes: "Anything you'd rather not receive?",
-  sizes: "Any sizes or colours I should know, if that fits?",
-  nogos: "Any hard no-gos I must not cross?"
+  likes: "What would make you smile on Christmas morning? A photo works a treat too 🎅.",
+  dislikes: "Anything you'd rather not receive, my dear?",
+  sizes: "Any sizes or colours I should know, if that fits your Christmas wish?",
+  nogos: "Any hard no-gos I must not cross, not even with a ribbon?"
 };
 
 export function isOptOut(text: string): boolean {

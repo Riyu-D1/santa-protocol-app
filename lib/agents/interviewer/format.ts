@@ -19,7 +19,7 @@ const BRITISH_SPELLING: Array<[RegExp, string]> = [
 const LEAK_PATTERN =
   /\b(your santa is|i(?:'m| am) your santa|your giver|your receiver|has you|buying for)\b/i;
 
-const SAFE_FALLBACK = "Let's stick to what you'd like. Text STOP any time.";
+const SAFE_FALLBACK = "Let's stick to what you'd like for Christmas. Text STOP any time.";
 
 export function splitSentences(text: string): string[] {
   const trimmed = text.trim();

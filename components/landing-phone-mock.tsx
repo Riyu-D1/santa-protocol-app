@@ -8,26 +8,26 @@ const beats = [
     id: "welcome",
     kind: "in" as const,
     from: "Conductor",
-    text: "You're hosting Secret Santa MOCK. Friends text JOIN MOCK."
+    text: "Merry, you're hosting Secret Santa MOCK. Friends text JOIN MOCK."
   },
   { id: "friends", kind: "note" as const, text: "Friends joined the round." },
   {
     id: "group",
     kind: "in" as const,
     from: "Conductor",
-    text: "Crew assembled. The group chat is open."
+    text: "The jolly crew is assembled. The group chat is open."
   },
   {
     id: "ideas",
     kind: "in" as const,
     from: "Gift Scout",
-    text: "Three ideas under the budget."
+    text: "Three cosy ideas, all under the budget."
   },
   {
     id: "reveal",
     kind: "in" as const,
     from: "Santa",
-    text: "Ho ho. The truth is out. 🎅"
+    text: "Ho ho ho. The truth is out. 🎅"
   }
 ];
 
