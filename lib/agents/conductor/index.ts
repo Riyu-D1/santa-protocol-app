@@ -273,13 +273,21 @@ async function moveToCollectingIfReady(gameId: string, deps: ConductorDependenci
   }
 }
 
-async function handlePaymentSucceeded(gameId: string, deps: ConductorDependencies): Promise<void> {
+async function handlePaymentSucceeded(
+  event: Extract<InternalEvent, { type: "payment.succeeded" }>,
+  deps: ConductorDependencies
+): Promise<void> {
   const db = deps.db;
-  const game = await games.getById(gameId, db);
+  const player = await players.getById(event.player_id, db);
+  if (player && player.game_id === event.game_id && player.state !== "LEFT" && player.state !== "REVEALED") {
+    await players.update(player.id, { state: "PAID" }, db);
+  }
+
+  const game = await games.getById(event.game_id, db);
   if (!game || game.state !== "COLLECTING") return;
-  const joined = await activePlayers(gameId, db);
+  const joined = await activePlayers(event.game_id, db);
   const successfulPayers = new Set(
-    (await payments.listByGame(gameId, db))
+    (await payments.listByGame(event.game_id, db))
       .filter((payment) => payment.purpose === "pot" && payment.status === "succeeded")
       .map((payment) => payment.player_id)
   );
@@ -288,7 +296,7 @@ async function handlePaymentSucceeded(gameId: string, deps: ConductorDependencie
   const updated = await updateGameState(game, "READY", deps);
   if (!updated) return;
   await sendGroupText(updated, copy.ready, "ready", deps);
-  await handleEvent({ type: "game.ready_to_reveal", game_id: gameId }, deps);
+  await handleEvent({ type: "game.ready_to_reveal", game_id: event.game_id }, deps);
 }
 
 export function shouldAnswerGroupMessage(text: string): boolean {
@@ -346,7 +354,7 @@ export async function handleEvent(event: InternalEvent, deps: ConductorDependenc
     return;
   }
   if (event.type === "payment.succeeded") {
-    await handlePaymentSucceeded(event.game_id, deps);
+    await handlePaymentSucceeded(event, deps);
     return;
   }
   if (event.type === "game.ready_to_reveal") {

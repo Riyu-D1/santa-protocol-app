@@ -128,6 +128,7 @@ describe("[MOCK] Conductor state machine", () => {
     );
 
     expect(db.rows("games")[0].state).toBe("READY");
+    expect(db.rows("players").find((row) => row.id === joined[0].id)?.state).toBe("PAID");
     expect(reveal).toHaveBeenCalledWith(game.id, { db, send: outboundSend });
   });
 
