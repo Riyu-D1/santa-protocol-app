@@ -1,0 +1,9 @@
+{
+  "event_type": "message.received",
+  "data": {
+    "id": "message-1",
+    "chat": { "id": "chat-1", "is_group": false },
+    "sender_handle": { "handle": "+15550000001" },
+    "parts": [{ "type": "text", "value": "JOIN" }]
+  }
+}
