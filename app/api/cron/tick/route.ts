@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { closeDuePolls } from "@/lib/agents/conductor";
+import { closeDuePolls, recoverOpenGames } from "@/lib/agents/conductor";
 import { flushOutbox } from "@/lib/linq/outbound";
 
 export const runtime = "nodejs";
@@ -12,6 +12,10 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: false, error: "unauthorised" }, { status: 401 });
   }
 
-  const [closedPolls, outbox] = await Promise.all([closeDuePolls(), flushOutbox({ limit: 30 })]);
-  return NextResponse.json({ ok: true, closedPolls, outbox });
+  const [closedPolls, recoveredOpenGames, outbox] = await Promise.all([
+    closeDuePolls(),
+    recoverOpenGames(),
+    flushOutbox({ limit: 30 })
+  ]);
+  return NextResponse.json({ ok: true, closedPolls, recoveredOpenGames, outbox });
 }

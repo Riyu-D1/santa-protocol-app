@@ -2,11 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   closeDuePolls: vi.fn(async () => 0),
+  recoverOpenGames: vi.fn(async () => 0),
   flushOutbox: vi.fn(async () => ({ attempted: 0, sent: 0, failed: 0 }))
 }));
 
 vi.mock("@/lib/agents/conductor", () => ({
-  closeDuePolls: mocks.closeDuePolls
+  closeDuePolls: mocks.closeDuePolls,
+  recoverOpenGames: mocks.recoverOpenGames
 }));
 
 vi.mock("@/lib/linq/outbound", () => ({
@@ -20,6 +22,7 @@ const originalCronSecret = process.env.CRON_SECRET;
 
 beforeEach(() => {
   mocks.closeDuePolls.mockClear();
+  mocks.recoverOpenGames.mockClear();
   mocks.flushOutbox.mockClear();
 });
 
@@ -42,6 +45,7 @@ describe("GET /api/cron/tick auth", () => {
     expect(response.status).toBe(401);
     await expect(response.json()).resolves.toMatchObject({ ok: false });
     expect(mocks.closeDuePolls).not.toHaveBeenCalled();
+    expect(mocks.recoverOpenGames).not.toHaveBeenCalled();
     expect(mocks.flushOutbox).not.toHaveBeenCalled();
   });
 
@@ -50,6 +54,7 @@ describe("GET /api/cron/tick auth", () => {
     const response = await GET(request("wrong-token"));
     expect(response.status).toBe(401);
     expect(mocks.closeDuePolls).not.toHaveBeenCalled();
+    expect(mocks.recoverOpenGames).not.toHaveBeenCalled();
     expect(mocks.flushOutbox).not.toHaveBeenCalled();
   });
 
@@ -62,6 +67,7 @@ describe("GET /api/cron/tick auth", () => {
     );
     expect(response.status).toBe(401);
     expect(mocks.closeDuePolls).not.toHaveBeenCalled();
+    expect(mocks.recoverOpenGames).not.toHaveBeenCalled();
   });
 
   it("fails closed with 500 when CRON_SECRET is not configured", async () => {
@@ -70,6 +76,7 @@ describe("GET /api/cron/tick auth", () => {
     expect(response.status).toBe(500);
     await expect(response.json()).resolves.toMatchObject({ ok: false, error: "cron_not_configured" });
     expect(mocks.closeDuePolls).not.toHaveBeenCalled();
+    expect(mocks.recoverOpenGames).not.toHaveBeenCalled();
     expect(mocks.flushOutbox).not.toHaveBeenCalled();
   });
 
@@ -77,8 +84,9 @@ describe("GET /api/cron/tick auth", () => {
     process.env.CRON_SECRET = TEST_SECRET;
     const response = await GET(request(TEST_SECRET));
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toMatchObject({ ok: true });
+    await expect(response.json()).resolves.toMatchObject({ ok: true, recoveredOpenGames: 0 });
     expect(mocks.closeDuePolls).toHaveBeenCalledTimes(1);
+    expect(mocks.recoverOpenGames).toHaveBeenCalledTimes(1);
     expect(mocks.flushOutbox).toHaveBeenCalledTimes(1);
   });
 });

@@ -40,16 +40,25 @@ export interface ProcessWebhookDependencies {
 }
 
 async function invokeConductor(event: InternalEvent, deps: ProcessWebhookDependencies): Promise<void> {
-  if (deps.conductor) {
-    await deps.conductor(event);
-    return;
+  try {
+    if (deps.conductor) {
+      await deps.conductor(event);
+      return;
+    }
+    await conductorHandleEvent(event, {
+      db: deps.db,
+      onTelemetry: deps.onAiTelemetry,
+      outboundSend: deps.outboundSend,
+      reply: deps.reply
+    });
+  } catch (error) {
+    console.error("[w1] conductor event processing failed", {
+      gameId: event.game_id,
+      eventType: event.type,
+      error: error instanceof Error ? error.name : "unknown"
+    });
+    throw error;
   }
-  await conductorHandleEvent(event, {
-    db: deps.db,
-    onTelemetry: deps.onAiTelemetry,
-    outboundSend: deps.outboundSend,
-    reply: deps.reply
-  });
 }
 
 function isNotImplemented(error: unknown): boolean {
