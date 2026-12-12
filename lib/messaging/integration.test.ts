@@ -101,6 +101,51 @@ describe("[MOCK] fan-out group relay integration", () => {
     });
   });
 
+
+  it("does not relay messages from players who already left", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create(
+      { code: "ABCD", name: "MOCK fanout", state: "OPEN", group_chat_id: "fake-fanout:game-1" },
+      db
+    );
+    const player = await players.create(
+      {
+        game_id: game.id,
+        handle: "+15550000001",
+        display_name: "Sam",
+        dm_chat_id: "dm-chat",
+        state: "LEFT",
+        joined_via: "manual"
+      },
+      db
+    );
+    const outboundSend = vi.fn(async () => ({ status: "sent" as const, messageId: "relay-1" }));
+    const conductor = vi.fn(async () => undefined);
+
+    await processNormalizedInboundEvent(
+      {
+        kind: "message",
+        eventType: "message.received",
+        eventId: "event-left",
+        messageId: "message-left",
+        chatId: "fake-fanout:game-1",
+        isGroup: true,
+        senderHandle: player.handle,
+        text: "I should not be relayed",
+        media: []
+      },
+      {
+        db,
+        outboundSend,
+        conductor,
+        messagingProvider: { capabilities: { nativeGroups: false, nativePolls: false, fanoutGroups: true } }
+      }
+    );
+
+    expect(outboundSend).not.toHaveBeenCalled();
+    expect(conductor).not.toHaveBeenCalled();
+  });
+
   it("relays a normalized group message with the Santa prefix and sender metadata", async () => {
     const db = new MockMemoryDatabaseClient();
     const game = await games.create(

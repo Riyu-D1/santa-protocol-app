@@ -386,6 +386,7 @@ async function processInboundMessage(event: NormalisedMessageEvent, deps: Proces
     const game = groupGame;
     const player = groupPlayer;
     if (!game || !player) return;
+    if (player.state === "LEFT") return;
     if (isStopOrLeaveText(event.text)) {
       await handleStop(event, { game, player }, deps);
       return;
