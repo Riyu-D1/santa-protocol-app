@@ -59,15 +59,21 @@ export async function checkHealth(deps: HealthDependencies = {}): Promise<Health
   }
 
   // A health check must not place a billable/slow provider call; configuration
-  // presence is the right depth here. Deep provider verification belongs in
-  // the smoke scripts.
-  const missing = ["LINQ_API_KEY", "LINQ_WEBHOOK_SECRET"].filter((key) => !env[key]);
-  const provider: ComponentHealth = missing.length === 0 ? { ok: true } : { ok: false, detail: `missing ${missing.join(",")}` };
+  // presence is the right depth here. It also must not leak which secret names
+  // are absent on a public route, so the detail is only the selected provider.
+  const selected = (env.MESSAGING_PROVIDER || "linq").toLowerCase();
+  const configured =
+    selected === "fake" || selected === "console"
+      ? true
+      : selected === "twilio"
+        ? Boolean(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && (env.TWILIO_FROM_NUMBER || env.TWILIO_FROM_NUMBERS))
+        : Boolean(env.LINQ_API_KEY && env.LINQ_WEBHOOK_SECRET && (env.LINQ_FROM_NUMBER || env.LINQ_FROM_NUMBERS));
+  const provider: ComponentHealth = configured ? { ok: true, detail: selected } : { ok: false, detail: `${selected}_not_configured` };
 
   return {
     ok: database.ok && queue.ok && provider.ok,
     components: { database, queue, provider },
     gitSha: env.VERCEL_GIT_COMMIT_SHA ?? env.GIT_SHA ?? "local",
-    rehearsal: env.LINQ_REHEARSAL === "true"
+    rehearsal: selected === "fake" || env.LINQ_REHEARSAL === "true"
   };
 }
