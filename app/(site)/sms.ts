@@ -14,10 +14,12 @@ export function readGameCode(value: string | null | undefined): string | null {
 /**
  * One href for the button and the QR code.
  * Bare JOIN, no game code: no sign-up means the text itself opens a game.
- * iPhone shape: iOS reads the first parameter after `&`, and the demo is iMessage only.
+ * Cross-platform shape `sms:+number?&body=...`: Android parses the query
+ * after `?`, iOS reads the `&body=` parameter — either way the body survives,
+ * which is what keeps Android users from arriving with an empty compose box.
  */
 export function buildSmsHref(number: string): string {
-  return `sms:${number}&body=JOIN`;
+  return `sms:${number}?&body=JOIN`;
 }
 
 export function maskPhone(e164: string): string {

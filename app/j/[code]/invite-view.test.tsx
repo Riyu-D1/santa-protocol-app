@@ -24,7 +24,7 @@ describe("InvitePageView", () => {
 
     expect(html).toContain('data-testid="join-sms-link"');
     expect(html).toContain("Text JOIN to Santa");
-    expect(html).toContain("Santa tries to open Messages automatically");
+    expect(html).toContain("Santa tries to open your messages automatically");
     expect(html).not.toContain("Messages opens automatically after this page loads");
     expect(html).toContain('data-testid="save-contact-link"');
     expect(html).toContain("+44 •••• •• 123");

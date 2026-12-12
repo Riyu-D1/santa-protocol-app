@@ -8,14 +8,13 @@ describe("sms link", () => {
     expect(readJoinNumber(undefined)).toBeNull();
   });
 
-  it("builds the iPhone sms href with a bare JOIN body", () => {
-    expect(buildSmsHref("+447700900123")).toBe("sms:+447700900123&body=JOIN");
+  it("builds the cross-platform sms href with a bare JOIN body", () => {
+    expect(buildSmsHref("+447700900123")).toBe("sms:+447700900123?&body=JOIN");
   });
 
-  it("carries no game code or other prefill beyond JOIN", () => {
+  it("carries no game code or other prefill beyond JOIN, in the Android-and-iOS shape", () => {
     const href = buildSmsHref("+15551230000");
-    expect(href).toBe("sms:+15551230000&body=JOIN");
-    expect(href).not.toContain("?");
+    expect(href).toBe("sms:+15551230000?&body=JOIN");
     expect(href.endsWith("&body=JOIN")).toBe(true);
   });
 

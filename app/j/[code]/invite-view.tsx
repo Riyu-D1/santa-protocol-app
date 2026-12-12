@@ -51,6 +51,7 @@ function closedJoinCopy(game: InviteGame): string {
   return "This game has already started, so joining is closed.";
 }
 
+
 export function InvitePageView({
   game,
   joinOpen,
@@ -126,7 +127,24 @@ export function InvitePageView({
         ) : null}
         {joinOpen && smsHref ? (
           <p className="mt-3 text-sm leading-6 text-grey">
-            On an iPhone, Santa tries to open Messages automatically. If nothing happens, use the button above.
+            Santa tries to open your messages automatically. If nothing happens, use the button above — or copy{" "}
+            <span className="whitespace-nowrap font-mono text-ink" translate="no">
+              JOIN {game.code}
+            </span>{" "}
+            and text it to the number yourself.
+          </p>
+        ) : null}
+        {joinOpen ? (
+          <p data-testid="invite-opt-in" className="mt-4 border-t border-line pt-3 text-xs leading-5 text-grey">
+            By texting JOIN you agree to receive messages for this Secret Santa game. Message and data rates may apply.
+            Reply STOP to opt out at any time, HELP for help.{" "}
+            <Link href="/privacy" className="landing-link underline decoration-line underline-offset-4">
+              Privacy
+            </Link>{" "}
+            ·{" "}
+            <Link href="/terms" className="landing-link underline decoration-line underline-offset-4">
+              Terms
+            </Link>
           </p>
         ) : null}
         {contactHref ? (
