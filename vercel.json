@@ -1,10 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "schedules": {
-    "cron-tick": {
-      "schedule": "*/15 * * * *",
+  "crons": [
+    {
       "path": "/api/cron/tick",
-      "requestMethod": "GET"
+      "schedule": "0 6 * * *"
     }
-  }
+  ]
 }

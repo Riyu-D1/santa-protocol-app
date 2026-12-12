@@ -1,6 +1,6 @@
 import QRCode from "qrcode";
 import { LandingView } from "./(site)/landing-view";
-import { loadLiveCounts, loadOpenGameCode } from "./(site)/counts";
+import { loadLiveCounts } from "./(site)/counts";
 import { loadReferralName, readRequestOrigin } from "./(site)/referral";
 import { buildSmsHref, maskPhone, readJoinNumber } from "./(site)/sms";
 
@@ -26,17 +26,16 @@ export default async function HomePage({
 }) {
   const params = await searchParams;
   const ref = typeof params.ref === "string" ? params.ref : undefined;
-  const [counts, gameCode, origin] = await Promise.all([loadLiveCounts(), loadOpenGameCode(), readRequestOrigin()]);
+  const [counts, origin] = await Promise.all([loadLiveCounts(), readRequestOrigin()]);
   const referralName = await loadReferralName(ref, origin);
   const joinNumber = readJoinNumber(process.env.NEXT_PUBLIC_JOIN_NUMBER);
-  const smsHref = joinNumber ? buildSmsHref(joinNumber, gameCode) : null;
+  const smsHref = joinNumber ? buildSmsHref(joinNumber) : null;
 
   return (
     <LandingView
       smsHref={smsHref}
       qrDataUrl={smsHref ? await qrDataUrl(smsHref) : null}
       maskedNumber={joinNumber ? maskPhone(joinNumber) : null}
-      gameCode={gameCode}
       counts={counts}
       referralName={referralName}
     />

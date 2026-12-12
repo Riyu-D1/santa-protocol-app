@@ -2,7 +2,7 @@ export const steps = [
   {
     numeral: "01",
     title: "Text JOIN",
-    body: "Send JOIN and the game code to the Santa line. That opens the round."
+    body: "Send JOIN to the Santa line. That opens the round."
   },
   {
     numeral: "02",

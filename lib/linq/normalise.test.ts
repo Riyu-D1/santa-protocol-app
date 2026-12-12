@@ -7,9 +7,13 @@ describe("JOIN parsing", () => {
     expect(parseJoinText("  JOIN ABCD ref123  ")).toEqual({ code: "ABCD", refCode: "ref123" });
   });
 
+  it("parses bare JOIN with any casing or surrounding whitespace", () => {
+    expect(parseJoinText("JOIN")).toEqual({ code: null, bare: true });
+    expect(parseJoinText("  jOiN\t")).toEqual({ code: null, bare: true });
+  });
+
   it("rejects non-JOIN text", () => {
     expect(parseJoinText("hello")).toBeNull();
-    expect(parseJoinText("JOIN")).toBeNull();
   });
 });
 

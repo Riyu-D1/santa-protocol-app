@@ -2,11 +2,10 @@ type LandingJoinProps = {
   smsHref: string | null;
   qrDataUrl: string | null;
   maskedNumber: string | null;
-  gameCode: string | null;
   referralName: string | null;
 };
 
-export function LandingJoin({ smsHref, qrDataUrl, maskedNumber, gameCode, referralName }: LandingJoinProps) {
+export function LandingJoin({ smsHref, qrDataUrl, maskedNumber, referralName }: LandingJoinProps) {
   return (
     <div className="mt-8">
       {referralName ? (
@@ -33,7 +32,7 @@ export function LandingJoin({ smsHref, qrDataUrl, maskedNumber, gameCode, referr
             </p>
           )}
           <p className="mt-4 max-w-md text-base leading-6 text-grey">
-            <JoinDetail maskedNumber={maskedNumber} gameCode={gameCode} />
+            <JoinDetail maskedNumber={maskedNumber} />
           </p>
         </div>
         <QrBlock smsHref={smsHref} qrDataUrl={qrDataUrl} />
@@ -46,22 +45,15 @@ function MaskedLine({ value }: { value: string }) {
   return <span className="whitespace-nowrap font-mono text-ink">{value}</span>;
 }
 
-function JoinDetail({ maskedNumber, gameCode }: { maskedNumber: string | null; gameCode: string | null }) {
+function JoinDetail({ maskedNumber }: { maskedNumber: string | null }) {
   if (!maskedNumber) {
     return <>The Santa line is not published on this deploy.</>;
   }
-  if (!gameCode) {
-    return (
-      <>
-        No game is open. The text says JOIN to <MaskedLine value={maskedNumber} />.
-      </>
-    );
-  }
   return (
     <>
-      Opens a text to <MaskedLine value={maskedNumber} /> with{" "}
+      No sign-up. Opens a text to <MaskedLine value={maskedNumber} /> with{" "}
       <span className="whitespace-nowrap font-mono text-ink" translate="no">
-        JOIN {gameCode}
+        JOIN
       </span>
       .
     </>
