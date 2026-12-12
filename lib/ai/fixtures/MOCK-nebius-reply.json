@@ -1,0 +1,9 @@
+{
+  "label": "MOCK",
+  "model": "MOCK/nebius-fast",
+  "usage": {
+    "prompt_tokens": 20,
+    "completion_tokens": 8
+  },
+  "content": "Right, you're in. Budget poll is up."
+}
