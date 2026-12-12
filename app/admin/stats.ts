@@ -1,0 +1,95 @@
+import { games, players } from "@/lib/db";
+import type { DatabaseClient } from "@/lib/db/client";
+import type { GameState } from "@/lib/types/enums";
+import { gameStates } from "@/lib/types/enums";
+import { formatLondonDate } from "./dates";
+import { maskDisplayName, maskHandle } from "./mask";
+
+export interface AdminPlayerRow {
+  id: string;
+  displayName: string;
+  handleMask: string;
+  gameCode: string;
+  gameName: string;
+  isOutside: boolean;
+  joinedOn: string;
+}
+
+export interface AdminDemoGame {
+  id: string;
+  code: string;
+  name: string;
+  state: GameState;
+}
+
+export interface AdminSnapshot {
+  outsideCount: number;
+  countedOn: string;
+  players: AdminPlayerRow[];
+  referrals: {
+    referredGames: number;
+    distinctSources: number;
+    games: Array<{ id: string; code: string; name: string }>;
+  };
+  demoGames: AdminDemoGame[];
+}
+
+export async function loadAdminSnapshot(client?: DatabaseClient, now = new Date()): Promise<AdminSnapshot> {
+  const allGames = (await Promise.all(gameStates.map((state) => games.listByState(state, client)))).flat();
+  const grouped = await Promise.all(
+    allGames.map(async (game) => ({
+      game,
+      players: await players.listByGame(game.id, client)
+    }))
+  );
+  const referred = await games.listReferred(client);
+  const sources = new Set(
+    referred.map((game) => game.referred_by_game_id).filter((id): id is string => Boolean(id))
+  );
+
+  const rows = grouped
+    .flatMap(({ game, players: gamePlayers }) => gamePlayers.map((player) => ({ game, player })))
+    .sort((left, right) => {
+      if (left.player.is_outside_user !== right.player.is_outside_user) {
+        return left.player.is_outside_user ? -1 : 1;
+      }
+      return right.player.created_at.localeCompare(left.player.created_at);
+    });
+
+  return {
+    outsideCount: rows.filter(({ player }) => player.is_outside_user).length,
+    countedOn: formatLondonDate(now),
+    players: rows.map(({ game, player }) => ({
+      id: player.id,
+      displayName: maskDisplayName(player.display_name),
+      handleMask: maskHandle(player.handle),
+      gameCode: game.code,
+      gameName: game.name,
+      isOutside: player.is_outside_user,
+      joinedOn: formatLondonDate(new Date(player.created_at))
+    })),
+    referrals: {
+      referredGames: referred.length,
+      distinctSources: sources.size,
+      games: referred.map((game) => ({ id: game.id, code: game.code, name: game.name }))
+    },
+    demoGames: allGames
+      .filter((game) => game.is_demo)
+      .sort((left, right) => right.created_at.localeCompare(left.created_at))
+      .map((game) => ({ id: game.id, code: game.code, name: game.name, state: game.state }))
+  };
+}
+
+export async function setOutsideUser(
+  playerId: string,
+  isOutside: boolean,
+  client?: DatabaseClient
+): Promise<"ok" | "missing" | "bad-id"> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(playerId)) {
+    return "bad-id";
+  }
+  const player = await players.getById(playerId, client);
+  if (!player) return "missing";
+  const updated = await players.update(playerId, { is_outside_user: isOutside }, client);
+  return updated ? "ok" : "missing";
+}
