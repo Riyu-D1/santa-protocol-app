@@ -13,6 +13,36 @@ function base64(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString("base64");
 }
 
+
+function hostMatches(host: string, pattern: string): boolean {
+  const candidate = pattern.trim().toLowerCase();
+  if (!candidate) return false;
+  if (candidate.startsWith(".")) return host.endsWith(candidate);
+  return host === candidate;
+}
+
+/** True only for provider-controlled media hosts or an explicit operator allowlist. */
+export function mediaHostAllowed(url: string, env: NodeJS.ProcessEnv | AiClientEnv = process.env): boolean {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
+    const configured = "AI_MEDIA_ALLOWED_HOSTS" in env ? env.AI_MEDIA_ALLOWED_HOSTS : undefined;
+    const linqBase = "LINQ_API_BASE" in env ? env.LINQ_API_BASE : undefined;
+    const patterns = [".twilio.com", ...(configured ?? "").split(",")];
+    if (linqBase) {
+      try {
+        patterns.push(new URL(linqBase).hostname);
+      } catch {
+        // Invalid provider base configuration is handled by provider setup.
+      }
+    }
+    return patterns.some((pattern) => hostMatches(host, pattern));
+  } catch {
+    return false;
+  }
+}
+
 function mediaHeaders(url: string, env: NodeJS.ProcessEnv | AiClientEnv): HeadersInit {
   const headers: Record<string, string> = {};
   try {
@@ -32,7 +62,7 @@ async function fetchWithTimeout(url: string, headers: HeadersInit): Promise<Resp
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), MEDIA_FETCH_TIMEOUT_MS);
   try {
-    return await fetch(url, { headers, signal: controller.signal, redirect: "follow" });
+    return await fetch(url, { headers, signal: controller.signal, redirect: "manual" });
   } finally {
     clearTimeout(timer);
   }
@@ -40,7 +70,21 @@ async function fetchWithTimeout(url: string, headers: HeadersInit): Promise<Resp
 
 /** Fetch provider media with a hard size cap; media bytes never enter logs or the database. */
 export async function fetchInboundMedia(url: string, expectedMime: string, env: NodeJS.ProcessEnv | AiClientEnv = process.env): Promise<FetchedMedia> {
-  const response = await fetchWithTimeout(url, mediaHeaders(url, env));
+  let current = url;
+  let response: Response | null = null;
+  // Follow at most three redirects manually and re-check every host. Fetch's
+  // automatic redirect mode would silently turn a signed provider URL into an
+  // SSRF primitive if a media response pointed at metadata/internal services.
+  for (let redirects = 0; redirects <= 3; redirects += 1) {
+    if (!mediaHostAllowed(current, env)) throw new Error("media host not allowed");
+    response = await fetchWithTimeout(current, mediaHeaders(current, env));
+    if (![301, 302, 303, 307, 308].includes(response.status)) break;
+    const location = response.headers.get("location");
+    if (!location || redirects === 3) throw new Error("media redirect unsupported");
+    current = new URL(location, current).toString();
+    response = null;
+  }
+  if (!response) throw new Error("media redirect unsupported");
   if (!response.ok) throw new Error(`media fetch failed with ${response.status}`);
   const length = Number(response.headers.get("content-length") ?? "0");
   if (length > MAX_MEDIA_BYTES) throw new Error("media too large");

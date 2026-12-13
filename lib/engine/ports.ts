@@ -54,7 +54,7 @@ export interface ConversationStore {
     next: EngineGameState,
     patch?: Partial<EngineGame>
   ): Promise<EngineGame | null>;
-  performDraw(gameId: string, assignments: EngineAssignment[], drawnAt: string): Promise<EngineGame | null>;
+  performDraw(gameId: string, assignments: EngineAssignment[], drawnAt: string, removePlayerIds?: string[]): Promise<EngineGame | null>;
   reopenDraw(gameId: string): Promise<EngineGame | null>;
 
   createPlayer(player: Omit<EnginePlayer, "joinedAt" | "lastInteractionAt"> & { joinedAt: string }): Promise<EnginePlayer>;
@@ -151,6 +151,11 @@ export interface GiftScoutPort {
 }
 
 
+
+export interface WishlistStructuringPort {
+  /** Returns one concise item, or null when no safe structured rewrite is available. */
+  structure(text: string): Promise<string | null>;
+}
 
 export interface MediaUnderstandingPort {
   understand(input: { url: string; mime: string; kind: string }): Promise<string | null>;

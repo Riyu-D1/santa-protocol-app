@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { createAiClient } from "../../ai";
 import type { GiftScoutPort } from "../../engine/ports";
 import { copy, formatMoney } from "../../engine/copy";
 
@@ -71,66 +73,45 @@ export function createEngineGiftScout(options: EngineGiftScoutOptions = {}): Gif
 
 export const deterministicGiftFallback = copy.giftFallback;
 
-interface AiIdeasResponse {
-  ideas?: unknown;
-}
+const aiIdeasSchema = z.object({ ideas: z.array(z.string().max(120)).max(3) });
 
-/** Optional OpenAI-compatible idea provider constrained to JSON strings; the engine boundary owns the overall eight-second deadline and single retry. */
+/** Optional OpenAI-compatible idea provider constrained to JSON strings; the shared vendor-neutral client owns transport, caps and retry policy. */
 export function createAiGiftIdeaProvider(options: {
   env?: Record<string, string | undefined>;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
 } = {}): EngineGiftScoutOptions["generateIdeas"] | null {
-  const env = options.env ?? process.env;
-  const apiKey = env.AI_API_KEY;
-  const model = env.AI_MODEL;
-  const configuredBaseUrl = env.AI_BASE_URL;
-  if (!apiKey || !model || !configuredBaseUrl) return null;
-  const baseUrl = configuredBaseUrl.replace(/\/$/, "");
-  const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? 3_500;
+  const client = createAiClient({ env: options.env, fetchImpl: options.fetchImpl, timeoutMs, retries: 0 });
+  if (!client) return null;
 
   return async (request) => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const response = await fetchImpl(`${baseUrl}/chat/completions`, {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify({
-          model,
-          temperature: 0.2,
-          max_tokens: 180,
-          response_format: { type: "json_object" },
-          messages: [
-            {
-              role: "system",
-              content: "Suggest at most three Secret Santa gift ideas. Return only JSON {\"ideas\":[\"idea\"]}. Ideas must be short noun phrases, budget-aware, with no links, no prices invented, no prose."
-            },
-            {
-              role: "user",
-              content: JSON.stringify({
-                question: request.question.slice(0, 300),
-                wishlist: request.wishlist.slice(0, 8),
-                budgetMinor: request.budgetMinor,
-                currency: request.currency
-              })
-            }
-          ]
-        }),
-        signal: controller.signal
+      const output = await client.chat({
+        maxTokens: 180,
+        timeoutMs,
+        costCapCents: 8,
+        json: true,
+        messages: [
+          {
+            role: "system",
+            content: "Suggest at most three Secret Santa gift ideas. Return only JSON {\"ideas\":[\"idea\"]}. Ideas must be short noun phrases, budget-aware, with no links, no prices invented, no prose."
+          },
+          {
+            role: "user",
+            content: JSON.stringify({
+              question: request.question.slice(0, 300),
+              wishlist: request.wishlist.slice(0, 8),
+              budgetMinor: request.budgetMinor,
+              currency: request.currency
+            })
+          }
+        ]
       });
-      if (!response.ok) return null;
-      const payload = await response.json() as { choices?: Array<{ message?: { content?: unknown } }> };
-      const content = payload.choices?.[0]?.message?.content;
-      const text = typeof content === "string" ? content : "";
-      const parsed = JSON.parse(text) as AiIdeasResponse;
-      if (!Array.isArray(parsed.ideas) || parsed.ideas.some((idea) => typeof idea !== "string")) return null;
-      return parsed.ideas as string[];
+      const parsed = aiIdeasSchema.safeParse(JSON.parse(output));
+      return parsed.success ? parsed.data.ideas : null;
     } catch {
       return null;
-    } finally {
-      clearTimeout(timer);
     }
   };
 }

@@ -1,5 +1,6 @@
-import { hashViewerToken, mintViewerToken } from "../../../app/live/_lib/viewer-token";
-import { createAiIntentPort, createConversationEngine, type ConversationEngineOptions } from "../../engine";
+import { createHmac } from "node:crypto";
+import { hashViewerToken } from "../../../app/live/_lib/viewer-token";
+import { createAiIntentPort, createAiWishlistStructurer, createConversationEngine, type ConversationEngineOptions } from "../../engine";
 import { createPostgresConversationStore } from "../../engine/postgres-store";
 import type { ViewerLinkPort } from "../../engine/ports";
 import { createAiGiftIdeaProvider, createEngineGiftScout } from "../giftscout/engine";
@@ -14,12 +15,19 @@ import { createAiMediaUnderstanding } from "../../engine/media";
  * Postgres/outbox semantics without the engine importing provider or database
  * implementation details.
  */
-/** Mints one private live-board URL per game while persisting only its hash. */
+/**
+ * Creates one private live-board URL per game while persisting only its hash.
+ * The token is a 128-bit keyed pseudorandom value derived from the unique game
+ * id, not a database-readable secret. Derivation is deliberate: if a worker
+ * crashes after storing the hash but before the host text is flushed, a retry
+ * can reconstruct the same one-time link without ever storing the raw token.
+ */
 export function createViewerLinkPort(appUrl = process.env.NEXT_PUBLIC_APP_URL): ViewerLinkPort {
   return {
-    async create(_gameId, code) {
+    async create(gameId, code) {
       if (!appUrl) return null;
-      const token = mintViewerToken();
+      const secret = process.env.VIEWER_TOKEN_SALT ?? process.env.HANDLE_HASH_SALT ?? "santa-protocol-viewer";
+      const token = createHmac("sha256", secret).update(`viewer:${gameId}`).digest("hex").slice(0, 32);
       return {
         url: `${appUrl.replace(/\/$/, "")}/live/${code}?k=${token}`,
         tokenHash: hashViewerToken(token)
@@ -38,6 +46,7 @@ export function createConductorConversationEngine(options: ConversationEngineOpt
     giftScout: options.giftScout ?? createEngineGiftScout({ generateIdeas: createAiGiftIdeaProvider() ?? undefined }),
     viewerLinks: options.viewerLinks ?? createViewerLinkPort(),
     mediaUnderstanding: options.mediaUnderstanding ?? createAiMediaUnderstanding() ?? undefined,
+    wishlistStructuring: options.wishlistStructuring ?? createAiWishlistStructurer() ?? undefined,
     ai: options.ai ?? createAiIntentPort() ?? undefined
   });
 }

@@ -207,17 +207,18 @@ export class PostgresConversationStore implements ConversationStore {
     return changed === 1 ? this.getGame(gameId) : null;
   }
 
-  async performDraw(gameId: string, assignments: EngineAssignment[], drawnAt: string): Promise<EngineGame | null> {
+  async performDraw(gameId: string, assignments: EngineAssignment[], drawnAt: string, removePlayerIds: string[] = []): Promise<EngineGame | null> {
     if (this.db.rpc) {
       try {
-        const result = await this.db.rpc("engine_perform_draw", {
+        const result = await this.db.rpc("engine_perform_draw_v2", {
           p_game_id: gameId,
           p_assignments: assignments.map((assignment) => ({
             giver_id: assignment.giverId,
             receiver_id: assignment.receiverId,
             seed: assignment.seed
           })),
-          p_drawn_at: drawnAt
+          p_drawn_at: drawnAt,
+          p_removed_player_ids: removePlayerIds
         });
         const row = rpcRow(result);
         return row ? mapGame(row) : null;
@@ -234,6 +235,9 @@ export class PostgresConversationStore implements ConversationStore {
       { column: "version", operator: "eq", value: current.version }
     ]);
     if (changed !== 1) return null;
+    for (const playerId of removePlayerIds) {
+      await this.db.updateById("players", playerId, { state: "LEFT", left_at: drawnAt });
+    }
     await this.db.insertMany("assignments", assignments.map((assignment) => ({
       game_id: gameId,
       giver_id: assignment.giverId,
