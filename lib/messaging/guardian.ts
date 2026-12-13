@@ -28,12 +28,14 @@ async function contextFor(gameId: string, db: DatabaseClient): Promise<GuardianC
     assignments.listByGame(gameId, db),
     wishes.listByGame(gameId, db)
   ]);
+  const assignmentPlayerIds = new Set(gameAssignments.flatMap((assignment) => [assignment.giver_id, assignment.receiver_id]));
+  const contextPlayers = gamePlayers.filter((player) => player.state !== "LEFT" || assignmentPlayerIds.has(player.id));
   return {
     gameId,
     gameState: game?.state === "FINISHED" || game?.state === "CANCELLED" ? "CLOSED" : game?.state,
-    names: Object.fromEntries(gamePlayers.map((player) => [player.id, player.display_name])),
-    nicknames: Object.fromEntries(gamePlayers.map((player) => [player.id, player.display_name.split(/\s+/).filter(Boolean)])),
-    handles: Object.fromEntries(gamePlayers.map((player) => [player.id, player.handle])),
+    names: Object.fromEntries(contextPlayers.map((player) => [player.id, player.display_name])),
+    nicknames: Object.fromEntries(contextPlayers.map((player) => [player.id, player.display_name.split(/\s+/).filter(Boolean)])),
+    handles: Object.fromEntries(contextPlayers.map((player) => [player.id, player.handle])),
     assignments: gameAssignments.map((assignment) => ({ giver_id: assignment.giver_id, receiver_id: assignment.receiver_id })),
     wishes: wishRows.map((wish) => ({
       playerId: wish.player_id,
