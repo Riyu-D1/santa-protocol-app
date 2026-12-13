@@ -1,19 +1,26 @@
+import { createDatabaseMessengerGuardian, type MessengerGuardian } from "./guardian";
 import type { MessagingStore } from "./store";
-import { broadcast, dm, type BroadcastInput, type EnqueueTextInput } from "./outbox";
+import { broadcast, dm, type BroadcastInput, type EnqueueTextInput, type EnqueueTextResult } from "./outbox";
 import type { MessagingProvider } from "./types";
 
 export interface Messenger {
-  dm(input: Omit<EnqueueTextInput, "provider">): Promise<"inserted" | "duplicate">;
-  broadcast(input: BroadcastInput): Promise<Array<"inserted" | "duplicate">>;
+  dm(input: Omit<EnqueueTextInput, "provider" | "guardian">): Promise<EnqueueTextResult>;
+  broadcast(input: Omit<BroadcastInput, "guardian">): Promise<EnqueueTextResult[]>;
 }
 
-export function createMessenger(provider: MessagingProvider, store: MessagingStore): Messenger {
+export interface MessengerOptions {
+  /** Override in tests/rehearsal. Production defaults to the fail-closed database Guardian. */
+  guardian?: MessengerGuardian;
+}
+
+export function createMessenger(provider: MessagingProvider, store: MessagingStore, options: MessengerOptions = {}): Messenger {
+  const guardian = options.guardian ?? createDatabaseMessengerGuardian();
   return {
     dm(input) {
-      return dm(store, { ...input, provider: provider.name });
+      return dm(store, { ...input, provider: provider.name, guardian });
     },
     broadcast(input) {
-      return broadcast(store, provider, input);
+      return broadcast(store, provider, { ...input, guardian });
     }
   };
 }

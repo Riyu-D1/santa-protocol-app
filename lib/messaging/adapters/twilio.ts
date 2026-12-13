@@ -22,7 +22,7 @@ const capabilities: MessagingCapabilities = {
   richCards: false,
   maxGroupSize: 0,
   perMinuteLimit: 60,
-  perDayLimit: 10000
+  perDayLimit: Number.MAX_SAFE_INTEGER
 };
 
 function mediaKind(mime: string): string {
@@ -85,6 +85,8 @@ export function createTwilioAdapter(options: TwilioAdapterOptions = {}): Messagi
       }
 
       const messageId = params.get("MessageSid") ?? params.get("SmsSid") ?? "";
+      const sender = normaliseHandle(params.get("From") ?? "");
+      if (!messageId || !sender) throw new MessagingWebhookError("Twilio webhook is missing MessageSid or From", "invalid_payload", 400);
       const mediaCount = Number(params.get("NumMedia") ?? "0");
       const media = Array.from({ length: Number.isFinite(mediaCount) ? mediaCount : 0 }, (_, index) => {
         const mediaUrl = params.get(`MediaUrl${index}`);
@@ -97,7 +99,7 @@ export function createTwilioAdapter(options: TwilioAdapterOptions = {}): Messagi
         providerEventId: messageId,
         providerMessageId: messageId || undefined,
         group: false,
-        senderHandle: normaliseHandle(params.get("From") ?? ""),
+        senderHandle: sender,
         recipientHandle: normaliseHandle(params.get("To") ?? ""),
         text: params.get("Body") ?? "",
         media,

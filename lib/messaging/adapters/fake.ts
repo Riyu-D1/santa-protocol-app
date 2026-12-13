@@ -94,14 +94,17 @@ export function createFakeAdapter(options: { env?: Record<string, string | undef
       } catch {
         throw new MessagingWebhookError("Invalid JSON webhook body", "invalid_json", 400);
       }
+      const senderHandle = normaliseHandle(String(raw.sender ?? raw.from ?? ""));
+      const providerEventId = String(raw.event_id ?? raw.message_id ?? "");
+      if (!providerEventId || !senderHandle) throw new MessagingWebhookError("Fake webhook is missing event_id/message_id or sender", "invalid_payload", 400);
       const event: InboundEvent = {
         type: "message.received",
         provider: "fake",
-        providerEventId: String(raw.event_id ?? raw.message_id ?? `fake-event-${randomUUID()}`),
+        providerEventId,
         providerMessageId: typeof raw.message_id === "string" ? raw.message_id : undefined,
         group: raw.group === true,
         chatRef: typeof raw.chat_ref === "string" ? raw.chat_ref : undefined,
-        senderHandle: normaliseHandle(String(raw.sender ?? raw.from ?? "")),
+        senderHandle,
         recipientHandle: typeof raw.to === "string" ? normaliseHandle(raw.to) : undefined,
         text: typeof raw.text === "string" ? raw.text : "",
         media: Array.isArray(raw.media) ? raw.media as InboundEvent["media"] : [],
