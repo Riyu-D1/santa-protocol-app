@@ -15,6 +15,7 @@ export const copy = {
   unknownNoGame: `${disclosureLine}\n\nText JOIN to start a Secret Santa or JOIN <CODE> to join one; reply HELP for help or STOP to opt out.`,
   gameNotFound: `I couldn't find that game. Check the code and text JOIN followed by the code.`,
   alreadyHosting: (code: string) => `You already have a game on the go: ${code}. Text HELP for host commands or LEAVE to leave it.`,
+  hostUnnamed: (code: string) => `Your game is ${code}. What should we call you?`,
   tooManyGames: `You already have three active games, so I cannot start another just now. Finish or cancel one first.`,
   hostWelcome: `Welcome to Santa Protocol 🎅 What should we call you? ${disclosureLine}`,
   hostShare: (code: string, numberCopy: string, inviteLink: string | null) => {

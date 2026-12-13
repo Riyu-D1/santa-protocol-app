@@ -397,7 +397,7 @@ export class ConversationEngine {
             playerId: hostPlayer.id,
             toHandle: handle,
             toChatRef: chatRef,
-            text: copy.hostWelcome,
+            text: copy.hostUnnamed(existingGame.code),
             idempotencyKey: `engine:${existingGame.id}:host-welcome:${keySuffix}`
           }, actions);
           await this.schedule({
