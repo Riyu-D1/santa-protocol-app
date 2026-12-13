@@ -63,3 +63,5 @@
 - The Treasurer character/till is not part of the default workshop cast. Budget confirmation is core game metadata and is attributed to Santa/conductor; payment/pot rows remain experimental data behind flags. This removes the money-handling theatrics without removing the core host BUDGET command.
 - Complete player rosters may be sent in direct messages because every participant is entitled to the PLAYERS/WHO roster and a complete roster does not identify a pair. Pair reveal wording and wishlist ownership rules still apply.
 - Supabase service-role RPC execute grants are explicit and conditional. Revoking PUBLIC/anon/authenticated is not sufficient because the server-side PostgREST role still needs its own EXECUTE grant.
+
+- The committed Vercel cron is once daily at 06:00 UTC because Hobby deployments reject minute-level cron during deployment. Production timely operation therefore requires either a plan that permits minute cron or the documented external minute scheduler; the Vercel entry is only a deployable backstop.

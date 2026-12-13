@@ -72,7 +72,7 @@ Detailed deployment steps are in [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 ## Scheduler
 
-`/api/jobs/run` sweeps inbound jobs, outbound retries, nudges, auto-finish work and retention. `vercel.json` requests the most frequent Vercel cron schedule. If the plan does not support minute-level cron, point an external scheduler at:
+`/api/jobs/run` sweeps inbound jobs, outbound retries, nudges, auto-finish work and retention. `vercel.json` configures a once-daily 06:00 UTC backstop because Hobby deployments reject minute-level cron during deployment. Production texting needs a minute-level external scheduler or a Vercel plan that supports it; point the scheduler at:
 
 ```sh
 curl -H "Authorization: Bearer $CRON_SECRET" https://<your-host>/api/jobs/run

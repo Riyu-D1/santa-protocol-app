@@ -3,7 +3,7 @@
   "crons": [
     {
       "path": "/api/jobs/run",
-      "schedule": "* * * * *"
+      "schedule": "0 6 * * *"
     }
   ]
 }

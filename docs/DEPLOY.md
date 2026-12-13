@@ -40,7 +40,7 @@ This path creates a fresh deployment: a new Supabase project plus a new Vercel p
 
 ## 3. Scheduler
 
-`/api/jobs/run` is the durable sweep for inbound jobs, outbound backoff, scheduled nudges and retention. Keep the most frequent Vercel cron available on your plan in `vercel.json`. For a one-minute schedule, either use a Vercel plan that permits it or point an external scheduler at:
+`/api/jobs/run` is the durable sweep for inbound jobs, outbound backoff, scheduled nudges and retention. The committed `vercel.json` uses a once-daily 06:00 UTC backstop so Hobby deployments can build; minute-level Vercel cron is rejected on that plan. For the production one-minute schedule, either use a Vercel plan that permits it and edit the schedule, or point an external scheduler at:
 
 ```sh
 curl -H "Authorization: Bearer $CRON_SECRET" https://<your-host>/api/jobs/run
