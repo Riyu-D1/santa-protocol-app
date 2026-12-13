@@ -169,16 +169,41 @@ async function reserveRate(store: MessagingStore, job: OutboxJob, provider: Mess
     { key: `provider:minute:${provider.name}`, start: minuteStart, limit: provider.capabilities.perMinuteLimit, resetAt: minuteStart + 60_000 },
     { key: `provider:day:${provider.name}`, start: dayStart, limit: provider.capabilities.perDayLimit, resetAt: dayStart + 86_400_000 }
   ];
+
+  let recipientTwoSecond:
+    | { key: string; start: number; limit: number; resetAt: number }
+    | undefined;
   if (job.targetType === "direct") {
-    const recipientMinuteKey = `recipient:2s:${recipientKey(job.recipientHandle ?? job.destination)}`;
-    const recipientHourKey = `recipient:hour:${recipientKey(job.recipientHandle ?? job.destination)}`;
-    checks.push({ key: recipientMinuteKey, start: Math.floor(epoch / 2_000) * 2_000, limit: 1, resetAt: Math.floor(epoch / 2_000) * 2_000 + 2_000 });
+    const recipient = recipientKey(job.recipientHandle ?? job.destination);
+    const twoSecondStart = Math.floor(epoch / 2_000) * 2_000;
+    recipientTwoSecond = {
+      key: `recipient:2s:${recipient}`,
+      start: twoSecondStart,
+      limit: 1,
+      // The exact send time inside a fixed bucket is unknown. Once a bucket
+      // is used, conservatively skip the next bucket so sends are always at
+      // least two seconds apart, even across bucket boundaries and runners.
+      resetAt: twoSecondStart + 4_000
+    };
     if (!job.replyingToRecipient) {
-      checks.push({ key: recipientHourKey, start: hourStart, limit: 20, resetAt: hourStart + 3_600_000 });
+      checks.push({ key: `recipient:hour:${recipient}`, start: hourStart, limit: 20, resetAt: hourStart + 3_600_000 });
+    }
+
+    const previousTwoSecondCount = await store.readWindow(recipientTwoSecond.key, new Date(twoSecondStart - 2_000));
+    if (previousTwoSecondCount > 0 && epoch < twoSecondStart + 2_000) {
+      return twoSecondStart + 2_000;
     }
   }
+  if (recipientTwoSecond) checks.push(recipientTwoSecond);
 
   let retryAt = 0;
+  for (const check of checks) {
+    if (check.limit <= 0) continue;
+    const existing = await store.readWindow(check.key, new Date(check.start));
+    if (existing >= check.limit) retryAt = Math.max(retryAt, check.resetAt);
+  }
+  if (retryAt) return retryAt;
+
   for (const check of checks) {
     if (check.limit <= 0) continue;
     const count = await store.incrementWindow(check.key, new Date(check.start), check.limit);

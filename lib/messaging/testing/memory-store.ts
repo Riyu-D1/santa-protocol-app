@@ -222,6 +222,10 @@ export class MemoryMessagingStore implements MessagingStore {
     task.updatedAt = new Date().toISOString();
   }
 
+  async readWindow(key: string, windowStart: Date) {
+    return this.windows.get(`${key}@${windowStart.toISOString()}`) ?? 0;
+  }
+
   async incrementWindow(key: string, windowStart: Date, limit?: number) {
     const compositeKey = `${key}@${windowStart.toISOString()}`;
     const current = this.windows.get(compositeKey) ?? 0;

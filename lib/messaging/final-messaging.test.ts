@@ -163,7 +163,33 @@ describe("durable messaging outbox", () => {
     expect(provider.sent).toHaveLength(1);
     const delayed = [...store.outboxJobs.values()].find((job) => job.idempotencyKey === "burst-2");
     expect(delayed?.status).toBe("queued");
-    expect(Date.parse(delayed?.nextAttemptAt ?? "")).toBeGreaterThan(Date.parse("2026-12-12T12:00:00Z"));
+    expect(Date.parse(delayed?.nextAttemptAt ?? "")).toBeGreaterThanOrEqual(Date.parse("2026-12-12T12:00:04Z"));
+  });
+
+  it("does not allow same-recipient sends closer than two seconds across window boundaries", async () => {
+    const store = new MemoryMessagingStore();
+    const provider = createFakeAdapter();
+    store.seedOutboxJob(outboxJob("boundary-1"));
+    const first = await flushOutbox({
+      store,
+      providers: { default: provider },
+      now: () => new Date("2026-12-12T12:00:01.999Z"),
+      limit: 1
+    });
+    expect(first.sent).toBe(1);
+
+    store.seedOutboxJob(outboxJob("boundary-2"));
+    const second = await flushOutbox({
+      store,
+      providers: { default: provider },
+      now: () => new Date("2026-12-12T12:00:02.100Z"),
+      limit: 1
+    });
+
+    expect(second.sent).toBe(0);
+    expect(second.retried).toBe(1);
+    const delayed = [...store.outboxJobs.values()].find((job) => job.idempotencyKey === "boundary-2");
+    expect(Date.parse(delayed?.nextAttemptAt ?? "")).toBeGreaterThanOrEqual(Date.parse("2026-12-12T12:00:04Z"));
   });
 
 

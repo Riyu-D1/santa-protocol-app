@@ -83,6 +83,7 @@ export interface MessagingStore {
   completeScheduledTask(id: string): Promise<void>;
   failScheduledTask(id: string, error: string, nextRunAt: Date | null): Promise<void>;
 
+  readWindow(key: string, windowStart: Date): Promise<number>;
   incrementWindow(key: string, windowStart: Date, limit?: number): Promise<number>;
   isOptedOut(handle: string): Promise<boolean>;
   logOutbound?(job: OutboxJob, providerMessageId: string): Promise<void>;
@@ -544,6 +545,19 @@ export function createDatabaseMessagingStore(db: ConditionalDatabaseClient): Mes
         last_error: error,
         updated_at: new Date().toISOString()
       });
+    },
+
+    async readWindow(key, windowStart) {
+      const parts = windowParts(key);
+      const rows = await db.selectMany("send_windows", {
+        filters: [
+          { column: "scope", operator: "eq", value: parts.scope },
+          { column: "key", operator: "eq", value: parts.key },
+          { column: "window_start", operator: "eq", value: windowStart.toISOString() }
+        ],
+        limit: 1
+      });
+      return Number((rows[0] as { count?: number } | undefined)?.count ?? 0);
     },
 
     async incrementWindow(key, windowStart, limit) {
