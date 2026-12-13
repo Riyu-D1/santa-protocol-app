@@ -287,7 +287,7 @@ export type PollUpdate = DbUpdate<Poll>;
 
 export const outboxSchema = z.object({
   id: uuidSchema,
-  game_id: uuidSchema,
+  game_id: z.preprocess((value) => value ?? null, uuidSchema.nullable()),
   chat_id: z.string().min(1),
   payload_json: jsonObjectSchema,
   not_before: timestampSchema,
@@ -304,7 +304,7 @@ export const outboxSchema = z.object({
 export type OutboxMessage = z.infer<typeof outboxSchema>;
 export type OutboxMessageInsert = DbInsert<
   OutboxMessage,
-  "not_before" | "status" | "attempts" | "next_attempt_at" | "claimed_at" | "provider" | "recipient_hash"
+  "game_id" | "not_before" | "status" | "attempts" | "next_attempt_at" | "claimed_at" | "provider" | "recipient_hash"
 >;
 export type OutboxMessageUpdate = DbUpdate<OutboxMessage>;
 

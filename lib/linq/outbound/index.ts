@@ -366,6 +366,10 @@ export async function flushOutbox(options: {
 
   for (const [rowIndex, row] of due.entries()) {
     if (rateLimited) break;
+    // System-scoped rows are owned by the provider-neutral messaging flusher;
+    // this legacy compatibility path only understands game-scoped Linq work.
+    if (!row.game_id) continue;
+    const gameId = row.game_id;
     const window = await sendWindow(db, now);
     if (window.count >= maxSendsPerMinute) {
       await rescheduleRemaining(due.slice(rowIndex), window.nextAt, db);
@@ -375,7 +379,7 @@ export async function flushOutbox(options: {
     // Delivery-time suppression check: a player who opted out after the
     // message was queued must not receive it. DM rows only — group rows are
     // provider-side fanout and protected by the player being LEFT.
-    const recipient = (await players.listByGame(row.game_id, db)).find(
+    const recipient = (await players.listByGame(gameId, db)).find(
       (candidate) => candidate.dm_chat_id === row.chat_id
     );
     if (recipient && (await isSuppressed(recipient.handle, db))) {
@@ -388,9 +392,9 @@ export async function flushOutbox(options: {
 
     let result: { messageId: string };
     try {
-      const target = await resolveChat(row.game_id, row.chat_id, db);
+      const target = await resolveChat(gameId, row.chat_id, db);
       const input = {
-        gameId: row.game_id,
+        gameId,
         chatId: row.chat_id,
         to: target.chatKind === "dm" ? target.recipients[0]?.handle : undefined,
         parts: payload.experience ? [] : payload.parts,
@@ -440,7 +444,7 @@ export async function flushOutbox(options: {
     try {
       await messages.create(
         {
-          game_id: row.game_id,
+          game_id: gameId,
           chat_id: row.chat_id,
           direction: "out",
           linq_message_id: result.messageId || null,

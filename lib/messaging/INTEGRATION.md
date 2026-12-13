@@ -14,9 +14,9 @@ This branch implements the final messaging boundary against the WS-A schema now 
 
 `DatabaseClient.updateWhere` is required and used for due-aware atomic `queued -> claimed/sending` transitions. The claim includes `run_at/next_attempt_at <= now`, so a row requeued for backoff cannot be immediately reclaimed by a parallel worker.
 
-## Remaining WS-A schema gap
+## System-scoped compliance sends
 
-The merged `outbox.game_id` column is still `NOT NULL`. The final product needs compliant direct sends that can occur before/after a game context exists (for example HELP/STOP/DELETE ME), while the final spec also says all outbound goes through the durable outbox. WS-A must either make `outbox.game_id` nullable or provide a blessed system-game row. Until then, production insertion of a no-game direct job is rejected by the database constraint. Game-scoped traffic is unaffected.
+`outbox.game_id` is nullable by migration `20261215101000_outbox_nullable_game.sql`. This is deliberate: HELP/STOP/DELETE ME replies can be legally required before a game exists or after the game rows have been erased, and those replies still use the same durable outbox. Game-scoped traffic continues to carry a real game id.
 
 ## Required WS-C integration
 
