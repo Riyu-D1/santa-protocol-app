@@ -4,6 +4,7 @@ import { createViewerLinkPort } from "./conversation";
 
 describe("conversation production assembly", () => {
   it("mints WS-D viewer tokens and stores only their hash", async () => {
+    process.env.VIEWER_TOKEN_SALT = "test-viewer-secret";
     const port = createViewerLinkPort("https://santa.example.test/");
     const link = await port.create("game-1", "ABC234");
     expect(link).not.toBeNull();

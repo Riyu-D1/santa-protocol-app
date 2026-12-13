@@ -30,7 +30,7 @@ export default function HowItWorksPage() {
         <p>
           When everyone is in, the host texts <span className="font-mono">DRAW</span>. Each player gets one private
           message saying who they are buying for, the budget, and that person&apos;s wishlist. Nobody — not even the host —
-          ever sees the full list of pairs. Wishlist updates after the draw are forwarded quietly to exactly the right
+          sees the full list of pairs while the game is running. Wishlist updates after the draw are forwarded quietly to exactly the right
           person.
         </p>
       </LegalSection>
@@ -38,8 +38,7 @@ export default function HowItWorksPage() {
       <LegalSection heading="Useful things to text">
         <ul className="list-disc space-y-2 pl-5">
           <li><span className="font-mono">STATUS</span> — how your game is going.</li>
-          <li><span className="font-mono">WISHLIST</span> or <span className="font-mono">WISH</span> — add to your own list.</li>
-          <li><span className="font-mono">BOUGHT</span> — mark your gift as bought ✅.</li>
+          <li><span className="font-mono">WISH</span> — add to your own list; <span className="font-mono">WISHES</span> or <span className="font-mono">MY LIST</span> — read it back.</li>
           <li><span className="font-mono">LEAVE</span> — drop out before the draw.</li>
           <li><span className="font-mono">HELP</span> — what you can do right now.</li>
           <li><span className="font-mono">STOP</span> — opt out of all messages, always honoured.</li>

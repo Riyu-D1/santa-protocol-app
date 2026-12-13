@@ -54,12 +54,19 @@ export interface EngineExclusion {
   playerBId: string;
 }
 
+export interface EngineInboundMedia {
+  url: string;
+  mime: string;
+  kind: string;
+}
+
 export interface EngineInboundMessage {
   handle: string;
   text: string;
   providerMessageId?: string;
   chatRef?: string;
   receivedAt?: string;
+  media?: EngineInboundMedia[];
 }
 
 export interface DirectMessageRequest {
@@ -72,6 +79,8 @@ export interface DirectMessageRequest {
   idempotencyKey: string;
   /** Legally required final compliance confirmation; bypasses suppression once. */
   system?: boolean;
+  /** True only when this text answers an inbound text from the same recipient. */
+  replyingToRecipient?: boolean;
 }
 
 export interface BroadcastRequest {
@@ -80,7 +89,11 @@ export interface BroadcastRequest {
   text: string;
   idempotencyKey: string;
   groupRef?: string | null;
+  /** True only for the draw announcement, the lifecycle point where progressive native group creation is permitted. */
+  allowGroupCreate?: boolean;
   recipients?: Array<{ playerId: string; handle: string; name: string | null }>;
+  /** Group/broadcast texts are normally proactive, so false is the safe default. */
+  replyingToRecipient?: boolean;
 }
 
 export interface BroadcastResult {

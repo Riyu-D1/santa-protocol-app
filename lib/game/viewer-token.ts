@@ -13,12 +13,19 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
  * simply have no board access yet, which is the safe direction.
  */
 
-function salt(): string {
-  return process.env.VIEWER_TOKEN_SALT ?? process.env.HANDLE_HASH_SALT ?? "santa-protocol-viewer";
+function salt(): string | null {
+  const configured = process.env.VIEWER_TOKEN_SALT ?? process.env.HANDLE_HASH_SALT;
+  if (configured) return configured;
+  // The public fallback exists only for local tests. In production a missing
+  // secret must fail closed rather than make hashes reproducible from the
+  // open-source code.
+  return process.env.NODE_ENV === "production" ? null : "santa-protocol-viewer";
 }
 
 export function hashViewerToken(token: string): string {
-  return createHash("sha256").update(`${salt()}:${token}`).digest("hex");
+  const value = salt();
+  if (!value) throw new Error("VIEWER_TOKEN_SALT or HANDLE_HASH_SALT must be configured in production");
+  return createHash("sha256").update(`${value}:${token}`).digest("hex");
 }
 
 /** Random 128-bit token for a new game. The engine calls this when a game is created. */
@@ -39,8 +46,8 @@ export function verifyViewerToken(game: unknown, token: string | null | undefine
   if (!game || typeof game !== "object") return false;
   const stored = (game as { viewer_token_hash?: unknown }).viewer_token_hash;
   if (typeof stored !== "string" || stored.length !== 64) return false;
-  const presented = hashViewerToken(token);
   try {
+    const presented = hashViewerToken(token);
     return timingSafeEqual(Buffer.from(presented, "utf8"), Buffer.from(stored, "utf8"));
   } catch {
     return false;

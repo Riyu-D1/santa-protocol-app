@@ -1,24 +1,10 @@
 import { z } from "zod";
 
-export const gameStates = [
-  "DRAFT",
-  "OPEN",
-  "POLLING",
-  "LOCKED",
-  "DRAWN",
-  "INTERVIEWING",
-  "COLLECTING",
-  "READY",
-  "REVEALED",
-  "CLOSED",
-  "CANCELLED",
-  "EXPIRED",
-  "FINISHED"
-] as const;
+export const gameStates = ["OPEN", "DRAWN", "FINISHED", "CANCELLED"] as const;
 export const gameStateSchema = z.enum(gameStates);
 export type GameState = z.infer<typeof gameStateSchema>;
 
-export const playerStates = ["JOINED", "CONSENTED", "INTERVIEWED", "PAID", "REVEALED", "LEFT"] as const;
+export const playerStates = ["JOINED", "LEFT"] as const;
 export const playerStateSchema = z.enum(playerStates);
 export type PlayerState = z.infer<typeof playerStateSchema>;
 

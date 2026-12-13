@@ -13,7 +13,7 @@ import type {
   PlayerState,
   Poll
 } from "@/lib/types";
-import { isMockPayment } from "@/lib/agents/treasurer/view";
+import { isMockPayment } from "@/lib/game/payments";
 import { looksLikeContact } from "./mask";
 import { mockWorkshopEvents, toWorkshopEvent, type WorkshopEvent } from "./workshop";
 
@@ -22,7 +22,6 @@ export const ROSTER = [
   "matchmaker",
   "interviewer",
   "giftscout",
-  "treasurer",
   "guardian",
   "santa"
 ] as const satisfies readonly AgentName[];
@@ -171,11 +170,8 @@ export function playerLabel(player: Player | undefined, index = 0): string {
   return firstNameOnly(player.display_name, index);
 }
 
-/** Legacy pre-migration states that mean the game is finished. */
-const FINISHED_STATES = new Set(["FINISHED", "REVEALED", "CLOSED"]);
-
 function gameFinished(state: GameState): boolean {
-  return FINISHED_STATES.has(state);
+  return state === "FINISHED";
 }
 
 function showPairsEnabled(game: Game): boolean {
@@ -186,6 +182,10 @@ function showPairsEnabled(game: Game): boolean {
 
 function potPaymentsEnabled(): boolean {
   return process.env.FEATURE_POT_PAYMENTS === "true";
+}
+
+function budgetVotesEnabled(): boolean {
+  return process.env.FEATURE_BUDGET_VOTE === "true";
 }
 
 function clipReason(text: string): string {
@@ -257,7 +257,7 @@ export function toPublicView(records: LiveRecords): PublicLiveView {
       budgetMinor: records.game.budget_minor
     },
     players,
-    polls: records.polls.map((poll) => ({
+    polls: budgetVotesEnabled() ? records.polls.map((poll) => ({
       id: poll.id,
       purpose: poll.purpose,
       options: poll.options_json.map((option) => ({
@@ -267,7 +267,7 @@ export function toPublicView(records: LiveRecords): PublicLiveView {
       })),
       closesAt: poll.closes_at,
       resultOptionId: poll.result_option_id
-    })),
+    })) : [],
     feed,
     blocks,
     leaksBlocked: blocks.length,

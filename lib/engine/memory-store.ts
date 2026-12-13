@@ -68,9 +68,13 @@ export class InMemoryConversationStore implements ConversationStore {
     return clone(next);
   }
 
-  async performDraw(gameId: string, assignments: EngineAssignment[], drawnAt: string): Promise<EngineGame | null> {
+  async performDraw(gameId: string, assignments: EngineAssignment[], drawnAt: string, removePlayerIds: string[] = []): Promise<EngineGame | null> {
     const game = this.games.get(gameId);
     if (!game || game.state !== "OPEN" || !canTransition("OPEN", "DRAWN")) return null;
+    for (const playerId of removePlayerIds) {
+      const player = this.players.get(playerId);
+      if (player?.gameId === gameId) this.players.set(playerId, { ...player, state: "LEFT", leftAt: drawnAt });
+    }
     this.assignments.set(gameId, clone(assignments));
     const next = this.stamp({ ...game, state: "DRAWN", drawnAt, version: game.version + 1 });
     this.games.set(gameId, next);
@@ -209,7 +213,7 @@ export class InMemoryConversationStore implements ConversationStore {
 
   async deleteHandleData(handle: string): Promise<void> {
     for (const player of [...this.players.values()].filter((entry) => entry.handle === handle)) {
-      this.players.set(player.id, { ...player, handle: "deleted", dmChatId: null, name: "deleted" });
+      this.players.set(player.id, { ...player, handle: `deleted:${player.id}`, dmChatId: null, name: "deleted", state: "LEFT" });
       this.wishlists.delete(player.id);
     }
     this.pendingRoutes.delete(handle);

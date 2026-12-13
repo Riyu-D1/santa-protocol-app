@@ -43,6 +43,7 @@ describe("Messenger messaging adapter", () => {
       gameCode: "ABC234",
       text: "The names are drawn",
       idempotencyKey: "broadcast-1",
+      allowGroupCreate: true,
       recipients: [
         { playerId: "p1", handle: "+15550000001", name: "Ada" },
         { playerId: "p2", handle: "+15550000002", name: "Bea" }
@@ -56,6 +57,21 @@ describe("Messenger messaging adapter", () => {
     }));
     expect(messenger.broadcast).not.toHaveBeenCalled();
     expect(result?.groupRef).toBeNull();
+  });
+
+  it("does not create a native group for non-draw broadcasts", async () => {
+    const messenger = messengerDouble();
+    const provider = createFakeAdapter({ env: {}, groups: true });
+    const port = createMessengerMessagingPort(messenger, provider);
+    await port.broadcast({
+      gameId: "game-1",
+      gameCode: "ABC234",
+      text: "The host cancelled",
+      idempotencyKey: "broadcast-cancel",
+      recipients: [{ playerId: "p1", handle: "+15550000001", name: "Ada" }]
+    });
+    expect(messenger.createGroup).not.toHaveBeenCalled();
+    expect(messenger.broadcast).toHaveBeenCalled();
   });
 
   it("reuses groupRef through durable Messenger broadcast", async () => {

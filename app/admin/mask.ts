@@ -28,5 +28,7 @@ export function maskHandle(handle: string): string {
 export function maskDisplayName(name: string): string {
   const digits = name.replace(/\D/g, "");
   if (digits.length >= 8) return maskHandle(name.startsWith("+") ? `+${digits}` : name);
-  return name;
+  const trimmed = name.trim();
+  if (!trimmed) return "•••";
+  return `${trimmed.slice(0, 1)}•••`;
 }

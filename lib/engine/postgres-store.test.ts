@@ -118,3 +118,29 @@ describe("PostgresConversationStore over FakeDatabaseClient", () => {
     expect(await store.listWishlist(host.id)).toEqual([]);
   });
 });
+
+describe("engine_list_memberships RPC mapping", () => {
+  it("uses joined player/game rows when the database RPC is available", async () => {
+    class RpcClient extends FakeDatabaseClient {
+      override async rpc(fn: string, args: Record<string, unknown> = {}): Promise<unknown> {
+        expect(fn).toBe("engine_list_memberships");
+        const players = await this.selectMany("players", {
+          filters: [{ column: "handle_normalised", operator: "eq", value: args.p_handle_normalised as string }]
+        }) as Array<Record<string, unknown> & { game_id: string }>;
+        const output = [];
+        for (const player of players) {
+          const game = await this.selectById("games", player.game_id);
+          if (game) output.push({ player_row: player, game_row: game });
+        }
+        return output;
+      }
+    }
+    const client = new RpcClient();
+    const store = new PostgresConversationStore(client);
+    const game = await store.createGame(gameInput());
+    const host = await store.createPlayer(playerInput(game.id, "+15550000001", "Ada", true));
+    const memberships = await store.listMemberships("+15550000001");
+    expect(memberships).toHaveLength(1);
+    expect(memberships[0]).toMatchObject({ game: { id: game.id }, player: { id: host.id, isHost: true } });
+  });
+});

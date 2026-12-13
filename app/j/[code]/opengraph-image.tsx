@@ -27,7 +27,6 @@ export default async function InviteOpenGraphImage({
   let command = "JOIN SANTA";
   if (result.status === "found") {
     if (canJoinGame(result.game.state)) command = `JOIN ${result.game.code}`;
-    else if (result.game.state === "DRAFT") command = "GAME NOT OPEN";
     else command = "JOINING CLOSED";
   }
   const font = await readDotoFont();

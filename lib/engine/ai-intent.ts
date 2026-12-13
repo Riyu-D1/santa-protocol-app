@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { createAiClient } from "../ai";
 import type { AiIntentPort } from "./ports";
 import type { CommandIntent, ParsedCommand } from "./types";
 
@@ -50,16 +51,6 @@ export interface AiIntentPortOptions {
   timeoutMs?: number;
 }
 
-function readContent(content: unknown): string {
-  if (typeof content === "string") return content;
-  if (!Array.isArray(content)) return "";
-  return content.map((part) => {
-    if (typeof part === "string") return part;
-    if (part && typeof part === "object" && "text" in part && typeof part.text === "string") return part.text;
-    return "";
-  }).join("");
-}
-
 function extractJson(text: string): unknown {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
@@ -87,58 +78,38 @@ function systemPrompt(): string {
  * including its single retry.
  */
 export function createAiIntentPort(options: AiIntentPortOptions = {}): AiIntentPort | null {
-  const env = options.env ?? process.env;
-  const apiKey = env.AI_API_KEY;
-  const model = env.AI_MODEL;
-  if (!apiKey || !model) return null;
-  const baseUrl = (env.AI_BASE_URL ?? "https://api.openai.com/v1").replace(/\/$/, "");
-  const fetchImpl = options.fetchImpl ?? fetch;
+  const client = createAiClient({
+    env: options.env,
+    fetchImpl: options.fetchImpl,
+    timeoutMs: options.timeoutMs ?? 3_000
+  });
+  if (!client) return null;
   const timeoutMs = options.timeoutMs ?? 3_000;
 
   return {
     async classify(text: string): Promise<ParsedCommand | null> {
-      const deadline = Date.now() + timeoutMs;
-      for (let attempt = 0; attempt < 2; attempt += 1) {
-        const remaining = deadline - Date.now();
-        if (remaining <= 0) return null;
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), remaining);
-        try {
-          const response = await fetchImpl(`${baseUrl}/chat/completions`, {
-            method: "POST",
-            headers: {
-              "content-type": "application/json",
-              authorization: `Bearer ${apiKey}`
-            },
-            body: JSON.stringify({
-              model,
-              temperature: 0,
-              max_tokens: 120,
-              response_format: { type: "json_object" },
-              messages: [
-                { role: "system", content: systemPrompt() },
-                { role: "user", content: text.slice(0, 500) }
-              ]
-            }),
-            signal: controller.signal
-          });
-          if (!response.ok) return null;
-          const payload = await response.json() as { choices?: Array<{ message?: { content?: unknown } }> };
-          const parsed = responseSchema.safeParse(extractJson(readContent(payload.choices?.[0]?.message?.content)));
-          if (!parsed.success) continue;
-          return {
-            intent: parsed.data.intent as CommandIntent,
-            args: parsed.data.args ?? {},
-            confidence: "ai",
-            matchedText: text
-          };
-        } catch {
-          if (controller.signal.aborted) return null;
-        } finally {
-          clearTimeout(timer);
-        }
+      try {
+        const output = await client.chat({
+          maxTokens: 120,
+          timeoutMs,
+          costCapCents: 3,
+          json: true,
+          messages: [
+            { role: "system", content: systemPrompt() },
+            { role: "user", content: text.slice(0, 500) }
+          ]
+        });
+        const parsed = responseSchema.safeParse(extractJson(output));
+        if (!parsed.success) return null;
+        return {
+          intent: parsed.data.intent as CommandIntent,
+          args: parsed.data.args ?? {},
+          confidence: "ai",
+          matchedText: text
+        };
+      } catch {
+        return null;
       }
-      return null;
     }
   };
 }

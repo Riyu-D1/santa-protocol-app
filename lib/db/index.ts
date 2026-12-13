@@ -17,7 +17,6 @@ export { messages } from "./messages";
 export { outbox } from "./outbox";
 export { payments } from "./payments";
 export { players } from "./players";
-export { optOuts } from "./opt-outs";
 export { polls } from "./polls";
 export { scheduledTasks } from "./scheduled-tasks";
 export { sendWindows } from "./send-windows";

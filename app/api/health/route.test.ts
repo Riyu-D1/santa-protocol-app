@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { checkHealth } from "@/lib/health";
-import { MockMemoryDatabaseClient } from "@/lib/linq/testing/memory-db";
+import { MockMemoryDatabaseClient } from "@/lib/db/testing-memory";
 
 const originalRehearsal = process.env.LINQ_REHEARSAL;
 const originalLinqKey = process.env.LINQ_API_KEY;

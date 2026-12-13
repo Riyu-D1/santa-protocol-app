@@ -1,0 +1,19 @@
+{
+  "event_type": "message.received",
+  "data": {
+    "id": "linq-flow-03",
+    "chat": {
+      "id": "chat-02",
+      "is_group": false
+    },
+    "sender_handle": {
+      "handle": "+15550000002"
+    },
+    "parts": [
+      {
+        "type": "text",
+        "value": "JOIN FXTURE"
+      }
+    ]
+  }
+}

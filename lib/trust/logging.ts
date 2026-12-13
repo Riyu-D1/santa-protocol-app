@@ -1,3 +1,4 @@
+import { redactText } from "../security/redaction";
 import { maskHandle, normaliseHandle } from "./handles";
 
 const e164Pattern = /\+[1-9]\d{6,14}/g;
@@ -9,12 +10,9 @@ const emailPattern = /[\w.+-]+@[\w-]+\.[\w.]+/g;
  * funnel every log line that might contain user content must pass through.
  */
 export function redactLogText(text: string): string {
-  return text
-    .replace(emailPattern, (match) => maskHandle(match))
-    .replace(e164Pattern, (match) => maskHandle(match))
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 160);
+  // Log shape/length only. Preserving even a few words can preserve the
+  // sensitive part of a wish, a name or an AI-generated photo description.
+  return redactText(text);
 }
 
 /** Builds a log-safe object: primitive fields pass through, strings redacted. */

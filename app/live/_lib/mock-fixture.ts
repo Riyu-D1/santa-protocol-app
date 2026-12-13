@@ -44,7 +44,7 @@ function game(state: Game["state"]): Game {
     updated_at: LATER,
     // Demo games act as if the host already ran SHOW PAIRS, so the labelled
     // demo scene can show the full reveal.
-    ...(state === "REVEALED" || state === "CLOSED" ? { show_pairs: true } : {})
+    ...(state === "FINISHED" ? { show_pairs: true } : {})
   } as Game;
 }
 
@@ -55,7 +55,7 @@ const players: Player[] = [
     handle: "+447700900111",
     display_name: "Ada",
     dm_chat_id: null,
-    state: "PAID",
+    state: "JOINED",
     consented_at: AT,
     is_outside_user: false,
     joined_via: "sms_link",
@@ -73,7 +73,7 @@ const players: Player[] = [
     handle: "+447700900222",
     display_name: "Ben",
     dm_chat_id: null,
-    state: "INTERVIEWED",
+    state: "JOINED",
     consented_at: AT,
     is_outside_user: false,
     joined_via: "sms_link",
@@ -91,7 +91,7 @@ const players: Player[] = [
     handle: "+447700900333",
     display_name: "Chi",
     dm_chat_id: null,
-    state: "CONSENTED",
+    state: "JOINED",
     consented_at: AT,
     is_outside_user: false,
     joined_via: "manual",
@@ -253,7 +253,7 @@ export function mockRecords(moment: LiveMoment, referrals: PublicReferrals): Liv
   const revealed = moment === "reveal";
   const adaPaid = moment === "paid" || moment === "reveal" || moment === "board";
   return {
-    game: game(revealed ? "REVEALED" : "COLLECTING"),
+    game: game(revealed ? "FINISHED" : "DRAWN"),
     players,
     polls,
     messages,

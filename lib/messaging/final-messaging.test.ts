@@ -7,6 +7,7 @@ import { createLinqAdapter } from "./adapters/linq";
 import { createTwilioAdapter } from "./adapters/twilio";
 import { twilioSignature } from "./adapters/twilio-signature";
 import { inboundJobForEvent, runMessagingJobs } from "./jobs";
+import { createDatabaseMessengerGuardian } from "./guardian";
 import { createMessenger } from "./messenger";
 import { broadcast, createOutboxJob, enqueueGroupCreate, flushOutbox } from "./outbox";
 import { createFinalMessagingProvider, finalMessagingProviderName } from "./registry";
@@ -345,6 +346,32 @@ describe("durable messaging outbox", () => {
 
 
 describe("WS-A database-backed messaging store", () => {
+  it("fails closed when the opt-out lookup itself fails", async () => {
+    const db = new FakeDatabaseClient();
+    db.selectOneBy = async () => {
+      throw new Error("database unavailable");
+    };
+    const store = createDatabaseMessagingStore(db);
+    await expect(store.isOptedOut("+15550000001")).rejects.toThrow("database unavailable");
+  });
+
+
+  it("allows static no-game compliance text while blocking embedded foreign numbers", async () => {
+    const guardian = createDatabaseMessengerGuardian({ db: new FakeDatabaseClient() });
+    await expect(guardian({
+      targetType: "direct",
+      destination: "+15550000001",
+      text: "You've been opted out and won't get any more messages from Santa Protocol. Reply START any time to opt back in.",
+      recipientHandles: ["+15550000001"]
+    })).resolves.toMatchObject({ verdict: "allow" });
+    await expect(guardian({
+      targetType: "direct",
+      destination: "+15550000001",
+      text: "Call +15550000009 for help",
+      recipientHandles: ["+15550000001"]
+    })).resolves.toMatchObject({ verdict: "blocked" });
+  });
+
   it("maps the real WS-A outbox schema and refuses to re-claim future retries", async () => {
     const store = createDatabaseMessagingStore(new FakeDatabaseClient());
     const now = new Date("2026-12-12T12:00:00Z");
@@ -364,6 +391,22 @@ describe("WS-A database-backed messaging store", () => {
       status: "queued"
     });
 
+    const groupCreate = {
+      ...job,
+      id: "22222222-2222-4222-8222-222222222222",
+      idempotencyKey: "database-group-create-key",
+      targetType: "group_create" as const,
+      destination: "game:11111111-1111-1111-1111-111111111111",
+      recipientHandles: ["+15550000002"],
+      groupTitle: "Secret Santa"
+    };
+    expect(await store.insertOutbox(groupCreate)).toBe("inserted");
+    expect((await store.listDueOutbox(now, 10)).find((row) => row.id === groupCreate.id)).toMatchObject({
+      targetType: "group_create",
+      recipientHandles: ["+15550000002"],
+      groupTitle: "Secret Santa"
+    });
+
     const claimed = await store.claimOutbox(job.id, now);
     expect(claimed?.status).toBe("sending");
     const future = new Date("2026-12-12T12:05:00Z");
@@ -372,6 +415,7 @@ describe("WS-A database-backed messaging store", () => {
     expect((await store.claimOutbox(job.id, future))?.status).toBe("sending");
 
     await store.suppressOutbox(job.id, "recipient_opted_out");
+    await store.suppressOutbox(groupCreate.id, "test_done");
     expect((await store.listDueOutbox(future, 10))).toHaveLength(0);
   });
 

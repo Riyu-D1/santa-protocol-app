@@ -1,65 +1,32 @@
-import { z } from "zod";
-import type { EnvSource } from "../config";
-import { createNebiusClient, createOpenAIClient, toChatClient } from "./clients";
-import { completeValidated, schemaKeyHint } from "./complete";
-import { AiRequestError, assertServer } from "./errors";
-import { defaultAiLogger, type AiLogger } from "./log";
-import { knownSecrets } from "./mask";
-import type { ChatClient } from "./types";
-
-export interface StructuredRequest {
-  model: string;
-  prompt: string;
-  system?: string;
-  provider?: "openai" | "nebius";
-}
+import type { z } from "zod";
+import { createAiClient, type AiClient, type AiClientEnv, type AiLogger } from "./client";
 
 export interface StructuredOptions {
-  env?: EnvSource;
-  logger?: AiLogger;
-  client?: ChatClient;
+  env?: AiClientEnv;
+  client?: AiClient;
   fetchImpl?: typeof fetch;
+  logger?: AiLogger;
+  maxTokens?: number;
+  costCapCents?: number;
 }
 
+/** Validate one JSON-only structured completion against a zod schema. */
 export async function structured<T>(
   schema: z.ZodType<T>,
-  request: StructuredRequest,
+  request: { model?: string; prompt: string; system?: string },
   options: StructuredOptions = {}
 ): Promise<T> {
-  assertServer("structured");
-  const model = request.model.trim();
-  const prompt = request.prompt.trim();
-  if (!model) throw new AiRequestError("structured", "Model id is required");
-  if (!prompt) throw new AiRequestError("structured", "Prompt is required");
-
-  const env = options.env ?? process.env;
-  const logger = options.logger ?? defaultAiLogger;
-  const provider = request.provider ?? "openai";
-  let client = options.client;
-  let secrets = knownSecrets(env.NEBIUS_API_KEY, env.OPENAI_API_KEY);
-
-  if (!client) {
-    const openai = provider === "nebius" ? createNebiusClient(env, options.fetchImpl) : createOpenAIClient(env, options.fetchImpl);
-    secrets = knownSecrets(env.NEBIUS_API_KEY, env.OPENAI_API_KEY, openai.apiKey);
-    client = toChatClient(openai);
-  }
-
-  const system = [request.system?.trim(), "Return a single JSON object and no markdown.", schemaKeyHint(schema)]
-    .filter((part): part is string => Boolean(part))
-    .join("\n");
-
-  return completeValidated({
-    op: "structured",
-    client,
-    model,
-    logger,
-    secrets,
-    maxTokens: 800,
-    responseFormat: provider === "openai" ? { type: "json_object" } : undefined,
-    schema,
+  const client = options.client ?? createAiClient({ env: options.env, fetchImpl: options.fetchImpl, logger: options.logger });
+  if (!client) throw new Error("AI client is not configured");
+  const output = await client.chat({
+    model: request.model,
+    maxTokens: options.maxTokens ?? 800,
+    costCapCents: options.costCapCents,
+    json: true,
     messages: [
-      { role: "system", content: system },
-      { role: "user", content: prompt }
+      { role: "system", content: `${request.system ?? "Return only valid JSON."}\nReturn a single JSON object and no markdown.` },
+      { role: "user", content: request.prompt }
     ]
   });
+  return schema.parse(JSON.parse(output));
 }

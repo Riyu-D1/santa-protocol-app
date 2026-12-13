@@ -26,7 +26,7 @@ export function createConsoleAdapter(): MessagingProvider {
     async sendText(to, text) {
       console.log("[messaging:console]", {
         to: maskHandle(to),
-        text: process.env.NODE_ENV === "production" ? redactLogText(text) : text
+        text: redactLogText(text)
       });
       return { providerMessageId: `console-${randomUUID()}`, chatRef: normaliseHandle(to) };
     },

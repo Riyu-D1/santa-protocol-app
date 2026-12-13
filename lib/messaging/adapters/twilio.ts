@@ -25,6 +25,18 @@ const capabilities: MessagingCapabilities = {
   perDayLimit: Number.MAX_SAFE_INTEGER
 };
 
+
+function stickySender(primary: string, pool: string | undefined, gameId: string | undefined): string {
+  const values = [...new Set([primary, ...(pool ?? "").split(",").map((value) => value.trim()).filter(Boolean)])];
+  if (!gameId || values.length <= 1) return values[0];
+  let hash = 2166136261;
+  for (let index = 0; index < gameId.length; index += 1) {
+    hash ^= gameId.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return values[(hash >>> 0) % values.length];
+}
+
 function mediaKind(mime: string): string {
   if (mime.startsWith("image/")) return "image";
   if (mime.startsWith("video/")) return "video";
@@ -51,9 +63,10 @@ export function createTwilioAdapter(options: TwilioAdapterOptions = {}): Messagi
     capabilities,
     normaliseHandle,
 
-    async sendText(to, text, idempotencyKey) {
+    async sendText(to, text, idempotencyKey, sendOptions) {
       const { accountSid, authToken, from } = config();
-      const body = new URLSearchParams({ To: normaliseHandle(to), From: from, Body: text });
+      const sender = stickySender(from, env.TWILIO_FROM_NUMBERS, sendOptions?.gameId);
+      const body = new URLSearchParams({ To: normaliseHandle(to), From: sender, Body: text });
       const response = await fetchImpl(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(accountSid)}/Messages.json`, {
         method: "POST",
         signal: AbortSignal.timeout(10_000),

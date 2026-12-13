@@ -72,7 +72,7 @@ export const STATIONS: Record<WorkshopAgentId, Station> = {
   }
 };
 
-export const STATION_ORDER: WorkshopAgentId[] = ["santa", "interviewer", "giftscout", "matchmaker", "treasurer"];
+export const STATION_ORDER: WorkshopAgentId[] = ["santa", "interviewer", "giftscout", "matchmaker"];
 
 /** The Christmas tree. Bots route around a circle of TREE_RADIUS at this point. */
 export const TREE_POSITION: Vec3 = [-1.0, 0, -0.6];

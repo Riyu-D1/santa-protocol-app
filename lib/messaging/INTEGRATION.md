@@ -22,7 +22,7 @@ This branch implements the final messaging boundary against the WS-A schema now 
 
 Register a conversation-engine `processInbound` implementation with `runMessagingJobs`. The default is a compatibility bridge that replays only legacy Linq raw payloads through the old processor; it is not the final engine and deliberately errors for other providers. The engine should consume `InboundEvent` values from `lib/messaging/types.ts` directly and emit game messages only through `createMessenger(...).dm/broadcast`.
 
-`createMessenger` runs the Guardian before durable enqueue by default through `createDatabaseMessengerGuardian`: game/player/assignment/wish context is loaded through WS-A helpers, missing context fails closed, rewritten text is what enters the outbox, and decisions are recorded in `guardian_events`. Tests may inject a deterministic Guardian override, but production WS-C code must not bypass `createMessenger` or call providers directly. Legacy outbound traffic remains separately Guardian-checked in `lib/linq/outbound` until WS-C replaces it.
+`createMessenger` runs the Guardian before durable enqueue by default through `createDatabaseMessengerGuardian`: game/player/assignment/wish context is loaded through WS-A helpers, missing context fails closed, rewritten text is what enters the outbox, and decisions are recorded in `guardian_events`. Tests may inject a deterministic Guardian override, but production WS-C code must not bypass `createMessenger` or call providers directly. All production outbound traffic uses this final messaging path.
 
 `MessagingStore.insertScheduledTask` is the scheduler write API for nudges, auto-finish and other future game work. Register task kinds with `createScheduledTaskHandler`; unknown kinds fail safely instead of being silently dropped.
 
@@ -36,4 +36,4 @@ Register a conversation-engine `processInbound` implementation with `runMessagin
 - `/api/jobs/run` ensures one `retention.sweep` scheduled task per UTC day and its handler invokes the privacy migration's `privacy_retention_sweep` through `runRetentionSweep()`.
 - Twilio responses use empty TwiML. Twilio signature validation uses the exact request URL; if a proxy rewrites it, set `TWILIO_WEBHOOK_URL` to the public URL configured in Twilio.
 - Linq `sendText` expects an existing Linq chat reference because Linq does not provide handle-directed sends for an already established direct chat in the ported client. WS-C should persist provider chat references when onboarding inbound players and pass both the chat reference (`to`) and canonical person handle (`recipientHandle`) when enqueueing a DM through a chat reference, so opt-out and per-recipient rate limits apply to the person rather than the chat id.
-- `lib/linq/track.ts` and its external merryshipmas call are removed upstream/in this branch lineage. No replacement tracking exists.
+- External tracking was removed. No replacement tracking exists.

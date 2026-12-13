@@ -27,6 +27,18 @@ const capabilities: MessagingCapabilities = {
   perDayLimit: 7000
 };
 
+
+function stickySender(primary: string | undefined, pool: string | undefined, gameId: string): string {
+  const values = [...new Set([primary?.trim(), ...(pool ?? "").split(",").map((value) => value.trim())].filter((value): value is string => Boolean(value)))]
+  if (values.length === 0) throw new Error("Missing required environment variable: LINQ_FROM_NUMBER");
+  let hash = 2166136261;
+  for (let index = 0; index < gameId.length; index += 1) {
+    hash ^= gameId.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return values[(hash >>> 0) % values.length];
+}
+
 export function createLinqAdapter(options: LinqAdapterOptions = {}): MessagingProvider {
   const env = options.env ?? process.env;
   const fetchImpl = options.fetchImpl ?? fetch;
@@ -50,8 +62,7 @@ export function createLinqAdapter(options: LinqAdapterOptions = {}): MessagingPr
     },
 
     async createGroup(input: CreateGroupInput) {
-      const from = env.LINQ_FROM_NUMBER?.trim();
-      if (!from) throw new Error("Missing required environment variable: LINQ_FROM_NUMBER");
+      const from = stickySender(env.LINQ_FROM_NUMBER, env.LINQ_FROM_NUMBERS, input.gameId);
       if (input.recipients.length + 1 > capabilities.maxGroupSize) throw new Error(`Linq group exceeds maxGroupSize ${capabilities.maxGroupSize}`);
       const result = await linq().createChat({
         from,

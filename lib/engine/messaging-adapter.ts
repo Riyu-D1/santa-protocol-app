@@ -29,7 +29,7 @@ export function createMessengerMessagingPort(
         recipientPlayerId: message.playerId ?? undefined,
         text: message.text,
         idempotencyKey: message.idempotencyKey,
-        replyingToRecipient: true,
+        replyingToRecipient: message.replyingToRecipient ?? true,
         system: message.system,
         agent: "conductor"
       });
@@ -47,7 +47,7 @@ export function createMessengerMessagingPort(
         (maxGroupSize === 0 || recipients.length + 1 <= maxGroupSize)
       );
 
-      if (!message.groupRef && canUseNativeGroup) {
+      if (!message.groupRef && message.allowGroupCreate === true && canUseNativeGroup) {
         const queued = await messenger.createGroup({
           gameId: message.gameId,
           title: `Secret Santa ${message.gameCode ?? ""}`.trim(),
@@ -65,7 +65,7 @@ export function createMessengerMessagingPort(
         recipients,
         text: message.text,
         idempotencyKey: message.idempotencyKey,
-        replyingToRecipient: true,
+        replyingToRecipient: message.replyingToRecipient ?? false,
         agent: "conductor"
       });
       return { groupRef: message.groupRef ?? null };

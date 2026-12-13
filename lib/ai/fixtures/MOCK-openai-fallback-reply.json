@@ -1,9 +1,0 @@
-{
-  "label": "MOCK",
-  "model": "MOCK/openai-fallback",
-  "usage": {
-    "prompt_tokens": 18,
-    "completion_tokens": 6
-  },
-  "content": "You're in. I'll keep this short."
-}

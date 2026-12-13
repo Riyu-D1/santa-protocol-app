@@ -112,8 +112,9 @@ export async function readLive(
   const found = await findGame(key);
   if (found.game) {
     // Viewer-token gate: unknown code and wrong token are the same 404, so the
-    // board never confirms a code exists. Demo-labelled games stay public.
-    if (!found.game.is_demo && !verifyViewerToken(found.game, viewerToken)) {
+    // board never confirms a code exists. Even admin-created demo games need
+    // their own viewer token; only the static MOCK fixture is public.
+    if (!verifyViewerToken(found.game, viewerToken)) {
       return { ok: false, status: 404, error: "not_found" };
     }
     try {

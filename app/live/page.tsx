@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LegalLinks } from "@/components/legal-links";
 import { CodeForm } from "./_components/CodeForm";
 import styles from "./live.module.css";
 
@@ -33,6 +34,7 @@ export default function LiveIndexPage() {
           </div>
         </section>
       </div>
+      <LegalLinks className="mt-8" />
     </main>
   );
 }

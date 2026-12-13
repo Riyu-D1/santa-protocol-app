@@ -1,37 +1,65 @@
 # Decisions
 
-- Final user prompt dated 2026-12-12 supersedes the earlier public brief where they conflict. In particular, topic branches may be merged into `public-v1` by Devin, while `main` remains untouched and unmerged.
+## Product and lifecycle
+
+- The final user prompt dated 2026-12-12 supersedes the earlier public brief where they conflict. Topic branches may be merged into `public-v1` by Devin, while `main` remains untouched and unmerged.
 - The simplified `OPEN -> DRAWN -> FINISHED` lifecycle is authoritative. The old budget-poll/payment/reveal chain is experimental and off by default.
-- Payments are not part of the default product because the operator should not hold participant money and the core game must complete on plain SMS.
-- Real groups/polls are progressive enhancements only; fan-out direct texts are the canonical portable behaviour.
-- The custom Postgres-backed job model is preferred over a long-running worker dependency because the deployment target is Vercel serverless plus Supabase. Cron remains a sweep backstop.
-- Viewer tokens are random secrets shown only in private host messages and stored hashed.
-- Existing child PRs #37-#40 were integrated into `public-v1` as a baseline; final integration must satisfy the stricter final prompt rather than preserving their older lifecycle assumptions.
-- Topic branches use `public-v1-ws-*` rather than `public-v1/ws-*` because Git cannot store both `refs/heads/public-v1` and nested refs below it. This is the smallest mechanical deviation from the prompt and preserves the required short-lived topic-branch model.
+- Payments are not part of the default product because the operator should not hold participant money and the core game must complete on plain SMS. `FEATURE_POT_PAYMENTS` and `FEATURE_BUDGET_VOTE` remain off; legacy rows may exist for migration compatibility but no default payment flow sends cards or blocks a draw.
+- Real groups/polls are progressive enhancements only. Fan-out direct texts are the canonical portable behaviour, and native group creation failure must not fail a draw.
+- `STOP` is compliance suppression, distinct from `LEAVE`. It does not immediately remove membership because `START` before the draw should restore participation. A player still opted out at draw time cannot receive assignments and is marked `LEFT` before assignments are made. The rejected alternative — immediate `LEAVE` on STOP — would make ordinary carrier opt-out/re-enable flow destructive to membership.
+- Host pair visibility after finish is explicit opt-in through `SHOW PAIRS`; default hidden remains the safer privacy posture.
 
-## WS-D (web and design) decisions
+## Data and concurrency
 
-- **Branch named `public-v1-ws-d-web` instead of `public-v1/ws-d-web`**: git cannot store both `refs/heads/public-v1` and `refs/heads/public-v1/ws-d-web` (directory/file conflict on the remote). Verified by a rejected push; the dash form keeps the lineage obvious.
-- **sms links use `sms:+number?&body=...`** exactly as the final prompt specifies: Android parses the query after `?`, iOS reads `&body=` — either way the body survives. A visible "copy the number and text JOIN" fallback backs it up on both `/` and `/j/<CODE>`.
-- **Viewer tokens fail closed until WS-A's migration lands**: `verifyViewerToken` reads `viewer_token_hash` off the game row; rows without the column (all pre-migration games) simply have no board access. The mint/hash helpers in `app/live/_lib/viewer-token.ts` are the interface the engine should use when creating games.
-- **Live board feed carries fixed category labels only** ("Message relayed", "Step completed"), never `body_redacted` or run output summaries — masking was judged insufficient because AI photo descriptions can ride in `output_summary`. The Elf Workshop beats still come from real `agent_events` rows whose summaries are already template-safe (`isPublicWorkshopSummary` drops pair/phone leaks).
-- **Pairs require both FINISHED and the host `show_pairs` toggle**; legacy `REVEALED`/`CLOSED` states count as finished for pre-migration rows.
-- **Payments hidden unless `FEATURE_POT_PAYMENTS=true`** — the pot is experimental per the spec.
-- **`/dashboard` now requires the admin session** rather than being deleted: it is an operator aggregate of every game, and deleting it would remove a tool the operator panel builds on. `/api/join-info` never returns open game codes any more; the referral lookup only resolves codes the caller already knows.
-- **Admin unlock rate limit is in-memory** (5 attempts / 15 min per IP per serverless instance). Not global, but every instance an attacker touches still walls them, and the comparison is constant-time. A shared store can replace it when one exists in `lib/db`.
-- **Console is the implicit provider only outside production**. A missing `MESSAGING_PROVIDER` in production is a configuration error, not a silent no-op sender; local development still works without vendor credentials.
-- **`outbox.game_id` is nullable**. Compliance replies can be legally required before a game exists or after erasure, and inventing a system game would pollute counts and lifecycle logic. The down migration intentionally refuses to restore NOT NULL while null rows exist rather than silently deleting compliance evidence.
-- **CSP uses a per-request script nonce in Next.js 16 `proxy.ts`**. `script-src` is `self` + nonce + `strict-dynamic` (with `unsafe-eval` only in development); `style-src` keeps `unsafe-inline` because React/Next inline style attributes cannot be nonce-bound and the final spec explicitly allows required inline styles. Routes are dynamically rendered so static HTML never carries a stale nonce.
-- **Admin keeps demo controls** because they are `DEMO_MODE`-gated and operator-only; game codes were removed from every listing per the spec.
-- **Referral marketing surfaces removed**: landing `?ref=` rendering is behind `LANDING_REFERRAL` (default off), live-board referral counts are never populated, admin referral panel shows counts only without game codes.
-- **`@luxorai/sandbox` has already been removed from package.json**; the remaining Luxor references are legacy core modules/tests owned by the conversation-engine cleanup. The public surfaces (`/luxor`, `/api/luxor`, demo components) are deleted.
+- The custom Postgres-backed job model is preferred over a long-running worker dependency because the deployment target is Vercel serverless plus Supabase. Cron remains a sweep backstop while accepted webhooks run a small asynchronous batch.
+- Viewer tokens are random 128-bit secrets shown only in private host messages and stored hashed.
+- `outbox.game_id` is nullable. Compliance replies can be legally required before a game exists or after erasure, and inventing a system game would pollute counts and lifecycle logic. The down migration intentionally refuses to restore NOT NULL while null rows exist rather than silently deleting compliance evidence.
+- Production membership lookup uses the joined `engine_list_memberships` RPC when migrated. Portable fallback queries remain for rolling deploys and the fake database. The rejected alternative — requiring the new RPC immediately — would make old application instances fail during rolling deploys.
+- Draw/reopen critical sections use `engine_perform_draw`/`engine_reopen_draw` RPC transactions when available. Portable fallback uses optimistic conditional updates and `games.version`.
+- Retention deletes webhook, inbound-job and outbox rows older than 30 days, including non-terminal outbox rows. A message still undelivered after 30 days is no longer a legitimate game/compliance send, and retaining its recipient/text is worse than dropping it. Thirty days after finish/cancel, terminal games also lose wishes, messages, assignments, exclusions, operational agent events, duplicated host handles, provider chat references and viewer-token hashes while keeping only anonymous aggregate game rows.
+- Database player states are canonicalised to `JOINED`/`LEFT`; the engine port boundary still uses `ACTIVE`/`LEFT` because active membership semantics predate the tightened schema and the store owns the mapping.
 
-### WS-D remaining decisions (continued)
-- The `/live` index form now accepts the full board link (`/live/<CODE>?k=<token>`) or `CODE token`; bare codes only work for demo games, since real boards are token-gated.
-- The Elf Workshop phase mapping (`PHASE_BY_STATE`) is keyed loosely (`Partial<Record<GameState | "FINISHED", ...>>` with a Lobby fallback) so both the legacy lifecycle and the incoming OPEN -> DRAWN -> FINISHED states map sensibly without a migration-time type break.
-- Playwright screenshots are saved under `tests/e2e/.output/screenshots/` (gitignored per the final spec); the older `tests/e2e/screenshots/` directory was removed from the tree and ignored.
-- **Known gaps vs the final spec**, documented rather than silently dropped:
-  - Admin "failed jobs with retry": the operator panel shows queue depths (outbox/inbound_jobs/scheduled_tasks counts) but there is no retry button — the underlying job tables/queues are WS-A/B-owned and their retry semantics are not defined yet, so building a retry control against a guessed schema was judged worse than flagging it. Follow-up once core lands.
-  - Admin "retention controls" (purge/delete-me sweeps) are not implemented in the UI for the same reason — deletion semantics live in the db layer owned by another stream.
-  - The demo fixture's beats still include payment beats in the labelled DEMO scene; they are presentation-only, no payment UI or real payment data is exposed, and payments remain flag-gated off in real games.
-- **Pre-launch migration filename correction**: `20261213000000_trust_safety.sql` was renamed to `20261213001000_trust_safety.sql` because Supabase migration versions must be unique. No migration content changed and no database has applied it; editing already-applied production migrations remains forbidden. The alternative of keeping duplicate versions was rejected because it can break `supabase migration up` during the human launch step.
+## Web and operations
+
+- Topic branches used `public-v1-ws-*` rather than `public-v1/ws-*` because Git cannot store both `refs/heads/public-v1` and nested refs below it. This is the smallest mechanical deviation from the prompt and preserves the required short-lived topic-branch model.
+- `sms:` links use `sms:+number?&body=...` because Android parses the query after `?` while iOS reads `&body=`. A visible copy fallback backs it up.
+- Live-board feed entries carry fixed category labels only, never raw message bodies or AI output summaries. Elf Workshop instrumentation stores fixed-category events and counts in `agent_events`; it never stores handles, DM text, pair data or AI descriptions.
+- `/dashboard` requires the admin session rather than being deleted because it is an operator aggregate. `/api/join-info` never returns strangers' open game codes.
+- Admin unlock rate limiting is durable in `send_windows` (5 attempts / 15 min per hashed IP bucket), so serverless instances share the limit. If the database is unavailable the endpoint falls back to a per-instance memory limiter rather than failing open.
+- Console is not an implicit production provider. Missing/unsupported `MESSAGING_PROVIDER` in production is a configuration error rather than a silent no-op sender.
+- CSP uses a per-request script nonce in Next.js 16 `proxy.ts`. `script-src` is `self` + nonce + `strict-dynamic` (with `unsafe-eval` only in development); `style-src` keeps `unsafe-inline` because React/Next inline style attributes cannot be nonce-bound and the final spec explicitly allows required inline styles. Routes depending on the nonce are dynamically rendered so static HTML never carries a stale nonce.
+- Admin keeps demo controls only behind `DEMO_MODE` and operator authentication; game codes are not exposed in listings. Operator controls include failed-job retry and manual retention sweep.
+- Referral marketing is removed by default. Landing `?ref=` rendering is behind `LANDING_REFERRAL` (default off) and no automatic post-game referral texts exist.
+
+## AI and media
+
+- AI is optional and vendor-neutral. Internal cost-cap planning rates are conservative budgeting inputs, not claims about any vendor's prices, and operators can override them by environment variables.
+- Media understanding is a progressive enhancement. A body-less photo/voice note becomes a wish only after vision/transcription succeeds; otherwise the sender receives a polite typed-text fallback. Body text always wins over media.
+- AI intent classification is secondary to deterministic parsing and is constrained to fixed intents/arguments. No AI is required for the rehearsal or core game.
+
+## Verification and repository hygiene
+
+- Existing child PRs #37–#40 were integrated into `public-v1` as a baseline; final integration satisfies the stricter final prompt rather than preserving their older lifecycle assumptions.
+- The reference quality harness was rewired to the production path (`FakeDatabaseClient` + `PostgresConversationStore` + real engine + real webhook/job/outbox path + fake provider). Compressed-time pump loops disable artificial stale-claim recovery while the underlying conditional-claim tests still exercise parallel runners.
+- The compressed-time rehearsal uses fixed fake numbers only and no AI key. Its transcript is deterministic and lives in `docs/REHEARSAL.md`.
+- `canvas-confetti` was removed with the reveal theatrics. `motion` remains because the existing GuardianStrip UI uses `motion/react`. `@luxorai/sandbox` and the Luxor public surfaces were removed.
+
+## Final hardening decisions
+
+- Operational redaction is content-free (`[redacted N chars]`). Preserving leading/trailing fragments can preserve exactly the sensitive part of a wish, name, handle or AI photo description; length is enough for operational debugging.
+- Static `/live/MOCK` is the only public demo board. Database-backed demo games still require their own viewer token, because otherwise an operator-created real row would become public by accident.
+- Public landing counts exclude `is_demo` games and non-outside/test players. Otherwise the product would market rehearsal traffic as real usage, violating the no-invented-metrics rule.
+- Viewer links use a keyed 128-bit pseudorandom token derived from the unique game id and are stored only hashed. Derivation rather than one-shot randomness lets a redelivered/crashed onboarding worker reconstruct the same link without persisting the raw token; uniqueness still comes from the random game UUID plus the server secret.
+- Still-opted-out players are removed in the same database transaction as a valid draw (`engine_perform_draw_v2`). Doing it before or after the draw in separate writes would leave unsafe half states after a crash.
+- Broadcasts, assignments, forwarded receiver updates and scheduled nudges count as proactive recipient traffic for the 20/hour recipient cap. Direct answers to the sender's own inbound text may use the reply exception.
+- Optional sender pools are sticky by game id. Linq uses the pool when creating native groups; Twilio uses it for direct fan-out. Unsupported pool knobs were removed rather than documented as working.
+- Inbound media is fetched only from HTTPS Twilio hosts, the configured Linq API host, or explicit `AI_MEDIA_ALLOWED_HOSTS`; redirects are followed manually and revalidated. Without AI/media understanding, no media fetch is attempted. Bodyless media from a sender with no active game never invokes AI.
+- Optional wishlist structuring compresses messy wishes after deterministic capture rules run. AI failure or malformed output always falls back to the deterministic wish text.
+- Legacy `handleTrustKeyword` and `purgeExpiredPersonalData` implementations were removed because they encoded pre-final semantics (STOP immediately leaving games, a different retention schedule) and had no production callers. The conversation engine and canonical SQL retention sweep are the only production paths.
+
+- STOP writes the durable opt-out before enqueueing the legally required final confirmation. A crash after confirmation but before suppression would otherwise permit further proactive sends.
+- Recipient-rate-limit buckets use the same salted handle hash as opt-outs. Unsalted phone hashes are brute-forceable operational personal data.
+- No-game HELP/STOP/START/DELETE ME replies pass a conservative system-text Guardian gate rather than the game-context gate. This keeps carrier-required replies deliverable while still blocking links or foreign phone-shaped numbers; game-scoped messages continue to use full pair/wishlist screening.
+- The Treasurer character/till is not part of the default workshop cast. Budget confirmation is core game metadata and is attributed to Santa/conductor; payment/pot rows remain experimental data behind flags. This removes the money-handling theatrics without removing the core host BUDGET command.
+- Complete player rosters may be sent in direct messages because every participant is entitled to the PLAYERS/WHO roster and a complete roster does not identify a pair. Pair reveal wording and wishlist ownership rules still apply.
+- Supabase service-role RPC execute grants are explicit and conditional. Revoking PUBLIC/anon/authenticated is not sufficient because the server-side PostgREST role still needs its own EXECUTE grant.

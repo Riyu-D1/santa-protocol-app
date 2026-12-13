@@ -20,7 +20,7 @@ function applyDefaults(table: string, row: RowData): RowData {
   withIds.updated_at ??= now;
 
   if (table === "games") {
-    withIds.state ??= "DRAFT";
+    withIds.state ??= "OPEN";
     withIds.budget_minor ??= 0;
     withIds.currency ??= "usd";
     withIds.rules_json ??= {};
@@ -168,7 +168,7 @@ describe("[MOCK] database helpers", () => {
     expect(game.ref_code).toBeTruthy();
     expect((await games.getById(game.id, client))?.code).toBe("MOCK");
     expect((await players.getByGameAndHandle(game.id, player.handle, client))?.id).toBe(player.id);
-    expect((await games.listByState("DRAFT", client)).map((row) => row.id)).toContain(referred.id);
+    expect((await games.listByState("OPEN", client)).map((row) => row.id)).toContain(referred.id);
     expect((await games.listReferred(client)).map((row) => row.id)).toEqual([referred.id]);
   });
 

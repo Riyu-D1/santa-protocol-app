@@ -182,13 +182,19 @@ export class PostgresConversationStore implements ConversationStore {
   }
 
   async updateGame(gameId: string, patch: Partial<EngineGame>): Promise<EngineGame | null> {
-    const current = await this.getGame(gameId);
-    if (!current) return null;
-    const changed = await this.updateWhere("games", gamePatch(patch, current.version + 1), [
-      { column: "id", operator: "eq", value: gameId },
-      { column: "version", operator: "eq", value: current.version }
-    ]);
-    return changed === 1 ? this.getGame(gameId) : null;
+    // Optimistic concurrency with a short retry budget: two serverless workers
+    // may read the same version before either writes. Retrying the patch is
+    // safe because game patches here are absolute values, not increments.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const current = await this.getGame(gameId);
+      if (!current) return null;
+      const changed = await this.updateWhere("games", gamePatch(patch, current.version + 1), [
+        { column: "id", operator: "eq", value: gameId },
+        { column: "version", operator: "eq", value: current.version }
+      ]);
+      if (changed === 1) return this.getGame(gameId);
+    }
+    return null;
   }
 
   async transitionGame(
@@ -197,27 +203,31 @@ export class PostgresConversationStore implements ConversationStore {
     next: EngineGameState,
     patch: Partial<EngineGame> = {}
   ): Promise<EngineGame | null> {
-    const current = await this.getGame(gameId);
-    if (!current) return null;
-    const changed = await this.updateWhere("games", gamePatch({ ...patch, state: next }, current.version + 1), [
-      { column: "id", operator: "eq", value: gameId },
-      { column: "state", operator: "eq", value: expected },
-      { column: "version", operator: "eq", value: current.version }
-    ]);
-    return changed === 1 ? this.getGame(gameId) : null;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const current = await this.getGame(gameId);
+      if (!current || current.state !== expected) return null;
+      const changed = await this.updateWhere("games", gamePatch({ ...patch, state: next }, current.version + 1), [
+        { column: "id", operator: "eq", value: gameId },
+        { column: "state", operator: "eq", value: expected },
+        { column: "version", operator: "eq", value: current.version }
+      ]);
+      if (changed === 1) return this.getGame(gameId);
+    }
+    return null;
   }
 
-  async performDraw(gameId: string, assignments: EngineAssignment[], drawnAt: string): Promise<EngineGame | null> {
+  async performDraw(gameId: string, assignments: EngineAssignment[], drawnAt: string, removePlayerIds: string[] = []): Promise<EngineGame | null> {
     if (this.db.rpc) {
       try {
-        const result = await this.db.rpc("engine_perform_draw", {
+        const result = await this.db.rpc("engine_perform_draw_v2", {
           p_game_id: gameId,
           p_assignments: assignments.map((assignment) => ({
             giver_id: assignment.giverId,
             receiver_id: assignment.receiverId,
             seed: assignment.seed
           })),
-          p_drawn_at: drawnAt
+          p_drawn_at: drawnAt,
+          p_removed_player_ids: removePlayerIds
         });
         const row = rpcRow(result);
         return row ? mapGame(row) : null;
@@ -234,6 +244,9 @@ export class PostgresConversationStore implements ConversationStore {
       { column: "version", operator: "eq", value: current.version }
     ]);
     if (changed !== 1) return null;
+    for (const playerId of removePlayerIds) {
+      await this.db.updateById("players", playerId, { state: "LEFT", left_at: drawnAt });
+    }
     await this.db.insertMany("assignments", assignments.map((assignment) => ({
       game_id: gameId,
       giver_id: assignment.giverId,
@@ -330,8 +343,27 @@ export class PostgresConversationStore implements ConversationStore {
   }
 
   async listMemberships(handle: string): Promise<Array<{ game: EngineGame; player: EnginePlayer }>> {
+    const normalised = normaliseHandle(handle);
+    if (this.db.rpc) {
+      try {
+        const rows = await this.db.rpc("engine_list_memberships", { p_handle_normalised: normalised });
+        if (Array.isArray(rows)) {
+          return rows.flatMap((row) => {
+            if (typeof row !== "object" || row === null) return [];
+            const pair = row as { player_row?: unknown; game_row?: unknown };
+            const game = mapGame(pair.game_row);
+            return [{ game, player: mapPlayer(pair.player_row, game) }];
+          });
+        }
+      } catch {
+        // Fake/test clients and older databases during a rolling deploy may not
+        // execute the join RPC. Preserve correctness with the portable fallback;
+        // migrated production databases use the single joined query above.
+      }
+    }
+
     const rows = await this.db.selectMany("players", {
-      filters: [{ column: "handle_normalised", operator: "eq", value: normaliseHandle(handle) }]
+      filters: [{ column: "handle_normalised", operator: "eq", value: normalised }]
     });
     const output: Array<{ game: EngineGame; player: EnginePlayer }> = [];
     for (const row of rows) {
@@ -515,24 +547,40 @@ export class PostgresConversationStore implements ConversationStore {
       }
     }
 
-    const players = await this.db.selectMany("players", {
-      filters: [{ column: "handle_normalised", operator: "eq", value: normalised }]
+    const byNormalised = await this.db.selectMany("players", {
+      filters: [{ column: "handle_normalised", operator: "eq", value: normalised }],
+      limit: 500
     });
-    for (const row of asRows(players)) {
+    const byHandle = await this.db.selectMany("players", {
+      filters: [{ column: "handle", operator: "eq", value: normalised }],
+      limit: 500
+    });
+    const players = [...new Map([...asRows(byNormalised), ...asRows(byHandle)].map((row) => [String(row.id), row])).values()];
+    for (const row of players) {
       const playerId = String(row.id);
       await this.db.updateById("players", playerId, {
         handle: `deleted:${playerId}`,
         handle_normalised: null,
         display_name: "deleted",
         dm_chat_id: null,
+        handle_hash: null,
+        handle_last4: null,
         state: "LEFT"
       });
       await this.clearWishlist(playerId);
-      await this.deleteWhere("assignments", [
-        { column: "giver_id", operator: "eq", value: playerId }
+      await this.deleteWhere("messages", [
+        { column: "player_id", operator: "eq", value: playerId }
       ]);
-      await this.deleteWhere("assignments", [
+      for (const column of ["giver_id", "receiver_id", "player_a", "player_b"]) {
+        await this.deleteWhere(column.startsWith("player_") ? "exclusions" : "assignments", [
+          { column, operator: "eq", value: playerId }
+        ]);
+      }
+      await this.db.updateWhere?.("gift_ideas", { title: "[deleted]", why: "[deleted]", url: null }, [
         { column: "receiver_id", operator: "eq", value: playerId }
+      ]);
+      await this.db.updateWhere?.("gift_ideas", { title: "[deleted]", why: "[deleted]", url: null }, [
+        { column: "giver_id", operator: "eq", value: playerId }
       ]);
     }
     await this.clearPendingRoute(normalised);

@@ -47,29 +47,7 @@ export function DemoControls({
                 {game.name} · {game.state}
               </p>
             </div>
-            <div className={styles.buttonRow}>
-              <form action="/admin/session" method="post">
-                <input type="hidden" name="intent" value="advance" />
-                <input type="hidden" name="gameId" value={game.id} />
-                <button className={`${styles.control} ${styles.button}`} type="submit" disabled={!demoMode}>
-                  Advance demo state
-                </button>
-              </form>
-              <form action="/admin/session" method="post">
-                <input type="hidden" name="intent" value="leak" />
-                <input type="hidden" name="gameId" value={game.id} />
-                <button className={`${styles.control} ${styles.button}`} type="submit" disabled={!demoMode}>
-                  Trigger demo leak
-                </button>
-              </form>
-              <form action="/admin/session" method="post">
-                <input type="hidden" name="intent" value="pay" />
-                <input type="hidden" name="gameId" value={game.id} />
-                <button className={`${styles.control} ${styles.button}`} type="submit" disabled={!demoMode}>
-                  Mark demo payments paid <span className={styles.tag}>MOCK</span>
-                </button>
-              </form>
-            </div>
+
           </article>
         ))}
       </div>

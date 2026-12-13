@@ -57,6 +57,18 @@ function levenshtein(first: string, second: string): number {
   return rows[first.length][second.length];
 }
 
+function adjacentTransposition(first: string, second: string): boolean {
+  if (first.length !== second.length) return false;
+  const differences: number[] = [];
+  for (let index = 0; index < first.length; index += 1) {
+    if (first[index] !== second[index]) differences.push(index);
+  }
+  return differences.length === 2
+    && differences[1] === differences[0] + 1
+    && first[differences[0]] === second[differences[1]]
+    && first[differences[1]] === second[differences[0]];
+}
+
 function parseMoney(text: string): { amountMinor: number; currency?: string } | null {
   const parsed = parseBudgetMinor(text);
   if (!parsed || parsed.amountMinor > 10_000_000) return null;
@@ -79,8 +91,12 @@ function fuzzySynonym(normalised: string): { intent: keyof typeof COMMAND_SYNONY
   let best: { intent: keyof typeof COMMAND_SYNONYMS; matchedText: string; distance: number } | null = null;
   for (const [intent, phrases] of Object.entries(COMMAND_SYNONYMS)) {
     for (const phrase of phrases as readonly string[]) {
-      const distance = levenshtein(normalised, phrase);
-      const allowance = phrase.length <= 4 ? 1 : phrase.length <= 10 ? 2 : 3;
+      const editDistance = levenshtein(normalised, phrase);
+      const distance = adjacentTransposition(normalised, phrase) ? Math.min(editDistance, 1) : editDistance;
+      // Fuzzy correction is a convenience, not a permission to swallow
+      // plausible names. Short commands use a one-edit allowance only; "Eve"
+      // must remain a name rather than becoming LEAVE.
+      const allowance = phrase.length <= 7 ? 1 : phrase.length <= 12 ? 2 : 3;
       if (distance > 0 && distance <= allowance && (!best || distance < best.distance)) {
         best = { intent: intent as keyof typeof COMMAND_SYNONYMS, matchedText: phrase, distance };
       }

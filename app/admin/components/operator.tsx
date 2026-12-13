@@ -32,6 +32,20 @@ export function OperatorPanel({ snapshot }: { snapshot: OperatorSnapshot | null 
           <Cell label="Outbox failed" value={snapshot.queue.outboxFailed} />
           <Cell label="Inbound jobs pending" value={snapshot.queue.inboundJobsPending} />
           <Cell label="Scheduled tasks pending" value={snapshot.queue.scheduledTasksPending} />
+          <div className={styles.buttonRow}>
+            <form action="/admin/session" method="post">
+              <input type="hidden" name="intent" value="retry-failed" />
+              <button className={`${styles.control} ${styles.button}`} type="submit">
+                Retry failed jobs
+              </button>
+            </form>
+            <form action="/admin/session" method="post">
+              <input type="hidden" name="intent" value="retention" />
+              <button className={`${styles.control} ${styles.button}`} type="submit">
+                Run retention sweep
+              </button>
+            </form>
+          </div>
           <p className={styles.copy}>A dash means the table has not been migrated yet.</p>
         </>
       )}

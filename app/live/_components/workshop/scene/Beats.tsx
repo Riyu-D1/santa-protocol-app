@@ -10,8 +10,8 @@ import { ScanBeam } from "./beats/ScanBeam";
 import { WishCards } from "./beats/WishCards";
 
 // Station effects driven by the current beat and the snapshot so far: player snow globes, the giant
-// phone and group chat, wish cards, scan beam, hat draw, poll board, payment stamps, reveal confetti.
-// Each part reads only counts and labels from the snapshot; pairs appear only after reveal.
+// phone and group chat, wish cards, scan beam, hat draw, poll board, payment stamps and host-controlled pair cards.
+// Each part reads only counts and labels from the snapshot; pairs appear only after the host reveals them.
 export interface BeatsProps {
   beat: SceneBeat | null;
   snapshot: SceneSnapshot;

@@ -44,11 +44,11 @@ const faqs = [
   },
   {
     question: "Who sees who drew whom?",
-    answer: "Nobody but the person buying. Matches are sent privately and never shown in the group or on the live board."
+    answer: "During the game, nobody but the person buying. Matches are sent privately; finished-game pairs stay hidden unless the host explicitly chooses to show them."
   },
   {
     question: "What if I need to drop out?",
-    answer: "Text LEAVE any time before the names are drawn and the game carries on without you. After the draw, tell your host."
+    answer: "Text LEAVE to leave the game. Before the draw the game simply carries on without you; after the draw the host may need to adjust plans."
   },
   {
     question: "How do I stop the messages?",
@@ -162,7 +162,7 @@ export function LandingView({ smsHref, qrDataUrl, maskedNumber, joinNumber, refe
 
         <section className="border-y border-line bg-paper" aria-label="Privacy">
           <p className="mx-auto max-w-page px-5 py-10 text-lg leading-7 text-ink md:px-10 md:py-12 md:text-xl">
-            Your wishlist stays private. Nobody sees who drew whom. The Guardian agent blocks leaks.
+            Your wishlist stays private. Matches stay hidden while the game is running. The Guardian agent blocks leaks.
           </p>
         </section>
 

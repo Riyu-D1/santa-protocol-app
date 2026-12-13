@@ -94,6 +94,28 @@ export async function setOutsideUser(
   return updated ? "ok" : "missing";
 }
 
+
+export async function retryFailedJobs(client?: DatabaseClient, now = new Date()): Promise<number> {
+  const { getDatabaseClient } = await import("@/lib/db/client");
+  const db = client ?? getDatabaseClient();
+  if (!db.updateWhere) throw new Error("conditional updates unavailable");
+  const patch = { status: "queued", attempts: 0, last_error: null, updated_at: now.toISOString() };
+  const statuses = ["failed", "dead"];
+  let total = 0;
+  for (const status of statuses) {
+    total += await db.updateWhere("outbox", { ...patch, next_attempt_at: now.toISOString(), claimed_at: null }, [
+      { column: "status", operator: "eq", value: status }
+    ]);
+    total += await db.updateWhere("inbound_jobs", { ...patch, run_at: now.toISOString() }, [
+      { column: "status", operator: "eq", value: status }
+    ]);
+    total += await db.updateWhere("scheduled_tasks", { ...patch, run_at: now.toISOString() }, [
+      { column: "status", operator: "eq", value: status }
+    ]);
+  }
+  return total;
+}
+
 export interface OperatorSnapshot {
   provider: {
     name: string;

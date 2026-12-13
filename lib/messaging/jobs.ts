@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { redactText } from "../linq/privacy";
+import { redactText } from "../security/redaction";
 import { flushOutbox } from "./outbox";
 import type { InboundJob, MessagingStore, ScheduledTask } from "./store";
 import type { InboundEvent, MessagingProvider, MessagingProviderName } from "./types";
@@ -15,13 +15,8 @@ function backoffMs(attempts: number): number {
   return Math.min(15 * 60_000, 2 ** Math.max(0, attempts) * 1000);
 }
 
-export async function legacyLinqInboundProcessor(event: InboundEvent): Promise<void> {
-  if (event.provider === "linq" && event.rawPayload) {
-    const legacy = await import("../linq/processor");
-    await legacy.processWebhookPayload(event.rawPayload);
-    return;
-  }
-  throw new Error("WS-C integration missing: no conversation-engine inbound processor is registered for this provider");
+export async function missingInboundProcessor(): Promise<void> {
+  throw new Error("No conversation-engine inbound processor is registered for this provider");
 }
 
 
@@ -68,7 +63,7 @@ export async function runMessagingJobs(options: RunMessagingJobsOptions): Promis
   const now = options.now?.() ?? new Date();
   const deadline = Date.now() + (options.deadlineMs ?? 45_000);
   const batchSize = options.batchSize ?? 10;
-  const processInbound = options.processInbound ?? legacyLinqInboundProcessor;
+  const processInbound = options.processInbound ?? missingInboundProcessor;
   const counts: MessagingJobCounts = {
     inboundRecovered: 0,
     inboundClaimed: 0,

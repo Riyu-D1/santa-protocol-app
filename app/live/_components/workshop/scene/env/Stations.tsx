@@ -7,14 +7,13 @@ import type { EnvAssets } from "./assets";
 import { InstancedParts, type Part } from "./InstancedParts";
 
 /**
- * The five station props. Each group sits at its STATIONS position and faces +Z, where the bot
+ * The four default station props. Each group sits at its STATIONS position and faces +Z, where the bot
  * stands at the workSpot. Top heights here are mirrored in layout.ts SURFACES.
  */
 export const DESK_TOP = 0.85;
 export const BOOTH_TOP = 2.3;
 export const SHELF_TOP = 2.6;
 export const PEDESTAL_TOP = 1.0;
-export const TILL_TOP = 1.0;
 
 /** Shelf board tops (local y) that gifts stand on. */
 export const SHELF_BOARDS = [0.15, 0.95, 1.75];
@@ -151,26 +150,6 @@ function HatPedestal({ assets }: { assets: EnvAssets }) {
   );
 }
 
-/** Register sits back-right on the till so the left of the top stays clear for stamp tickets. */
-function TreasurerTill({ assets }: { assets: EnvAssets }) {
-  const { materials: m } = assets;
-  return (
-    <group position={STATIONS.treasurer.position}>
-      <Block size={[1.3, 0.08, 0.8]} position={[0, 0.04, 0]} material={m.ink} radius={0.03} />
-      <Block size={[1.36, 0.86, 0.86]} position={[0, 0.51, 0]} material={m.redDeep} />
-      <Block size={[1.1, 0.5, 0.02]} position={[0, 0.52, 0.435]} material={m.red} radius={0.008} />
-      <Block size={[1.44, 0.06, 0.94]} position={[0, TILL_TOP - 0.03, 0]} material={m.snow} radius={0.025} />
-      <group position={[0.36, TILL_TOP, -0.18]}>
-        <Block size={[0.5, 0.2, 0.4]} position={[0, 0.1, 0]} material={m.ink} />
-        <Block size={[0.44, 0.04, 0.22]} position={[0, 0.23, 0.06]} rotation={[0.35, 0, 0]} material={m.line} radius={0.015} />
-        <Block size={[0.46, 0.05, 0.02]} position={[0, 0.07, 0.2]} material={m.red} radius={0.008} />
-        <Block size={[0.18, 0.2, 0.08]} position={[0, 0.32, -0.12]} material={m.ink} radius={0.02} />
-        <Block size={[0.14, 0.08, 0.01]} position={[0, 0.36, -0.077]} material={m.snow} radius={0.004} />
-      </group>
-    </group>
-  );
-}
-
 export function Stations({ assets }: { assets: EnvAssets }) {
   return (
     <group>
@@ -178,7 +157,6 @@ export function Stations({ assets }: { assets: EnvAssets }) {
       <InterviewBooth assets={assets} />
       <GiftShelf assets={assets} />
       <HatPedestal assets={assets} />
-      <TreasurerTill assets={assets} />
     </group>
   );
 }

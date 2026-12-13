@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { ADMIN_COOKIE, sessionValue } from "./auth";
 
-const SAFE_KEY = /^(notice|error|code|state|via|verdict|rule|count|mock)$/;
+const SAFE_KEY = /^(notice|error|code|count)$/;
 
 export function adminRedirect(
   request: Request,

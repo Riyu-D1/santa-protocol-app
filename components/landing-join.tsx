@@ -38,7 +38,7 @@ export function LandingJoin({ smsHref, qrDataUrl, maskedNumber, joinNumber, refe
             <JoinDetail maskedNumber={maskedNumber} joinNumber={joinNumber} />
           </p>
           <p data-testid="join-steps" className="mt-3 max-w-md text-base leading-6 text-ink">
-            Only one person taps the button and becomes the host. Everyone else scans the QR code and texts{" "}
+            Only one person taps the button and becomes the host. Everyone else uses the link or code the host shares and texts{" "}
             <span className="whitespace-nowrap font-mono" translate="no">
               JOIN
             </span>{" "}

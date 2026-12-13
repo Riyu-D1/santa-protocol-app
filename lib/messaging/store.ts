@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseClient, DbFilter } from "../db/client";
 import { webhookEvents } from "../db/webhook-events";
-import { redactText } from "../linq/privacy";
+import { redactText } from "../security/redaction";
 import { handleHash as trustHandleHash } from "../trust/handles";
-import { isOptedOut as trustIsOptedOut } from "../trust/opt-outs";
+import { handleHash } from "../trust/handles";
 import type { InboundEvent, MessagingProviderName } from "./types";
 
 export type OutboxStatus = "queued" | "sending" | "sent" | "failed" | "dead" | "suppressed";
@@ -126,7 +126,7 @@ function mapOutbox(row: unknown): OutboxJob {
   return {
     id: String(r.id),
     gameId: typeof r.game_id === "string" ? r.game_id : undefined,
-    targetType: payload.target_type === "group" ? "group" : "direct",
+    targetType: payload.target_type === "group" || payload.target_type === "group_create" ? payload.target_type : "direct",
     destination: String(r.chat_id ?? payload.destination ?? ""),
     recipientHandle: typeof payload.recipient_handle === "string" ? payload.recipient_handle : undefined,
     text: String(payload.text ?? ""),
@@ -623,7 +623,10 @@ export function createDatabaseMessagingStore(db: ConditionalDatabaseClient): Mes
     },
 
     async isOptedOut(handle) {
-      return trustIsOptedOut(handle, db);
+      // Final-delivery suppression is a legal control, so it fails closed by
+      // throwing on database errors rather than trusting a fail-open helper.
+      const row = await db.selectOneBy("opt_outs", "handle_hash", handleHash(handle)) as { lifted_at?: string | null } | null;
+      return Boolean(row && !row.lifted_at);
     },
 
     async logOutbound(job, providerMessageId) {

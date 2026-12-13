@@ -408,7 +408,9 @@ function dmVerdict(
   const recipientId = input.recipientPlayerIds[0];
   const { giverFor } = assignmentIndexes(context.assignments);
 
-  if (context.assignments.length > 0) {
+  const mentionedIds = new Set(mentions.map((mention) => mention.personId));
+  const completePlayerRoster = players.length > 1 && players.every((player) => mentionedIds.has(player.playerId));
+  if (context.assignments.length > 0 && !completePlayerRoster) {
     const { giverMentions, otherMentions } = forbiddenDmMentions(
       mentions,
       recipientId,

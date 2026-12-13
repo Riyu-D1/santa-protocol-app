@@ -1,5 +1,6 @@
-import { createHash, randomUUID } from "node:crypto";
-import { redactText } from "../linq/privacy";
+import { randomUUID } from "node:crypto";
+import { redactText } from "../security/redaction";
+import { handleHash } from "../trust/handles";
 import type { AgentName } from "../types";
 import type { MessengerGuardian } from "./guardian";
 import type { MessagingStore, OutboxJob } from "./store";
@@ -197,7 +198,7 @@ function looksLikeRecipientHandle(value: string): boolean {
 }
 
 function recipientKey(handle: string): string {
-  return createHash("sha256").update(normaliseHandle(handle)).digest("hex").slice(0, 24);
+  return handleHash(normaliseHandle(handle)).slice(0, 24);
 }
 
 function errorText(error: unknown): string {
@@ -331,6 +332,9 @@ export async function flushOutbox(options: FlushOutboxOptions): Promise<{ sent: 
           idempotencyKey: job.idempotencyKey
         });
         await store.setGameGroupRef?.(job.gameId, created.groupRef);
+        const workshop = await import("../workshop/record").catch(() => null);
+        await workshop?.recordWorkshopEvent({ gameId: job.gameId, agent: "conductor", kind: "group_created" }).catch(() => undefined);
+        await workshop?.recordWorkshopEvent({ gameId: job.gameId, agent: "conductor", kind: "player_added", count: recipients.length }).catch(() => undefined);
         await store.markOutboxSent(job.id, created.providerMessageId ?? job.idempotencyKey);
         await store.logOutbound?.(job, created.providerMessageId ?? job.idempotencyKey);
         counts.sent += 1;
@@ -339,7 +343,7 @@ export async function flushOutbox(options: FlushOutboxOptions): Promise<{ sent: 
 
       const result = job.targetType === "group"
         ? await provider.sendToGroup?.(job.destination, job.text, job.idempotencyKey)
-        : await provider.sendText(job.destination, job.text, job.idempotencyKey);
+        : await provider.sendText(job.destination, job.text, job.idempotencyKey, { gameId: job.gameId });
       if (!result) throw new Error(`${provider.name} does not support group sends`);
       await store.markOutboxSent(job.id, result.providerMessageId);
       await store.logOutbound?.(job, result.providerMessageId);

@@ -10,7 +10,8 @@ export function engineInputFromInboundEvent(event: InboundEvent): EngineInboundM
     text: event.text,
     providerMessageId: event.providerMessageId,
     // A group chat reference must never become the player's direct-chat route.
-    chatRef: event.group ? undefined : event.chatRef
+    chatRef: event.group ? undefined : event.chatRef,
+    media: event.media
   };
 }
 

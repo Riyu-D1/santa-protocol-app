@@ -9,7 +9,7 @@ describe("env loader", () => {
   });
 
   it("treats empty values as missing", () => {
-    expect(() => requireEnv(["OPENAI_API_KEY"], { OPENAI_API_KEY: "" })).toThrow("OPENAI_API_KEY");
+    expect(() => requireEnv(["AI_API_KEY"], { AI_API_KEY: "" })).toThrow("AI_API_KEY");
   });
 
   it("parses messaging provider configuration", () => {

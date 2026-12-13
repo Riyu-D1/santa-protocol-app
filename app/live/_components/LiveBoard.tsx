@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { LegalLinks } from "@/components/legal-links";
 import { GuardianStrip } from "./GuardianStrip";
 import type { LiveMoment, PublicLiveView } from "../_lib/public-view";
 import styles from "../live.module.css";
@@ -40,7 +41,7 @@ export function LiveBoard({
   const freshBlock = latestBlock !== null && latestBlock.id !== initial.blocks[0]?.id;
   const showBlock =
     latestBlock !== null && (moment === "block" || freshBlock) && dismissedBlock !== latestBlock.id;
-  const live = view.game.state !== "CLOSED";
+  const live = view.game.state === "OPEN" || view.game.state === "DRAWN";
 
   return (
     <div className={styles.page}>
@@ -69,6 +70,7 @@ export function LiveBoard({
           </div>
         ) : null}
       </ElfWorkshop>
+      <LegalLinks className={styles.legalOverlay} />
     </div>
   );
 }

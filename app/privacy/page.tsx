@@ -31,8 +31,8 @@ export default function PrivacyPage() {
       <LegalSection heading="Who sees what">
         <ul className="list-disc space-y-2 pl-5">
           <li>The person who drew you (your Secret Santa) sees your first name and your wishlist.</li>
-          <li>The host sees first names of players and whether gifts are bought — never wishlist contents or pairs.</li>
-          <li>Nobody ever sees the full list of who drew whom. Matches are sent privately and are never on the group or the live board.</li>
+          <li>The host sees first names of players — never wishlist contents or pairs while the game is running.</li>
+          <li>The full list of who drew whom is hidden while the game is running. After the game is finished it stays hidden unless the host explicitly chooses SHOW PAIRS.</li>
           <li>The live board shows first names and progress counts only, and only to people the host shared the private link with.</li>
         </ul>
       </LegalSection>
@@ -41,7 +41,7 @@ export default function PrivacyPage() {
         <p>
           Your messages travel through the messaging provider the operator has configured (a business texting provider).
           If the operator enables the optional AI features, message text may be processed by the configured AI provider to
-          understand free-text replies and suggest gifts. No data is sent anywhere else: no analytics, no advertising, no
+          understand free-text replies, describe wishlist photos, transcribe voice notes and suggest gifts. No data is sent anywhere else: no analytics, no advertising, no
           tracking pixels, no sale of data.
         </p>
       </LegalSection>
@@ -61,7 +61,7 @@ export default function PrivacyPage() {
           <li>Text <span className="font-mono">START</span> to opt back in.</li>
           <li>Text <span className="font-mono">LEAVE</span> to leave one game but stay reachable for others.</li>
           <li>
-            Text <span className="font-mono">DELETE ME</span> to erase your number, name, wishlist and messages. We confirm
+            Leave active games first, then text <span className="font-mono">DELETE ME</span> to erase your number, name, wishlist and messages. We confirm
             once and never text you again.
           </li>
         </ul>

@@ -15,11 +15,11 @@ On a clean checkout of `main`/`public-v1` baseline before transformation:
 - [x] WS-B provider abstraction exact to final spec, fast-ack webhooks and job runner (legacy inbound bridge remains until WS-C registers the engine)
 - [x] WS-C conversation engine, commands, simplified lifecycle, routing and copy
 - [x] WS-D web/privacy/security/admin/design surfaces
-- [x] WS-E regression/property/concurrency/rehearsal/e2e/CI gates (production-engine binding rewired; final full verify still pending)
+- [x] WS-E regression/property/concurrency/rehearsal/e2e/CI gates (production-engine binding rewired and final verify passed)
 - [x] Existing workstream PR contents selectively integrated or superseded
-- [ ] Repo cleanup and final docs (started; hackathon files removed/consolidated, vendor/core cleanup still open)
-- [ ] `pnpm verify` green
-- [ ] One draft PR `public-v1 -> main`
+- [x] Repo cleanup and final docs
+- [x] `pnpm verify` green
+- [ ] One draft PR `public-v1 -> main` (created after final push; recorded in docs/FINAL-REPORT.md)
 
 ## Verification log
 
@@ -96,3 +96,41 @@ No load or latency measurement has been accepted yet. Existing scaffolding measu
 The scratch-Postgres migration audit found and fixed four real pre-launch defects: the tightened `games.state` check conflicted with the legacy `DRAFT` default; `opt_outs` had duplicate re-enable columns; `suppression_list` duplicated `opt_outs`; and the two retention sweeps disagreed about retryable outbox rows and anonymisation format. The canonical implementation is now `run_retention`, with `privacy_retention_sweep` as a wrapper. The audit also verified trigger-name uniqueness, final `opt_outs` shape, terminal-game retention behaviour and repeat-run no-op behaviour on scratch Postgres. Vanilla Postgres requires Supabase's `anon`/`authenticated` roles for the privacy migration; CI and the quality harness mirror those roles because Supabase is the deployment target.
 
 `PROGRESS.md` at repository root was folded into this file and removed so `docs/PROGRESS.md` is the single canonical progress log. The original audit report moved to `docs/BASELINE-AUDIT.md`.
+
+
+## Final verification: 2026-12-13
+
+The release candidate at commit `3b8d13c test: make rehearsal byte deterministic` passed the complete local gate:
+
+- `pnpm lint` passed.
+- `pnpm typecheck` passed.
+- `pnpm test` passed: 757 passed, 1 skipped in 65 files (758 total).
+- `pnpm build` passed with Next.js 16.5.0.
+- `pnpm test:e2e` passed: 75 passed, 1 skipped across desktop and mobile projects. Covered security headers, legal/footer links, opt-in disclosure, no sponsor/tracking marks, unauthenticated and seeded privacy scans, viewer-token behaviour, invite/contact-card behaviour, admin demo controls, and Elf Workshop rendering at both viewports.
+- `pnpm rehearse` passed: 26/26 assertions; 62 fake-provider messages; `docs/REHEARSAL.md` regenerated. Two consecutive transcripts were byte-identical with SHA-256 `fee0dc31f5edc2f68432b39101427466204fa1cc0cd2504a30d1f88fae88e03b`.
+- Scratch-Postgres migration smoke passed after the final migration set: 2/2 tests using `QUALITY_TEST_DATABASE_URL` against the disposable local Postgres 16 container.
+- The aggregate command was exactly `pnpm verify`, run after the deterministic rehearsal fix, and completed green end to end.
+
+## D1 regression proof
+
+The named regressions are in `tests/regression/` and run in the normal unit gate. The proof is based on inspected `origin/main` code paths plus assertions that are incompatible with those paths:
+
+- **B1 — games stall after three players.** In `origin/main:lib/agents/conductor/index.ts`, `startPollingIfReady` created the native group and budget poll once `joined.length >= 3`, then moved the game to `POLLING`; `everyoneVoted` compared total votes with the current active player count. A player joining after that point was outside the already-created native group/poll yet still increased the active count needed to close it, so the poll/draw could stall. `tests/regression/b1-late-joiners.test.ts` now proves fourth/fifth/sixth joiners are full participants: they receive assignment DMs, exclusions still hold, and the game finishes.
+- **B2 — stray games.** In `origin/main:lib/linq/processor.ts`, a sender with no existing context caused `handleZeroSignupJoin` for any non-STOP/LEAVE text, not merely bare `JOIN`; thus ordinary unrecognised text created games. `tests/regression/b2-stray-games.test.ts` now proves unrecognised no-context text receives throttled help, creates no game, coded unknown joins have no side effects, and only bare `JOIN` creates exactly one host game.
+- **B3 — free text ignored/misclassified.** In `origin/main:lib/linq/processor.ts`, existing-DM free text was sent through `runInterviewerDm` before conductor handling, so phrases such as `go ahead` were treated as wishlist material instead of host draw intent. `tests/regression/b3-free-text.test.ts` now proves exact/fuzzy host draw phrases execute the draw through the command engine while plausible participant names are not swallowed as commands.
+
+The regression files were written against the current production-path harness; the origin/main statements above are code-inspection evidence of why the old logic fails those assertions, not a claim that the new test suite was executed inside the old checkout.
+
+## Final Definition-of-Done notes
+
+- D2 is satisfied by `pnpm rehearse`: host + five guests, one STOP, late joiner refusal, exclusions, inferred-currency budget, post-draw wish forwarding and FINISHED, all with `MESSAGING_PROVIDER=fake`, no AI key and fake +1555 numbers only.
+- D3 is satisfied by `lib/messaging/recorded-flow.test.ts`: the same complete flow runs through recorded Twilio form fixtures and recorded Linq webhook fixtures with injected fetch implementations and no network. The ESLint `no-restricted-imports` rule forbids adapter imports outside `lib/messaging`.
+- D4 evidence is in route/concurrency tests: fast acknowledgement under two seconds with deferred processing, duplicate/parallel webhook safety, atomic outbox claims/idempotency, bounded job batches, and optimistic/transactional game transitions.
+- D5 evidence is the seeded public-route scan in Playwright plus unit tests for public-safe dashboard payloads. No unauthenticated route returns handles, player UUIDs, private DM text, AI descriptions or pair data; `/api/join-info` does not disclose strangers' codes.
+- D6 evidence covers HELP/STOP/START/LEAVE/DELETE ME, persistent salted-hash opt-outs, opt-in disclosure, privacy/terms links, retention migrations/job sweep, and removal of third-party tracking.
+- D7 evidence covers required security headers, admin rate limit/origin checks, six-character ambiguous-free game codes, and hashed viewer tokens required for real live boards.
+- D8 evidence is the desktop/mobile Playwright pass. The visual identity remains light paper/snow, ink, single Santa red accent, Doto/Geist/Geist Mono, and the warm procedural Elf Workshop with 2D/reduced-motion fallback. Sponsor marks are absent.
+- D10 cleanup removed hackathon process/sponsor files, folded provider/contract material into docs, rewrote README/AGENTS/.env.example, and found no real secrets or real participant PII in the required docs.
+- D12 was checked locally before release: `git diff origin/main main` is empty and no push to `main` was made.
+
+GitHub Actions CI is configured for `public-v1`; final post-push status is recorded in `docs/FINAL-REPORT.md` rather than predicted here.

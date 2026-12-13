@@ -1,3 +1,5 @@
+import { disclosureLine } from "../trust/copy";
+
 const HELP_OR_LEAVE = "Text HELP for help or LEAVE to leave.";
 
 function money(amountMinor: number, currency: string): string {
@@ -10,22 +12,23 @@ function money(amountMinor: number, currency: string): string {
 export const copy = {
   help: `I can help you join, name players, collect wishes and run the draw. ${HELP_OR_LEAVE}`,
   hostHelp: `You can set BUDGET, DATE, EXCLUDE two names, REMIND, DRAW, CANCEL or CLOSE. ${HELP_OR_LEAVE}`,
-  unknownNoGame: `Text JOIN to start a Secret Santa or JOIN <CODE> to join one. Reply HELP for help, STOP to opt out.`,
+  unknownNoGame: `${disclosureLine}\n\nText JOIN to start a Secret Santa or JOIN <CODE> to join one; reply HELP for help or STOP to opt out.`,
   gameNotFound: `I couldn't find that game. Check the code and text JOIN followed by the code.`,
   alreadyHosting: (code: string) => `You already have a game on the go: ${code}. Text HELP for host commands or LEAVE to leave it.`,
+  hostUnnamed: (code: string) => `Your game is ${code}. What should we call you?`,
   tooManyGames: `You already have three active games, so I cannot start another just now. Finish or cancel one first.`,
-  hostWelcome: `Welcome to Santa Protocol 🎅 What should we call you?`,
+  hostWelcome: `Welcome to Santa Protocol 🎅 What should we call you? ${disclosureLine}`,
   hostShare: (code: string, numberCopy: string, inviteLink: string | null) => {
     const invite = inviteLink ? `, or send them ${inviteLink}` : "";
-    return `Share this: text JOIN ${code} to ${numberCopy}${invite}. Your private live board link is only for you; text HELP for help or LEAVE to leave.`;
+    return `Share this: text JOIN ${code} to ${numberCopy}${invite}. Keep your live board link private when it arrives; text HELP for help or LEAVE to leave.`;
   },
   viewerLink: (url: string) => `Your private live board: ${url}. Keep it secret and text HELP for help or LEAVE to leave.`,
-  guestWelcome: `You are in 🎁 What should we call you?`,
+  guestWelcome: `You are in 🎁 What should we call you? ${disclosureLine}`,
   alreadyInGame: `You are already in this game. Text STATUS for the latest or LEAVE to leave.`,
   joinClosed: `That game has already drawn names, so nobody new can join. Text HELP for help or LEAVE to leave.`,
   joinFinished: `That game is finished. Text JOIN to start a new one.`,
   gameFull: `That game is full. Ask the host to start another one if needed.`,
-  rejoined: `Welcome back. What should we call you?`,
+  rejoined: (name: string | null) => name ? `Welcome back, ${name}. Text STATUS for the latest or HELP for help.` : `Welcome back. What should we call you?`,
   nameSet: (name: string) => `Lovely, ${name}. Text WISH with ideas; the host draws names when everyone is ready.`,
   nameNeeded: `What should we call you?`,
   wishAdded: `Added to your wishlist. Text WISHES to see it or CLEAR WISHES to start again.`,
@@ -88,7 +91,8 @@ export const copy = {
   routeRemembered: (code: string) => `I will use game ${code} for your next reply. Text HELP for help or LEAVE to leave.`,
   hostNudge: (code: string) => `Your game ${code} still needs three players. Share the code when you are ready.`,
   nameNudge: `A quick nudge: what should we call you? Text HELP for help or LEAVE to leave.`,
-  giftFallback: `I cannot think of ideas just now, but their wishlist is the safest guide. Text HELP for help or LEAVE to leave.`
+  giftFallback: `I cannot think of ideas just now, but their wishlist is the safest guide. Text HELP for help or LEAVE to leave.`,
+  mediaUnreadable: `I could not read that photo or voice note just now. Type your wish as text instead or text HELP for help.`
 } as const;
 
 export function formatMoney(amountMinor: number, currency: string): string {

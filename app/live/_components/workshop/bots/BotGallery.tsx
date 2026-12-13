@@ -203,7 +203,7 @@ export function BotGallery() {
           <p className={styles.kicker}>Bot gallery · Dev</p>
           <h1 className={styles.title}>ElfBot matrix</h1>
           <p className={styles.meta}>
-            5 agents × 5 states · one canvas per row, five elves per canvas · no live data
+            4 agents × 5 states · one canvas per row, four elves per canvas · no live data
             {reducedMotion ? " · reduced motion: static poses" : ""}
             {softwareGL ? " · software GL: static poses" : ""}
             {ready ? (

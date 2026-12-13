@@ -7,10 +7,10 @@
  * OPEN, whenever they like, and the host-triggered draw covers every active
  * player exactly once.
  *
- * These tests are written against EnginePort and currently exercise the
- * reference engine; rebinding to lib/engine is the WS-C integration step
- * (docs/QUALITY.md). Against origin/main logic every test fails: later
- * joiners receive no assignment DM and the game never reaches a drawn state.
+ * These tests exercise the production-path harness (PostgresConversationStore,
+ * real engine, durable webhook/job/outbox path and fake provider). Against
+ * origin/main logic every test fails: later joiners receive no assignment DM
+ * and the game never reaches a drawn state.
  */
 import { describe, expect, it } from "vitest";
 import { createWorld, textIn } from "../harness/binding";

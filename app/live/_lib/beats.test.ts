@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 // Scene-mechanics tests exercise the payment rendering, so the experimental
 // pot-payments flag (off by default in the product) is enabled here.
 process.env.FEATURE_POT_PAYMENTS = "true";
+process.env.FEATURE_BUDGET_VOTE = "true";
 import { isPublicWorkshopSummary } from "@/lib/workshop/summary";
 import {
   countFromSummary,
@@ -19,7 +20,7 @@ const referrals = { ...emptyReferrals, source: "database" as const };
 
 describe("payment ticket labels", () => {
   it("says Test payment for demo rows and Paid or Requested for real ones", () => {
-    const base = liveWithoutEvents("COLLECTING");
+    const base = liveWithoutEvents("DRAWN");
     const view: PublicLiveView = {
       ...base,
       payments: [
@@ -45,8 +46,8 @@ function liveWithoutEvents(state: PublicLiveView["game"]["state"]): PublicLiveVi
     mock: false,
     game: { ...base.game, code: "REAL1", isDemo: false, state },
     workshop: [],
-    revealed: state === "REVEALED" || state === "CLOSED",
-    pairs: state === "REVEALED" || state === "CLOSED" ? [{ giverLabel: "Ada", receiverLabel: "Ben" }] : null
+    revealed: state === "FINISHED",
+    pairs: state === "FINISHED" ? [{ giverLabel: "Ada", receiverLabel: "Ben" }] : null
   };
 }
 
@@ -75,7 +76,7 @@ describe("sceneBeats", () => {
     const beats = sceneBeats(revealed.workshop, revealed);
     const last = beats.at(-1);
     expect(last).toMatchObject({ kind: "reveal", agent: "santa", summary: REVEAL_SUMMARY, seq: beats.length - 1 });
-    expect(last?.handoffFrom).toBe("treasurer");
+    expect(last?.handoffFrom).toBeNull();
     expect(beats.filter((beat) => beat.kind === "reveal")).toHaveLength(1);
   });
 
@@ -84,9 +85,9 @@ describe("sceneBeats", () => {
   });
 
   it("invents nothing for a live game without stored events", () => {
-    const view = liveWithoutEvents("COLLECTING");
+    const view = liveWithoutEvents("DRAWN");
     expect(sceneBeats(view.workshop, view)).toEqual([]);
-    const revealed = liveWithoutEvents("REVEALED");
+    const revealed = liveWithoutEvents("FINISHED");
     expect(sceneBeats(revealed.workshop, revealed).map((beat) => beat.kind)).toEqual(["reveal"]);
   });
 
@@ -218,7 +219,7 @@ describe("sceneSnapshot", () => {
   });
 
   it("shows real players and state for a live game without stored events", () => {
-    const live = liveWithoutEvents("COLLECTING");
+    const live = liveWithoutEvents("DRAWN");
     const snap = sceneSnapshot(live, sceneBeats(live.workshop, live));
     expect(snap.players.map((player) => player.label)).toEqual(["Ada", "Ben", "Chi"]);
     expect(snap.players.every((player) => player.inChat)).toBe(true);
@@ -228,7 +229,7 @@ describe("sceneSnapshot", () => {
     expect(snap.drawCount).toBe(0);
     expect(snap.payments).toHaveLength(3);
     expect(snap.poll?.options).toHaveLength(3);
-    expect(snap.phase).toBe("Payments");
+    expect(snap.phase).toBe("Draw");
     expect(snap.pairs).toBeNull();
   });
 
@@ -242,7 +243,7 @@ describe("sceneSnapshot", () => {
   });
 
   it("drops players who left", () => {
-    const live = liveWithoutEvents("COLLECTING");
+    const live = liveWithoutEvents("DRAWN");
     const leftOne = {
       ...live,
       players: live.players.map((player, index) => (index === 1 ? { ...player, state: "LEFT" as const } : player))
@@ -250,11 +251,11 @@ describe("sceneSnapshot", () => {
     expect(sceneSnapshot(leftOne, []).players.map((player) => player.label)).toEqual(["Ada", "Chi"]);
   });
 
-  it("marks a closed, revealed game as closed", () => {
-    const closed = liveWithoutEvents("CLOSED");
+  it("shows a finished, revealed game as revealed", () => {
+    const closed = liveWithoutEvents("FINISHED");
     const snap = sceneSnapshot(closed, sceneBeats(closed.workshop, closed));
     expect(snap.revealed).toBe(true);
-    expect(snap.phase).toBe("Closed");
+    expect(snap.phase).toBe("Revealed");
     expect(snap.pairs).toEqual([{ giverLabel: "Ada", receiverLabel: "Ben" }]);
   });
 });

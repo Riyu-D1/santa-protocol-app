@@ -1,7 +1,7 @@
 import { assignments, games, guardianEvents, players, wishes, type DatabaseClient } from "../db";
 import { getDatabaseClient } from "../db/client";
 import { checkOutbound, type GuardianContext } from "../guardian";
-import { hashText, redactText } from "../linq/privacy";
+import { hashText, redactText } from "../security/redaction";
 import type { AgentName } from "../types";
 import { normaliseHandle } from "./types";
 
@@ -28,12 +28,14 @@ async function contextFor(gameId: string, db: DatabaseClient): Promise<GuardianC
     assignments.listByGame(gameId, db),
     wishes.listByGame(gameId, db)
   ]);
+  const assignmentPlayerIds = new Set(gameAssignments.flatMap((assignment) => [assignment.giver_id, assignment.receiver_id]));
+  const contextPlayers = gamePlayers.filter((player) => player.state !== "LEFT" || assignmentPlayerIds.has(player.id));
   return {
     gameId,
     gameState: game?.state === "FINISHED" || game?.state === "CANCELLED" ? "CLOSED" : game?.state,
-    names: Object.fromEntries(gamePlayers.map((player) => [player.id, player.display_name])),
-    nicknames: Object.fromEntries(gamePlayers.map((player) => [player.id, player.display_name.split(/\s+/).filter(Boolean)])),
-    handles: Object.fromEntries(gamePlayers.map((player) => [player.id, player.handle])),
+    names: Object.fromEntries(contextPlayers.map((player) => [player.id, player.display_name])),
+    nicknames: Object.fromEntries(contextPlayers.map((player) => [player.id, player.display_name.split(/\s+/).filter(Boolean)])),
+    handles: Object.fromEntries(contextPlayers.map((player) => [player.id, player.handle])),
     assignments: gameAssignments.map((assignment) => ({ giver_id: assignment.giver_id, receiver_id: assignment.receiver_id })),
     wishes: wishRows.map((wish) => ({
       playerId: wish.player_id,
@@ -55,7 +57,18 @@ export function createDatabaseMessengerGuardian(options: { db?: DatabaseClient; 
   let db = options.db;
   return async (input) => {
     db ??= getDatabaseClient();
-    if (!input.gameId) return blocked("missing_game_context");
+    if (!input.gameId) {
+      // Compliance and no-game onboarding texts have no game context to check
+      // pairs or wishlists against, but they still pass through a conservative
+      // content gate: no links and no embedded phone-shaped numbers beyond the
+      // recipient's own handle. This keeps carrier-required HELP/STOP/DELETE ME
+      // replies deliverable without weakening game-scoped screening.
+      const recipientDigits = new Set(input.recipientHandles.map((handle) => normaliseHandle(handle).replace(/\D/g, "")));
+      const phoneShapes = input.text.match(/\+?\d[\d\s().-]{7,}\d/g) ?? [];
+      const foreignNumber = phoneShapes.some((shape) => !recipientDigits.has(shape.replace(/\D/g, "")));
+      if (/https?:\/\//i.test(input.text) || foreignNumber) return blocked("system_text_unsafe");
+      return { verdict: "allow", text: input.text };
+    }
     const [context, gamePlayers] = await Promise.all([
       contextFor(input.gameId, db),
       players.listByGame(input.gameId, db)

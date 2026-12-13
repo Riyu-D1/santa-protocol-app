@@ -1,6 +1,8 @@
-export const BOT_AGENT_IDS = ["santa", "interviewer", "giftscout", "matchmaker", "treasurer"] as const;
+export const BOT_AGENT_IDS = ["santa", "interviewer", "giftscout", "matchmaker"] as const;
 
-export type BotAgent = (typeof BOT_AGENT_IDS)[number];
+// The experimental Treasurer bot configuration is retained for type/data
+// compatibility with legacy feature-flagged rows, but is not in the default cast.
+export type BotAgent = "santa" | "interviewer" | "giftscout" | "matchmaker" | "treasurer";
 
 export type BotState = "idle" | "walk" | "work" | "handoff" | "celebrate";
 

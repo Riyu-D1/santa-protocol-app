@@ -14,6 +14,7 @@ import { createEngineInboundProcessor, type ConversationEngine } from "../../lib
 import { createMessagingSchedulerPort } from "../../lib/agents/conductor/messaging-runtime";
 import { PostgresConversationStore } from "../../lib/engine/postgres-store";
 import type { EngineGame } from "../../lib/engine/types";
+import { generateGameCode } from "../../lib/game/codes";
 
 /**
  * THE single rewiring point for the whole quality harness.
@@ -80,7 +81,8 @@ class HarnessProvider implements ProviderPort, MessagingProvider {
 function snapshotGame(
   game: EngineGame,
   players: Awaited<ReturnType<PostgresConversationStore["listPlayers"]>>,
-  assignments: Awaited<ReturnType<PostgresConversationStore["listAssignments"]>>
+  assignments: Awaited<ReturnType<PostgresConversationStore["listAssignments"]>>,
+  exclusions: Awaited<ReturnType<PostgresConversationStore["listExclusions"]>>
 ): GameSnapshot {
   const handleById = new Map(players.map((player) => [player.id, player.handle]));
   return {
@@ -95,6 +97,10 @@ function snapshotGame(
     assignments: assignments.map((assignment) => ({
       giver: handleById.get(assignment.giverId) ?? assignment.giverId,
       receiver: handleById.get(assignment.receiverId) ?? assignment.receiverId
+    })),
+    exclusions: exclusions.map((exclusion) => ({
+      first: players.find((player) => player.id === exclusion.playerAId)?.name ?? exclusion.playerAId,
+      second: players.find((player) => player.id === exclusion.playerBId)?.name ?? exclusion.playerBId
     })),
     budgetAmount: game.budgetMinor === null ? null : game.budgetMinor / 100,
     budgetCurrency: game.budgetMinor === null ? null : game.currency.toUpperCase()
@@ -124,12 +130,13 @@ class RealEnginePort implements EnginePort {
       const code = typeof (row as Record<string, unknown>).code === "string" ? (row as Record<string, unknown>).code as string : "";
       const game = code ? await this.store.findGameByCode(code) : null;
       if (!game) continue;
-      const [players, assignments] = await Promise.all([
+      const [players, assignments, exclusions] = await Promise.all([
         this.store.listPlayers(game.id),
-        this.store.listAssignments(game.id)
+        this.store.listAssignments(game.id),
+        this.store.listExclusions(game.id)
       ]);
       for (const player of players) handles.add(player.handle);
-      snapshots.set(game.code, snapshotGame(game, players, assignments));
+      snapshots.set(game.code, snapshotGame(game, players, assignments, exclusions));
     }
     const optedOut = new Set<string>();
     for (const handle of handles) {
@@ -294,7 +301,17 @@ class RealOutboxPort implements OutboxPort {
 export function createWorld(
   options: { providerLatencyMs?: number; seed?: number } = {}
 ): HarnessWorld {
-  void options.seed; // production ids are cryptographic; property determinism is covered in matchmaker tests
+  const rng = seededRng(options.seed ?? 1);
+  let idCounter = 0;
+  const deterministicIds = {
+    id(): string {
+      idCounter += 1;
+      return `00000000-0000-4000-8000-${idCounter.toString(16).padStart(12, "0")}`;
+    },
+    gameCode(): string {
+      return generateGameCode(rng);
+    }
+  };
   const db = new FakeDatabaseClient();
   const store = createDatabaseMessagingStore(db);
   const provider = new HarnessProvider(options.providerLatencyMs ?? 0);
@@ -306,6 +323,7 @@ export function createWorld(
     store: conversationStore,
     messaging: createMessengerMessagingPort(messenger, provider),
     scheduler: createMessagingSchedulerPort(store),
+    ids: deterministicIds,
     appUrl: null
   });
   const enginePort = new RealEnginePort(conversationStore, db, conversation);

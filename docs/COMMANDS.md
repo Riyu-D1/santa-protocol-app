@@ -17,7 +17,7 @@ A number can take part in several games. Direct messages route to the most recen
 | Command | Meaning |
 | --- | --- |
 | `HELP` | Programme help, message-rate notice, contact and opt-out instructions. |
-| `STOP` | Global opt-out for this number across all games, confirmed with carrier-standard wording. |
+| `STOP` | Global opt-out for this number across all games, confirmed with carrier-standard wording. Distinct from `LEAVE`; START before the draw preserves membership, while a still-opted-out player cannot be drawn. |
 | `START`, `UNSTOP` | Re-enable texts after STOP. |
 | `LEAVE` | Leave the currently routed game only. |
 | `NAME <name>` | Set or change your display name. |
@@ -46,6 +46,11 @@ A number can take part in several games. Direct messages route to the most recen
 | `SHOW PAIRS` | After `FINISHED`, reveal the pair list only when the host explicitly enables it. Pair visibility is hidden by default. |
 
 Host `DRAW` validation refuses fewer than three named players, unnamed players, or impossible exclusions and replies with what is missing. Guests attempting host-only commands receive a polite refusal.
+
+
+## Media without body text
+
+A photo or voice note with no body text is interpreted as a wishlist item when the optional AI vision/transcription provider is configured. Photos are reduced to a maximum 20-word description and voice notes are transcribed, then treated as `WISH <text>`. Body text always wins over media. Without AI, the sender is asked to type the wish instead.
 
 ## Free text
 
