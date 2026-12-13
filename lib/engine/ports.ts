@@ -8,7 +8,8 @@ import type {
   EnginePlayer,
   GuardianDecision,
   ParsedCommand,
-  ScheduledTaskRequest
+  ScheduledTaskRequest,
+  ViewerLink
 } from "./types";
 
 /**
@@ -16,12 +17,15 @@ import type {
  *
  * WS-A persistence requirements:
  * - all handle lookups use the normalised handle supplied by the engine;
+ * - game creation enforces unique id and code atomically;
  * - game state writes are conditional on the expected state and increment version;
  * - performDraw must atomically verify OPEN, insert all assignments in one write/transaction,
  *   move the game to DRAWN and return false when another worker won the race;
  * - reopenDraw must atomically verify DRAWN plus an empty drawAnnouncedAt, delete that draw's
  *   assignments and move the game back to OPEN;
  * - opt-outs survive row deletion and are keyed by the deployment's salted handle hash;
+ * - viewerTokenHash maps to games.viewer_token_hash and the raw viewer token is never persisted;
+ * - showPairs maps to games.show_pairs, defaults false, and may only become true after FINISHED;
  * - interaction and pending-route rows may be implementation details, but must be shared
  *   across webhook workers so multi-game routing is stable.
  *
@@ -29,7 +33,10 @@ import type {
  * - sendDirect and broadcast are durable/idempotent by idempotencyKey;
  * - broadcast chooses a native provider group only when every recipient can be reached there,
  *   otherwise it fans out direct texts;
- * - provider capabilities, rate limiting and webhook acknowledgement stay behind this port.
+ * - provider capabilities, rate limiting and webhook acknowledgement stay behind this port;
+ * - DirectMessageRequest.system is reserved for one final compliance confirmation and is the
+ *   only message allowed to bypass suppression; ordinary game text must re-check opt-outs at send time.
+ * - SchedulerPort.schedule must persist dedupeKey atomically so retries never duplicate nudges.
  */
 export interface ConversationStore {
   createGame(game: Omit<EngineGame, "version" | "createdAt" | "updatedAt">): Promise<EngineGame>;
@@ -111,6 +118,15 @@ export interface GuardianPort {
 
 export interface SchedulerPort {
   schedule(task: ScheduledTaskRequest): Promise<void>;
+}
+
+/**
+ * Viewer-token integration owned by WS-A/WS-D. The port mints a random token,
+ * returns the private URL once, and returns only the hash for persistence;
+ * the raw token must never be stored or logged by the engine/store.
+ */
+export interface ViewerLinkPort {
+  create(gameId: string, code: string): Promise<ViewerLink | null>;
 }
 
 export interface AiIntentPort {

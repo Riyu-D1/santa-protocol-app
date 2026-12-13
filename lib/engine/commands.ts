@@ -1,6 +1,8 @@
+import { GAME_CODE_ALPHABET as PUBLIC_GAME_CODE_ALPHABET } from "../game/codes";
+import { parseBudgetMinor } from "../game/currency";
 import type { ParsedCommand } from "./types";
 
-export const GAME_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+export const GAME_CODE_ALPHABET = PUBLIC_GAME_CODE_ALPHABET;
 const CODE_PATTERN = new RegExp(`\\b[${GAME_CODE_ALPHABET}]{6}\\b`, "u");
 
 export const COMMAND_SYNONYMS = {
@@ -18,7 +20,8 @@ export const COMMAND_SYNONYMS = {
   reopen: ["reopen", "reopen draw", "undo draw"],
   cancel: ["cancel", "cancel game", "cancel the game"],
   confirmCancel: ["yes", "yes cancel", "confirm cancel"],
-  close: ["close", "finish", "finish game", "close game", "end game"]
+  close: ["close", "finish", "finish game", "close game", "end game"],
+  showPairs: ["show pairs", "toggle pairs", "reveal pairs", "hide pairs"]
 } as const;
 
 function baseCommand(intent: ParsedCommand["intent"], args: ParsedCommand["args"], matchedText: string, confidence: ParsedCommand["confidence"] = "exact"): ParsedCommand {
@@ -55,15 +58,9 @@ function levenshtein(first: string, second: string): number {
 }
 
 function parseMoney(text: string): { amountMinor: number; currency?: string } | null {
-  const match = /^(?:(gbp|usd|eur|aud|nzd|inr|zar|sgd)\s*)?([£$€₹])?\s*(\d+(?:[.,]\d{1,2})?)\s*(gbp|usd|eur|aud|nzd|inr|zar|sgd)?$/i.exec(text.trim());
-  if (!match) return null;
-  const amount = Number(match[3].replace(",", "."));
-  if (!Number.isFinite(amount) || amount <= 0 || amount > 100000) return null;
-  const symbolCurrency: Record<string, string> = { "£": "GBP", "$": "USD", "€": "EUR", "₹": "INR" };
-  return {
-    amountMinor: Math.round(amount * 100),
-    currency: (match[1] ?? match[4] ?? "").toUpperCase() || symbolCurrency[match[2] ?? ""]
-  };
+  const parsed = parseBudgetMinor(text);
+  if (!parsed || parsed.amountMinor > 10_000_000) return null;
+  return { amountMinor: parsed.amountMinor, currency: parsed.currencyOverride };
 }
 
 function exactSynonym(normalised: string): keyof typeof COMMAND_SYNONYMS | null {
@@ -89,14 +86,17 @@ function fuzzySynonym(normalised: string): { intent: keyof typeof COMMAND_SYNONY
   return best ? { intent: best.intent, matchedText: best.matchedText } : null;
 }
 
+export function extractGameCodes(text: string): string[] {
+  return [...text.toUpperCase().matchAll(new RegExp(CODE_PATTERN.source, "gu"))].map((match) => match[0]);
+}
+
 export function extractGameCode(text: string): string | null {
-  return CODE_PATTERN.exec(text.toUpperCase())?.[0] ?? null;
+  return extractGameCodes(text)[0] ?? null;
 }
 
 export function parseCommand(input: string): ParsedCommand {
   const raw = input.trim();
   const normalised = normaliseCommandText(input);
-  const tokens = words(input);
   if (!normalised) return baseCommand("unknown", { raw }, raw);
 
   const joinMatch = /^(?:join|enter)(?:\s+game)?(?:\s+([a-hj-np-z2-9]{6}))?$/i.exec(normalised);
@@ -127,7 +127,7 @@ export function parseCommand(input: string): ParsedCommand {
 
   const pairMatch = /^(exclude|couple|include)\s+(.+?)\s+(?:and\s+)?([^\s,]+(?:\s+[^\s,]+)?)$/i.exec(raw.trim());
   if (pairMatch) {
-    const rest = raw.trim().replace(/^(exclude|couple|include)\s+/i, "").replace(/\s+and\s+/i, " ");
+    const rest = raw.trim().replace(/^(exclude|couple|include)\s+/i, "");
     const names = rest.split(/\s*,\s*|\s+and\s+/i).map((part) => part.trim()).filter(Boolean);
     if (names.length === 2) {
       return baseCommand(pairMatch[1].toLowerCase() === "include" ? "include" : "exclude", { firstName: names[0], secondName: names[1] }, raw);
@@ -150,14 +150,22 @@ export function parseCommand(input: string): ParsedCommand {
     return baseCommand(exact, {}, raw);
   }
 
+  for (const embeddedForCommand of extractGameCodes(raw)) {
+    const withoutCode = raw.replace(new RegExp(`\\b${embeddedForCommand}\\b`, "i"), "").trim();
+    if (!withoutCode) continue;
+    const parsedWithoutCode = parseCommand(withoutCode);
+    if (parsedWithoutCode.intent !== "unknown" && parsedWithoutCode.intent !== "routeGame") {
+      return {
+        ...parsedWithoutCode,
+        args: { ...parsedWithoutCode.args, code: embeddedForCommand },
+        matchedText: raw
+      };
+    }
+  }
+
   const fuzzy = fuzzySynonym(normalised);
   if (fuzzy) {
     return baseCommand(fuzzy.intent, {}, raw, "fuzzy");
-  }
-
-  const embeddedCode = extractGameCode(raw);
-  if (embeddedCode && tokens.length <= 2) {
-    return baseCommand("routeGame", { code: embeddedCode }, raw);
   }
 
   return baseCommand("unknown", { raw }, raw);

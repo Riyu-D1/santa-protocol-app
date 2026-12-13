@@ -3,27 +3,30 @@ const HELP_OR_LEAVE = "Text HELP for help or LEAVE to leave.";
 function money(amountMinor: number, currency: string): string {
   const amount = (amountMinor / 100).toFixed(amountMinor % 100 === 0 ? 0 : 2);
   const symbols: Record<string, string> = { GBP: "£", USD: "$", EUR: "€", AUD: "A$", NZD: "NZ$", INR: "₹", ZAR: "R", SGD: "S$" };
-  return `${symbols[currency] ?? `${currency} `}${amount}`;
+  const code = currency.toUpperCase();
+  return `${symbols[code] ?? `${code} `}${amount}`;
 }
 
 export const copy = {
   help: `I can help you join, name players, collect wishes and run the draw. ${HELP_OR_LEAVE}`,
   hostHelp: `You can set BUDGET, DATE, EXCLUDE two names, REMIND, DRAW or CANCEL. ${HELP_OR_LEAVE}`,
-  stopConfirm: `You are opted out of Santa Protocol messages. You will receive no more messages; text START to opt back in or HELP for help.`,
-  startConfirm: `You are opted back in to Santa Protocol messages. ${HELP_OR_LEAVE}`,
   unknownNoGame: `Text JOIN to start a Secret Santa or JOIN followed by a code to join one. Reply HELP for help or STOP to opt out.`,
-  gameNotFound: `I could not find that game. Check the code and text JOIN followed by the code.`,
+  gameNotFound: `I couldn't find that game. Check the code and text JOIN followed by the code.`,
   alreadyHosting: (code: string) => `You already have a game on the go: ${code}. Text HELP for host commands or LEAVE to leave it.`,
   tooManyGames: `You already have three active games, so I cannot start another just now. Finish or cancel one first.`,
   hostWelcome: `Welcome to Santa Protocol 🎅 What should we call you?`,
-  hostShare: (code: string, numberCopy: string) => `Share this: text JOIN ${code} to ${numberCopy}. Your live board link will arrive separately.`,
+  hostShare: (code: string, numberCopy: string, inviteLink: string | null) => {
+    const invite = inviteLink ? `, or send them ${inviteLink}` : "";
+    return `Share this: text JOIN ${code} to ${numberCopy}${invite}. Your private live board link is only for you.`;
+  },
+  viewerLink: (url: string) => `Your private live board: ${url}. Keep it secret and text HELP for help or LEAVE to leave.`,
   guestWelcome: `You are in 🎁 What should we call you?`,
   alreadyInGame: `You are already in this game. Text STATUS for the latest or LEAVE to leave.`,
   joinClosed: `That game has already drawn names, so nobody new can join. Text HELP for help or LEAVE to leave.`,
   joinFinished: `That game is finished. Text JOIN to start a new one.`,
   gameFull: `That game is full. Ask the host to start another one if needed.`,
   rejoined: `Welcome back. What should we call you?`,
-  nameSet: (name: string) => `Lovely, I will call you ${name}. Text WISH followed by gift ideas whenever you like.`,
+  nameSet: (name: string) => `Lovely, ${name}. Text WISH with ideas; the host draws names when everyone is ready.`,
   nameNeeded: `What should we call you?`,
   wishAdded: `Added to your wishlist. Text WISHES to see it or CLEAR WISHES to start again.`,
   wishesEmpty: `Your wishlist is empty. Text WISH followed by something you would like.`,
@@ -73,6 +76,9 @@ export const copy = {
   gameRenamed: (name: string) => `Game renamed to ${name}. Text HELP for host commands.`,
   closeBeforeDraw: `Names have not been drawn yet. Use CANCEL if you do not want to continue.`,
   closedBroadcast: `This Secret Santa is finished. Thank you for playing 🎄`,
+  showPairsOnlyAfterFinish: `Pairs can only be shown after the game is finished. Text CLOSE after the exchange first.`,
+  pairsShown: `Pairs are now visible on your private live board. Text SHOW PAIRS again to hide them.`,
+  pairsHidden: `Pairs are hidden on your private live board. Text SHOW PAIRS again to reveal them.`,
   forwardedWish: (receiver: string, wish: string) => `${receiver} added to their wishlist: ${wish}. Text HELP for help or LEAVE to leave.`,
   forwardedWishClear: (receiver: string) => `${receiver} cleared their wishlist. Text HELP for help or LEAVE to leave.`,
   exclusionNotFound: `Those two players were not excluded. Text HELP for host commands.`,

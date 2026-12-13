@@ -1,3 +1,6 @@
+import { currencyForHandle } from "../game/currency";
+import { normaliseHandle as normaliseTrustHandle } from "../trust/handles";
+
 const MONTHS: Record<string, number> = {
   january: 0,
   jan: 0,
@@ -110,30 +113,5 @@ export function formatExchangeDate(iso: string): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? displayDate(iso) : iso;
 }
 
-export function inferCurrencyFromHandle(handle: string): string {
-  if (/^\+44/.test(handle)) return "GBP";
-  if (/^\+1/.test(handle)) return "USD";
-  if (/^\+353/.test(handle)) return "EUR";
-  if (/^\+61/.test(handle)) return "AUD";
-  if (/^\+64/.test(handle)) return "NZD";
-  if (/^\+91/.test(handle)) return "INR";
-  if (/^\+27/.test(handle)) return "ZAR";
-  if (/^\+65/.test(handle)) return "SGD";
-  return "USD";
-}
-
-export function normaliseHandle(handle: string): string {
-  const trimmed = handle.trim();
-  if (trimmed.includes("@")) return trimmed.toLowerCase();
-  const digits = trimmed.replace(/[^\d+]/g, "");
-  return digits.startsWith("+") ? digits : `+${digits.replace(/^\+/, "")}`;
-}
-
-export function generateGameCode(random: () => number = Math.random): string {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let code = "";
-  for (let index = 0; index < 6; index += 1) {
-    code += alphabet[Math.floor(random() * alphabet.length)];
-  }
-  return code;
-}
+export const inferCurrencyFromHandle = currencyForHandle;
+export const normaliseHandle = normaliseTrustHandle;

@@ -42,8 +42,9 @@ describe("conversation copy lint", () => {
     for (const mark of emoji) expect(ALLOWED_EMOJI.has(mark)).toBe(true);
   });
 
-  it.each(copyStrings())("%s has no markdown or links", (_key, text) => {
-    expect(text).not.toMatch(/[*_`#[\]]|https?:\/\//u);
+  it.each(copyStrings())("%s has no markdown or links", (key, text) => {
+    expect(text).not.toMatch(/[*_`#[\]]/u);
+    if (key !== "viewerLink") expect(text).not.toMatch(/https?:\/\//u);
   });
 
   it.each(copyStrings())("%s ends long replies with help or leave guidance", (_key, text) => {

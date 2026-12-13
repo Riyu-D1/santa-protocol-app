@@ -27,6 +27,7 @@ const intents = [
   "confirmCancel",
   "renameGame",
   "close",
+  "showPairs",
   "routeGame"
 ] as const;
 

@@ -13,17 +13,19 @@ type EngineGuardianContext = {
 function guardianContext(context: EngineGuardianContext): { context: GuardianContext; activePlayers: EnginePlayer[] } | null {
   if (!context.game) return null;
   const activePlayers = context.players.filter((player) => player.state === "ACTIVE");
+  const assignedIds = new Set(context.assignments.flatMap((assignment) => [assignment.giverId, assignment.receiverId]));
+  const guardianPlayers = context.players.filter((player) => player.state === "ACTIVE" || assignedIds.has(player.id));
   return {
     activePlayers,
     context: {
       gameId: context.game.id,
       gameState: context.game.state,
-      names: Object.fromEntries(activePlayers.map((player) => [player.id, player.name ?? "Unnamed player"])),
-      nicknames: Object.fromEntries(activePlayers.map((player) => [player.id, []])),
-      handles: Object.fromEntries(activePlayers.map((player) => [player.id, player.handle])),
+      names: Object.fromEntries(guardianPlayers.map((player) => [player.id, player.name ?? "Unnamed player"])),
+      nicknames: Object.fromEntries(guardianPlayers.map((player) => [player.id, []])),
+      handles: Object.fromEntries(guardianPlayers.map((player) => [player.id, player.handle])),
       assignments: context.assignments.map((assignment) => ({ giver_id: assignment.giverId, receiver_id: assignment.receiverId })),
       wishDetails: Object.fromEntries(
-        activePlayers.map((player) => [player.id, context.wishlists[player.id] ?? []])
+        guardianPlayers.map((player) => [player.id, context.wishlists[player.id] ?? []])
       )
     }
   };

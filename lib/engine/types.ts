@@ -1,4 +1,6 @@
-export type EngineGameState = "OPEN" | "DRAWN" | "FINISHED" | "CANCELLED";
+import type { GameState } from "../game/states";
+
+export type EngineGameState = GameState;
 export type EnginePlayerState = "ACTIVE" | "LEFT";
 
 export interface EngineGame {
@@ -11,6 +13,8 @@ export interface EngineGame {
   currency: string;
   exchangeDate: string | null;
   playerCap: number;
+  viewerTokenHash: string | null;
+  showPairs: boolean;
   version: number;
   drawAnnouncedAt: string | null;
   drawnAt: string | null;
@@ -60,6 +64,8 @@ export interface DirectMessageRequest {
   toHandle: string;
   text: string;
   idempotencyKey: string;
+  /** Legally required final compliance confirmation; bypasses suppression once. */
+  system?: boolean;
 }
 
 export interface BroadcastRequest {
@@ -94,6 +100,7 @@ export type CommandIntent =
   | "confirmCancel"
   | "renameGame"
   | "close"
+  | "showPairs"
   | "routeGame"
   | "unknown";
 
@@ -133,6 +140,11 @@ export interface GuardianDecision {
   verdict: "allow" | "rewrite" | "block";
   text: string;
   reason?: string;
+}
+
+export interface ViewerLink {
+  url: string;
+  tokenHash: string;
 }
 
 export interface ScheduledTaskRequest {

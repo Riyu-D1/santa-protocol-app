@@ -1,3 +1,4 @@
+import { canTransition } from "../game/states";
 import type { ConversationStore } from "./ports";
 import type { EngineAssignment, EngineExclusion, EngineGame, EngineGameState, EnginePlayer } from "./types";
 
@@ -28,6 +29,9 @@ export class InMemoryConversationStore implements ConversationStore {
   }
 
   async createGame(input: Omit<EngineGame, "version" | "createdAt" | "updatedAt">): Promise<EngineGame> {
+    if (this.games.has(input.id) || [...this.games.values()].some((game) => game.code === input.code)) {
+      throw new Error("game code or id already exists");
+    }
     const now = new Date().toISOString();
     const game: EngineGame = { ...input, version: 1, createdAt: now, updatedAt: now };
     this.games.set(game.id, game);
@@ -58,7 +62,7 @@ export class InMemoryConversationStore implements ConversationStore {
     patch: Partial<EngineGame> = {}
   ): Promise<EngineGame | null> {
     const game = this.games.get(gameId);
-    if (!game || game.state !== expected) return null;
+    if (!game || game.state !== expected || !canTransition(expected, nextState)) return null;
     const next = this.stamp({ ...game, ...patch, id: game.id, state: nextState, version: game.version + 1 });
     this.games.set(gameId, next);
     return clone(next);
@@ -66,7 +70,7 @@ export class InMemoryConversationStore implements ConversationStore {
 
   async performDraw(gameId: string, assignments: EngineAssignment[], drawnAt: string): Promise<EngineGame | null> {
     const game = this.games.get(gameId);
-    if (!game || game.state !== "OPEN") return null;
+    if (!game || game.state !== "OPEN" || !canTransition("OPEN", "DRAWN")) return null;
     this.assignments.set(gameId, clone(assignments));
     const next = this.stamp({ ...game, state: "DRAWN", drawnAt, version: game.version + 1 });
     this.games.set(gameId, next);
@@ -210,6 +214,7 @@ export class InMemoryConversationStore implements ConversationStore {
     }
     this.pendingRoutes.delete(handle);
     this.helpReplies.delete(handle);
+    this.optOuts.add(handle);
   }
 
   async helpReplyCountSince(handle: string, sinceIso: string): Promise<number> {

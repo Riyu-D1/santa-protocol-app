@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { restartText, stoppedText } from "../trust/copy";
 import { createConversationEngine } from "./engine";
 import { parseCommand } from "./commands";
 import { copy } from "./copy";
@@ -108,9 +109,12 @@ describe("command parser", () => {
   it("parses names, wishes, budgets, dates and pair commands", () => {
     expect(parseCommand("NAME Priya").args.name).toBe("Priya");
     expect(parseCommand("wish a blue scarf").args.wish).toBe("a blue scarf");
-    expect(parseCommand("BUDGET £25")).toMatchObject({ intent: "budget", args: { amountMinor: 2500, currency: "GBP" } });
+    expect(parseCommand("BUDGET £25")).toMatchObject({ intent: "budget", args: { amountMinor: 2500, currency: "gbp" } });
     expect(parseCommand("DATE 24 December").args.datePhrase).toBe("24 December");
     expect(parseCommand("EXCLUDE Alice and Bob").args).toMatchObject({ firstName: "Alice", secondName: "Bob" });
+    expect(parseCommand("SHOW PAIRS").intent).toBe("showPairs");
+    expect(parseCommand("STATUS GAME2A")).toMatchObject({ intent: "status", args: { code: "GAME2A" } });
+    expect(parseCommand("GAME2A").intent).toBe("unknown");
   });
 });
 
@@ -252,11 +256,20 @@ describe("lifecycle and permissions", () => {
     expect((await store.getGame(game.id))?.state).toBe("CANCELLED");
   });
 
-  it("closes a drawn game through the simplified lifecycle", async () => {
-    const { engine, store, game } = await seedNamedGame(3);
+  it("closes a drawn game through the simplified lifecycle and toggles pairs only after finish", async () => {
+    const { engine, store, messaging, game } = await seedNamedGame(3);
     await engine.handleInbound({ handle: HOST, text: "DRAW" });
+    await engine.handleInbound({ handle: HOST, text: "SHOW PAIRS" });
+    expect((await store.getGame(game.id))?.showPairs).toBe(false);
+    expect(messaging.textsFor(HOST).at(-1)).toBe(copy.showPairsOnlyAfterFinish);
+
     await engine.handleInbound({ handle: HOST, text: "CLOSE" });
     expect((await store.getGame(game.id))?.state).toBe("FINISHED");
+    await engine.handleInbound({ handle: HOST, text: "SHOW PAIRS" });
+    expect((await store.getGame(game.id))?.showPairs).toBe(true);
+    expect(messaging.textsFor(HOST).at(-1)).toBe(copy.pairsShown);
+    await engine.handleInbound({ handle: HOST, text: "SHOW PAIRS" });
+    expect((await store.getGame(game.id))?.showPairs).toBe(false);
   });
 });
 
@@ -265,11 +278,11 @@ describe("compliance commands and scheduling", () => {
     const { engine, messaging } = await seedNamedGame(3);
     messaging.direct.length = 0;
     await engine.handleInbound({ handle: ALICE, text: "STOP" });
-    expect(messaging.textsFor(ALICE)).toEqual([copy.stopConfirm]);
+    expect(messaging.textsFor(ALICE)).toEqual([stoppedText]);
     await engine.handleInbound({ handle: ALICE, text: "STATUS" });
     expect(messaging.textsFor(ALICE)).toHaveLength(1);
     await engine.handleInbound({ handle: ALICE, text: "START" });
-    expect(messaging.textsFor(ALICE).at(-1)).toBe(copy.startConfirm);
+    expect(messaging.textsFor(ALICE).at(-1)).toBe(restartText);
   });
 
   it("schedules host and unnamed-player nudges", async () => {

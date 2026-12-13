@@ -1,7 +1,10 @@
-import { randomInt, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { draw as drawAssignments, NoValidDrawError } from "../agents/matchmaker";
+import { randomGameCode } from "../game/codes";
 import { appendWishItem, normaliseWishText } from "../agents/interviewer/wishes";
-import { extractGameCode, parseCommand } from "./commands";
+import { contactEmail as configuredContactEmail, deletedText, restartText, stoppedText } from "../trust/copy";
+import { classifyTrustKeyword } from "../trust/keywords";
+import { extractGameCodes, normaliseCommandText, parseCommand } from "./commands";
 import { copy, formatMoney, helpCopy } from "./copy";
 import { InMemoryConversationStore } from "./memory-store";
 import type {
@@ -12,7 +15,8 @@ import type {
   GuardianPort,
   IdPort,
   MessagingPort,
-  SchedulerPort
+  SchedulerPort,
+  ViewerLinkPort
 } from "./ports";
 import type {
   BroadcastRequest,
@@ -26,7 +30,7 @@ import type {
   ParsedCommand,
   ScheduledTaskRequest
 } from "./types";
-import { formatExchangeDate, generateGameCode, inferCurrencyFromHandle, normaliseHandle, parseExchangeDate } from "./values";
+import { formatExchangeDate, inferCurrencyFromHandle, normaliseHandle, parseExchangeDate } from "./values";
 
 const HOST_GAME_LIMIT = 3;
 const DEFAULT_PLAYER_CAP = 30;
@@ -40,12 +44,14 @@ export interface ConversationEngineOptions {
   messaging: MessagingPort;
   guardian?: GuardianPort;
   scheduler?: SchedulerPort;
+  viewerLinks?: ViewerLinkPort;
   ai?: AiIntentPort;
   giftScout?: GiftScoutPort;
   clock?: ClockPort;
   ids?: IdPort;
   senderNumber?: string;
   contactEmail?: string;
+  appUrl?: string | null;
 }
 
 class CryptoIds implements IdPort {
@@ -54,7 +60,7 @@ class CryptoIds implements IdPort {
   }
 
   gameCode(): string {
-    return generateGameCode(() => randomInt(0, 32) / 32);
+    return randomGameCode();
   }
 }
 
@@ -84,6 +90,11 @@ function active(player: EnginePlayer): boolean {
 
 function pairKey(first: string, second: string): string {
   return [first, second].sort().join(":");
+}
+
+function autoFinishRunAt(game: EngineGame, drawNow: Date): string {
+  const basis = game.exchangeDate ? Date.parse(game.exchangeDate) + 7 * 24 * 60 * 60 * 1000 : drawNow.getTime() + 60 * 24 * 60 * 60 * 1000;
+  return iso(new Date(basis));
 }
 
 function redactUnmatched(text: string): string {
@@ -143,24 +154,28 @@ export class ConversationEngine {
   private readonly messaging: MessagingPort;
   private readonly guardian: GuardianPort;
   private readonly scheduler?: SchedulerPort;
+  private readonly viewerLinks?: ViewerLinkPort;
   private readonly ai?: AiIntentPort;
   private readonly giftScout?: GiftScoutPort;
   private readonly clock: ClockPort;
   private readonly ids: IdPort;
   private readonly senderNumber: string;
   private readonly contactEmail: string;
+  private readonly appUrl: string | null;
 
   constructor(options: ConversationEngineOptions) {
     this.store = options.store ?? new InMemoryConversationStore();
     this.messaging = options.messaging;
     this.guardian = options.guardian ?? new AllowingGuardian();
     this.scheduler = options.scheduler;
+    this.viewerLinks = options.viewerLinks;
     this.ai = options.ai;
     this.giftScout = options.giftScout;
     this.clock = options.clock ?? new SystemClock();
     this.ids = options.ids ?? new CryptoIds();
     this.senderNumber = options.senderNumber ?? "this number";
-    this.contactEmail = options.contactEmail ?? process.env.NEXT_PUBLIC_CONTACT_EMAIL ?? "[OPERATOR_CONTACT_EMAIL]";
+    this.contactEmail = options.contactEmail ?? configuredContactEmail();
+    this.appUrl = options.appUrl === undefined ? process.env.NEXT_PUBLIC_APP_URL ?? null : options.appUrl;
   }
 
   private now(): Date {
@@ -193,7 +208,7 @@ export class ConversationEngine {
     request: DirectMessageRequest,
     actions: EngineAction[]
   ): Promise<void> {
-    if (await this.store.isOptedOut(request.toHandle)) {
+    if (!request.system && await this.store.isOptedOut(request.toHandle)) {
       actions.push({ type: "blocked", gameId: request.gameId ?? undefined, toHandle: request.toHandle, detail: "recipient-opted-out" });
       return;
     }
@@ -250,9 +265,9 @@ export class ConversationEngine {
     }
   }
 
-  private async memberships(handle: string): Promise<Array<{ game: EngineGame; player: EnginePlayer }>> {
+  private async memberships(handle: string, includeFinished = false): Promise<Array<{ game: EngineGame; player: EnginePlayer }>> {
     return (await this.store.listMemberships(handle)).filter(
-      (entry) => entry.player.state === "ACTIVE" && (entry.game.state === "OPEN" || entry.game.state === "DRAWN")
+      (entry) => entry.player.state === "ACTIVE" && (entry.game.state === "OPEN" || entry.game.state === "DRAWN" || (includeFinished && entry.game.state === "FINISHED"))
     );
   }
 
@@ -262,8 +277,7 @@ export class ConversationEngine {
     memberships: Array<{ game: EngineGame; player: EnginePlayer }>
   ): Promise<{ game: EngineGame; player: EnginePlayer } | "which-game" | null> {
     if (memberships.length === 0) return null;
-    const explicit = extractGameCode(command.args.raw ?? command.matchedText);
-    if (explicit) {
+    for (const explicit of extractGameCodes(command.args.raw ?? command.matchedText)) {
       const explicitEntry = memberships.find((entry) => entry.game.code === explicit);
       if (explicitEntry) return explicitEntry;
     }
@@ -321,9 +335,20 @@ export class ConversationEngine {
       }
 
       const createdAt = iso(now);
+      const gameId = this.ids.id("game");
+      let code = "";
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        const candidate = this.ids.gameCode();
+        if (!(await this.store.findGameByCode(candidate))) {
+          code = candidate;
+          break;
+        }
+      }
+      if (!code) throw new Error("Could not allocate a unique game code");
+      const viewerLink = this.viewerLinks ? await this.viewerLinks.create(gameId, code) : null;
       const game = await this.store.createGame({
-        id: this.ids.id("game"),
-        code: this.ids.gameCode(),
+        id: gameId,
+        code,
         name: "Secret Santa",
         hostHandle: handle,
         state: "OPEN",
@@ -331,6 +356,8 @@ export class ConversationEngine {
         currency: inferCurrencyFromHandle(handle),
         exchangeDate: null,
         playerCap: DEFAULT_PLAYER_CAP,
+        viewerTokenHash: viewerLink?.tokenHash ?? null,
+        showPairs: false,
         drawAnnouncedAt: null,
         drawnAt: null,
         finishedAt: null,
@@ -359,9 +386,18 @@ export class ConversationEngine {
         gameId: game.id,
         playerId: player.id,
         toHandle: handle,
-        text: copy.hostShare(game.code, this.senderNumber),
+        text: copy.hostShare(game.code, this.senderNumber, this.appUrl ? `${this.appUrl.replace(/\/$/, "")}/j/${game.code}` : null),
         idempotencyKey: `engine:${game.id}:host-share`
       }, actions);
+      if (viewerLink) {
+        await this.direct({
+          gameId: game.id,
+          playerId: player.id,
+          toHandle: handle,
+          text: copy.viewerLink(viewerLink.url),
+          idempotencyKey: `engine:${game.id}:viewer-link`
+        }, actions);
+      }
       await this.schedule({
         gameId: game.id,
         kind: "open-game-host-nudge",
@@ -487,7 +523,8 @@ export class ConversationEngine {
       return;
     }
 
-    const exclusions = await this.store.listExclusions(game.id);
+    const activeIds = new Set(activePlayers.map((player) => player.id));
+    const exclusions = (await this.store.listExclusions(game.id)).filter((entry) => activeIds.has(entry.playerAId) && activeIds.has(entry.playerBId));
     let result;
     try {
       result = drawAssignments(
@@ -544,8 +581,8 @@ export class ConversationEngine {
     await this.schedule({
       gameId: game.id,
       kind: "auto-finish",
-      runAt: iso(new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000)),
-      dedupeKey: `auto-finish:${game.id}`
+      runAt: autoFinishRunAt(drawn, now),
+      dedupeKey: `auto-finish:${game.id}:${drawn.exchangeDate ?? "draw-plus-60"}`
     }, actions);
   }
 
@@ -647,23 +684,13 @@ export class ConversationEngine {
         else await directToPlayer(copy.statusCancelled, "status");
         return;
       }
-      case "deleteMe": {
-        const activeMemberships = await this.memberships(player.handle);
-        if (activeMemberships.length > 0) {
-          await directToPlayer(copy.deleteWhileActive, "delete-refused");
-          return;
-        }
-        await this.store.deleteHandleData(player.handle);
-        await this.direct({ gameId: null, playerId: null, toHandle: player.handle, text: copy.deleted, idempotencyKey: `engine:${player.handle}:deleted` }, actions);
-        return;
-      }
       case "confirmCancel":
         break;
       default:
         break;
     }
 
-    const hostCommands = new Set(["budget", "date", "exclude", "include", "kick", "remind", "draw", "reopen", "cancel", "confirmCancel", "renameGame", "close"]);
+    const hostCommands = new Set(["budget", "date", "exclude", "include", "kick", "remind", "draw", "reopen", "cancel", "confirmCancel", "renameGame", "close", "showPairs"]);
     if (hostCommands.has(command.intent) && !isHost) {
       await directToPlayer(copy.hostOnly, "host-only");
       return;
@@ -693,6 +720,13 @@ export class ConversationEngine {
         await directToPlayer(copy.dateSet(parsed.display), "date");
         if (game.state === "DRAWN") {
           await this.broadcast({ gameId: game.id, text: copy.dateChanged(parsed.display), idempotencyKey: `engine:${game.id}:date-changed:${parsed.iso}` }, actions);
+          const updatedGame = { ...game, exchangeDate: parsed.iso };
+          await this.schedule({
+            gameId: game.id,
+            kind: "auto-finish",
+            runAt: autoFinishRunAt(updatedGame, now),
+            dedupeKey: `auto-finish:${game.id}:${parsed.iso}`
+          }, actions);
         }
         return;
       }
@@ -790,6 +824,16 @@ export class ConversationEngine {
         if (closed) await this.broadcast({ gameId: game.id, text: copy.closedBroadcast, idempotencyKey: `engine:${game.id}:closed` }, actions);
         return;
       }
+      case "showPairs": {
+        if (game.state !== "FINISHED") {
+          await directToPlayer(copy.showPairsOnlyAfterFinish, "show-pairs-too-early");
+          return;
+        }
+        const nextValue = !game.showPairs;
+        await this.store.updateGame(game.id, { showPairs: nextValue });
+        await directToPlayer(nextValue ? copy.pairsShown : copy.pairsHidden, `show-pairs:${nextValue}`);
+        return;
+      }
       default:
         break;
     }
@@ -833,16 +877,28 @@ export class ConversationEngine {
     const actions: EngineAction[] = [];
     const handle = normaliseHandle(input.handle);
     const now = input.receivedAt ? new Date(input.receivedAt) : this.now();
-    const command = await this.parse(input.text);
+    const trustKeyword = classifyTrustKeyword(input.text);
+    const parsedCommand = await this.parse(input.text);
+    let command: ParsedCommand = trustKeyword === "stop"
+      ? { ...parsedCommand, intent: "stop" }
+      : trustKeyword === "start"
+        ? { ...parsedCommand, intent: "start" }
+        : trustKeyword === "delete_me"
+          ? { ...parsedCommand, intent: "deleteMe" }
+          : parsedCommand;
 
     if (command.intent === "stop") {
-      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: copy.stopConfirm, idempotencyKey: `engine:${handle}:stop` }, actions);
+      const activeMemberships = await this.memberships(handle);
+      for (const membership of activeMemberships) {
+        await this.store.updatePlayer(membership.player.id, { state: "LEFT", leftAt: iso(now) });
+      }
+      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: stoppedText, idempotencyKey: `engine:${handle}:stop` }, actions);
       await this.store.optOut(handle);
       return { handled: true, intent: "stop", actions };
     }
     if (command.intent === "start") {
       await this.store.optIn(handle);
-      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: copy.startConfirm, idempotencyKey: `engine:${handle}:start` }, actions);
+      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: restartText, idempotencyKey: `engine:${handle}:start` }, actions);
       return { handled: true, intent: "start", actions };
     }
     if (await this.store.isOptedOut(handle)) {
@@ -853,7 +909,11 @@ export class ConversationEngine {
       return this.handleJoin(handle, command, actions, now);
     }
 
-    const memberships = await this.memberships(handle);
+    const memberships = await this.memberships(handle, command.intent === "showPairs" || command.intent === "status");
+    const exactCode = extractGameCodes(input.text).find((candidate) => normaliseCommandText(input.text).toUpperCase() === candidate);
+    if (exactCode && memberships.some((membership) => membership.game.code === exactCode)) {
+      command = { ...command, intent: "routeGame", args: { ...command.args, code: exactCode } };
+    }
     if (command.intent === "deleteMe") {
       if (memberships.length > 0) {
         const entry = memberships[0];
@@ -867,7 +927,7 @@ export class ConversationEngine {
         return { handled: true, intent: "deleteMe", gameId: entry.game.id, actions };
       }
       await this.store.deleteHandleData(handle);
-      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: copy.deleted, idempotencyKey: `engine:${handle}:deleted` }, actions);
+      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: deletedText, idempotencyKey: `engine:${handle}:deleted`, system: true }, actions);
       return { handled: true, intent: "deleteMe", actions };
     }
     if (command.intent === "routeGame" && command.args.code) {
@@ -883,6 +943,9 @@ export class ConversationEngine {
         }, actions);
         return { handled: true, intent: "routeGame", gameId: entry.game.id, actions };
       }
+    }
+    if (command.intent === "routeGame") {
+      command = { ...command, intent: "unknown", args: { ...command.args, raw: command.args.raw ?? input.text } };
     }
 
     const selected = await this.selectMembership(handle, command, memberships);

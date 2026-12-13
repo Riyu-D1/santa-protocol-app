@@ -2,7 +2,8 @@ export { ConversationEngine, createConversationEngine, type ConversationEngineOp
 export { InMemoryConversationStore } from "./memory-store";
 export { parseCommand, extractGameCode, COMMAND_SYNONYMS, normaliseCommandText } from "./commands";
 export { copy, formatMoney } from "./copy";
-export { inferCurrencyFromHandle, normaliseHandle, parseExchangeDate, generateGameCode } from "./values";
+export { inferCurrencyFromHandle, normaliseHandle, parseExchangeDate } from "./values";
 export { createAiIntentPort, type AiIntentPortOptions } from "./ai-intent";
+export { ConversationEngineHarnessAdapter, type HarnessGameSnapshot, type HarnessInboundEvent, type HarnessTextSender } from "./harness-adapter";
 export type * from "./types";
 export type * from "./ports";
