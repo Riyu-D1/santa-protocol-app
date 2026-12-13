@@ -140,7 +140,7 @@ describe("B1: joiners after the third player are full participants", () => {
     expect(world.engine.gameByCode(code)?.players.find((p) => p.handle === P6)).toBeUndefined();
     const replies = world.provider.sent.slice(sentBefore).filter((m) => m.to === P6);
     expect(replies.length).toBeGreaterThan(0);
-    expect(replies[0].text).toMatch(/couldn't find|already drawn|closed|finished/i);
+    expect(replies[0].text).toMatch(/couldn't find|already drawn|closed/i);
   });
 
   it("draw with fewer than 3 players does not transition and explains why", async () => {
