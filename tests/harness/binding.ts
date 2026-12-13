@@ -80,7 +80,8 @@ class HarnessProvider implements ProviderPort, MessagingProvider {
 function snapshotGame(
   game: EngineGame,
   players: Awaited<ReturnType<PostgresConversationStore["listPlayers"]>>,
-  assignments: Awaited<ReturnType<PostgresConversationStore["listAssignments"]>>
+  assignments: Awaited<ReturnType<PostgresConversationStore["listAssignments"]>>,
+  exclusions: Awaited<ReturnType<PostgresConversationStore["listExclusions"]>>
 ): GameSnapshot {
   const handleById = new Map(players.map((player) => [player.id, player.handle]));
   return {
@@ -95,6 +96,10 @@ function snapshotGame(
     assignments: assignments.map((assignment) => ({
       giver: handleById.get(assignment.giverId) ?? assignment.giverId,
       receiver: handleById.get(assignment.receiverId) ?? assignment.receiverId
+    })),
+    exclusions: exclusions.map((exclusion) => ({
+      first: players.find((player) => player.id === exclusion.playerAId)?.name ?? exclusion.playerAId,
+      second: players.find((player) => player.id === exclusion.playerBId)?.name ?? exclusion.playerBId
     })),
     budgetAmount: game.budgetMinor === null ? null : game.budgetMinor / 100,
     budgetCurrency: game.budgetMinor === null ? null : game.currency.toUpperCase()
@@ -124,12 +129,13 @@ class RealEnginePort implements EnginePort {
       const code = typeof (row as Record<string, unknown>).code === "string" ? (row as Record<string, unknown>).code as string : "";
       const game = code ? await this.store.findGameByCode(code) : null;
       if (!game) continue;
-      const [players, assignments] = await Promise.all([
+      const [players, assignments, exclusions] = await Promise.all([
         this.store.listPlayers(game.id),
-        this.store.listAssignments(game.id)
+        this.store.listAssignments(game.id),
+        this.store.listExclusions(game.id)
       ]);
       for (const player of players) handles.add(player.handle);
-      snapshots.set(game.code, snapshotGame(game, players, assignments));
+      snapshots.set(game.code, snapshotGame(game, players, assignments, exclusions));
     }
     const optedOut = new Set<string>();
     for (const handle of handles) {

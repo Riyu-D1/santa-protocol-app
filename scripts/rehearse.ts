@@ -5,12 +5,11 @@
  * a wishlist update forwarded after the draw, host CLOSE -> FINISHED.
  * Prints the whole conversation as a transcript and writes docs/REHEARSAL.md.
  *
- * The rehearsal runs against the quality-harness binding
- * (tests/harness/binding.ts). While WS-A/WS-B/WS-C are in flight that means
- * the reference engine; after integration it must run against the real
- * engine with MESSAGING_PROVIDER=fake and no AI key — the rewiring is a
- * one-file change, documented in docs/QUALITY.md. The transcript format and
- * assertions do not change.
+ * The rehearsal runs against the production-path quality-harness binding
+ * (tests/harness/binding.ts): FakeDatabaseClient -> PostgresConversationStore
+ * -> the real conversation engine -> the durable webhook/job/outbox path ->
+ * the fake provider, with MESSAGING_PROVIDER=fake and no AI key. The
+ * transcript format and assertions do not change.
  *
  * All phone numbers use the fictional +1555 range.
  */
@@ -95,6 +94,10 @@ async function main(): Promise<void> {
   check("6 active players (host + 5 guests)", players.filter((p) => p.state === "active").length === 6);
   check("everyone is named", players.every((p) => p.name !== null));
 
+  await text(HOST, "EXCLUDE Belle Chris");
+  const exclusions = world.engine.gameByCode(code)?.exclusions ?? [];
+  check("Belle/Chris exclusion stored symmetrically", exclusions.some((pair) => [pair.first, pair.second].sort().join("/") === "Belle/Chris"));
+
   console.log("\n--- Act 3: one player opts out ---");
   await text(ELI, "STOP");
   check("Eli is globally opted out", world.engine.isOptedOut(ELI));
@@ -121,6 +124,12 @@ async function main(): Promise<void> {
   check(
     "Eli is nobody's giver or receiver",
     (drawn?.assignments ?? []).every((a) => a.giver !== ELI && a.receiver !== ELI)
+  );
+  const belleHandle = players.find((player) => player.name === "Belle")?.handle;
+  const chrisHandle = players.find((player) => player.name === "Chris")?.handle;
+  check(
+    "Belle and Chris are not paired in either direction",
+    Boolean(belleHandle && chrisHandle) && (drawn?.assignments ?? []).every((a) => new Set([a.giver, a.receiver]).size === 2 && !(new Set([a.giver, a.receiver]).has(belleHandle ?? "") && new Set([a.giver, a.receiver]).has(chrisHandle ?? "")))
   );
   for (const player of [HOST, BELLE, CHRIS, DANA, FREYA]) {
     const dms = world.provider.sent.filter(

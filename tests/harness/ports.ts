@@ -41,6 +41,7 @@ export interface GameSnapshot {
   hostHandle: string;
   players: PlayerSnapshot[];
   assignments: Array<{ giver: string; receiver: string }>;
+  exclusions: Array<{ first: string; second: string }>;
   budgetAmount: number | null;
   budgetCurrency: string | null;
 }

@@ -20,7 +20,7 @@ export const copy = {
   hostWelcome: `Welcome to Santa Protocol 🎅 What should we call you? ${disclosureLine}`,
   hostShare: (code: string, numberCopy: string, inviteLink: string | null) => {
     const invite = inviteLink ? `, or send them ${inviteLink}` : "";
-    return `Share this: text JOIN ${code} to ${numberCopy}${invite}. Your private live board link is only for you; text HELP for help or LEAVE to leave.`;
+    return `Share this: text JOIN ${code} to ${numberCopy}${invite}. Keep your live board link private when it arrives; text HELP for help or LEAVE to leave.`;
   },
   viewerLink: (url: string) => `Your private live board: ${url}. Keep it secret and text HELP for help or LEAVE to leave.`,
   guestWelcome: `You are in 🎁 What should we call you? ${disclosureLine}`,
