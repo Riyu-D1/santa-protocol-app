@@ -15,7 +15,7 @@ const config = [
         {
           patterns: [
             {
-              group: ["@/lib/messaging/adapters/**", "**/lib/messaging/adapters/**"],
+              group: ["@/lib/messaging/adapters/**", "**/lib/messaging/adapters/**", "**/messaging/adapters/**"],
               message: "Use the provider-neutral lib/messaging interface; concrete adapters are wiring details."
             }
           ]

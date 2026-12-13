@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FakeDatabaseClient } from "../db/fake";
-import { createFakeAdapter } from "../messaging/adapters/fake";
+import { createFakeAdapter } from "../messaging";
 import { createMessenger } from "../messaging/messenger";
 import { flushOutbox } from "../messaging/outbox";
 import { createDatabaseMessagingStore } from "../messaging/store";

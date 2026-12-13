@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Messenger } from "../messaging/messenger";
-import { createFakeAdapter } from "../messaging/adapters/fake";
+import { createFakeAdapter } from "../messaging";
 import { createMessengerMessagingPort } from "./messaging-adapter";
 
 function messengerDouble() {

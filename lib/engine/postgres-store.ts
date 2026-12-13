@@ -1,7 +1,7 @@
 import { randomGameRefCode } from "../db/games";
 import type { DatabaseClient } from "../db/client";
 import { getDatabaseClient } from "../db/client";
-import { gameSchema, playerSchema, type Game, type Player } from "../types/database";
+import { gameSchema, playerSchema } from "../types/database";
 import { handleHash, handleLast4, normaliseHandle } from "../trust/handles";
 import type { ConversationStore } from "./ports";
 import type {

@@ -63,7 +63,7 @@ export interface EnginePort {
 
 /** Records every outbound send; the fake provider of the final spec. */
 export interface ProviderPort {
-  sendText(to: string, text: string, idempotencyKey: string): Promise<void>;
+  sendText(to: string, text: string, idempotencyKey: string): Promise<unknown>;
   sent: SentMessage[];
   reset(): void;
 }

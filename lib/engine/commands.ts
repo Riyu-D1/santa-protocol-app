@@ -72,7 +72,10 @@ function exactSynonym(normalised: string): keyof typeof COMMAND_SYNONYMS | null 
 
 function fuzzySynonym(normalised: string): { intent: keyof typeof COMMAND_SYNONYMS; matchedText: string } | null {
   const inputWords = words(normalised);
-  if (inputWords.length === 0 || inputWords.length > 3) return null;
+  // Player names often look near-command-like ("Player0" in rehearsal data);
+  // digits are never part of the command vocabulary, so do not fuzzy-correct
+  // them into commands. Exact commands are still parsed before this point.
+  if (inputWords.length === 0 || inputWords.length > 3 || /\d/.test(normalised)) return null;
   let best: { intent: keyof typeof COMMAND_SYNONYMS; matchedText: string; distance: number } | null = null;
   for (const [intent, phrases] of Object.entries(COMMAND_SYNONYMS)) {
     for (const phrase of phrases as readonly string[]) {

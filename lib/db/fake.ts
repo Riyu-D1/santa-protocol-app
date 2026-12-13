@@ -150,11 +150,19 @@ function withDefaults(table: string, row: Record<string, unknown>): Record<strin
     row.left_at ??= null;
     row.reminded_no_name_at ??= null;
   }
+  if (table === "webhook_events") {
+    row.received_at ??= now;
+    row.processed_at ??= null;
+    row.status ??= "received";
+    row.payload_json ??= null;
+    row.attempts ??= 0;
+  }
   return row;
 }
 
 const uniqueKeys: Record<string, string[][]> = {
   games: [["id"], ["code"], ["ref_code"]],
+  webhook_events: [["event_id"], ["message_id"]],
   players: [["id"], ["game_id", "handle"]],
   assignments: [["id"], ["game_id", "giver_id"], ["game_id", "receiver_id"]],
   outbox: [["id"], ["idempotency_key"]],
