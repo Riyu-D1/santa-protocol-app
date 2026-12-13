@@ -26,7 +26,11 @@ export function createViewerLinkPort(appUrl = process.env.NEXT_PUBLIC_APP_URL): 
   return {
     async create(gameId, code) {
       if (!appUrl) return null;
-      const secret = process.env.VIEWER_TOKEN_SALT ?? process.env.HANDLE_HASH_SALT ?? "santa-protocol-viewer";
+      const secret = process.env.VIEWER_TOKEN_SALT ?? process.env.HANDLE_HASH_SALT;
+      // A public fallback would make every live-board URL reconstructable by
+      // anyone who knows the open-source code and a game id. No configured
+      // secret means no viewer link, never a predictable one.
+      if (!secret) return null;
       const token = createHmac("sha256", secret).update(`viewer:${gameId}`).digest("hex").slice(0, 32);
       return {
         url: `${appUrl.replace(/\/$/, "")}/live/${code}?k=${token}`,

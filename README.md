@@ -33,7 +33,7 @@ For a no-cost local run use `MESSAGING_PROVIDER=fake`. The fake provider never s
 | `NEXT_PUBLIC_APP_URL` | production | Absolute public URL used in invite/viewer links |
 | `NEXT_PUBLIC_JOIN_NUMBER` | real texting | Public number people text; leave as a fake/test value until a real line exists |
 | `NEXT_PUBLIC_CONTACT_EMAIL` | compliance | Contact shown in HELP, privacy and terms |
-| `PHONE_ENC_KEY`, `HANDLE_HASH_SALT` | privacy | Encryption/hashing secrets; use different long random values |
+| `PHONE_ENC_KEY`, `HANDLE_HASH_SALT`, `VIEWER_TOKEN_SALT` | privacy | Encryption/hashing secrets; use different long random values |
 | `CRON_SECRET` | scheduler | Bearer secret for `/api/jobs/run` |
 | `ADMIN_TOKEN` | operator admin | Token for `/admin` |
 | `FEATURE_POT_PAYMENTS`, `FEATURE_BUDGET_VOTE` | experimental legacy flags | Keep `false` for the default product |
