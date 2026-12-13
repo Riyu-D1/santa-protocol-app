@@ -126,7 +126,7 @@ function mapOutbox(row: unknown): OutboxJob {
   return {
     id: String(r.id),
     gameId: typeof r.game_id === "string" ? r.game_id : undefined,
-    targetType: payload.target_type === "group" ? "group" : "direct",
+    targetType: payload.target_type === "group" || payload.target_type === "group_create" ? payload.target_type : "direct",
     destination: String(r.chat_id ?? payload.destination ?? ""),
     recipientHandle: typeof payload.recipient_handle === "string" ? payload.recipient_handle : undefined,
     text: String(payload.text ?? ""),

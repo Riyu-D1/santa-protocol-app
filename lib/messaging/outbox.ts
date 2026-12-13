@@ -331,6 +331,9 @@ export async function flushOutbox(options: FlushOutboxOptions): Promise<{ sent: 
           idempotencyKey: job.idempotencyKey
         });
         await store.setGameGroupRef?.(job.gameId, created.groupRef);
+        const workshop = await import("../workshop/record").catch(() => null);
+        await workshop?.recordWorkshopEvent({ gameId: job.gameId, agent: "conductor", kind: "group_created" }).catch(() => undefined);
+        await workshop?.recordWorkshopEvent({ gameId: job.gameId, agent: "conductor", kind: "player_added", count: recipients.length }).catch(() => undefined);
         await store.markOutboxSent(job.id, created.providerMessageId ?? job.idempotencyKey);
         await store.logOutbound?.(job, created.providerMessageId ?? job.idempotencyKey);
         counts.sent += 1;

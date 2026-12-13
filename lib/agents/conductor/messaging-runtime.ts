@@ -5,7 +5,7 @@ import type { MessagingStore, ScheduledTask } from "../../messaging/store";
 import type { MessagingProvider } from "../../messaging/types";
 import { createMessengerMessagingPort } from "../../engine/messaging-adapter";
 import { createEngineInboundProcessor } from "../../engine/inbound";
-import type { ConversationEngine } from "../../engine";
+import type { ConversationEngine, ConversationEngineOptions } from "../../engine";
 import type { MessagingPort, SchedulerPort } from "../../engine/ports";
 import { createScheduledTaskHandler, type InboundProcessor, type ScheduledTaskHandler } from "../../messaging/jobs";
 import { createConductorConversationEngine } from "./conversation";
@@ -59,6 +59,17 @@ export function createConversationScheduledTaskHandlers(engine: ConversationEngi
   }]));
 }
 
+
+/** Workshop beats are presentation-only; dynamic import keeps them optional and never blocks game flow. */
+function createDatabaseWorkshopEvents() {
+  return {
+    async record(input: Parameters<NonNullable<ConversationEngineOptions["workshopEvents"]>["record"]>[0]) {
+      const workshop = await import("../../workshop/record").catch(() => null);
+      await workshop?.recordWorkshopEvent(input).catch(() => undefined);
+    }
+  };
+}
+
 let cachedEngine: { providerName: string; engine: ConversationEngine } | undefined;
 
 /**
@@ -74,7 +85,8 @@ export function getConductorConversationEngine(provider: MessagingProvider, stor
       engine: createConductorConversationEngine({
         messaging: ports.messaging,
         scheduler: ports.scheduler,
-        senderNumber: process.env.NEXT_PUBLIC_JOIN_NUMBER ?? "this number"
+        senderNumber: process.env.NEXT_PUBLIC_JOIN_NUMBER ?? "this number",
+        workshopEvents: createDatabaseWorkshopEvents()
       })
     };
   }

@@ -330,8 +330,27 @@ export class PostgresConversationStore implements ConversationStore {
   }
 
   async listMemberships(handle: string): Promise<Array<{ game: EngineGame; player: EnginePlayer }>> {
+    const normalised = normaliseHandle(handle);
+    if (this.db.rpc) {
+      try {
+        const rows = await this.db.rpc("engine_list_memberships", { p_handle_normalised: normalised });
+        if (Array.isArray(rows)) {
+          return rows.flatMap((row) => {
+            if (typeof row !== "object" || row === null) return [];
+            const pair = row as { player_row?: unknown; game_row?: unknown };
+            const game = mapGame(pair.game_row);
+            return [{ game, player: mapPlayer(pair.player_row, game) }];
+          });
+        }
+      } catch {
+        // Fake/test clients and older databases during a rolling deploy may not
+        // execute the join RPC. Preserve correctness with the portable fallback;
+        // migrated production databases use the single joined query above.
+      }
+    }
+
     const rows = await this.db.selectMany("players", {
-      filters: [{ column: "handle_normalised", operator: "eq", value: normaliseHandle(handle) }]
+      filters: [{ column: "handle_normalised", operator: "eq", value: normalised }]
     });
     const output: Array<{ game: EngineGame; player: EnginePlayer }> = [];
     for (const row of rows) {

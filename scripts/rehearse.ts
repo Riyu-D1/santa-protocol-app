@@ -99,8 +99,8 @@ async function main(): Promise<void> {
   await text(ELI, "STOP");
   check("Eli is globally opted out", world.engine.isOptedOut(ELI));
   check(
-    "Eli left the game",
-    world.engine.gameByCode(code)?.players.find((p) => p.handle === ELI)?.state === "left"
+    "Eli remains a member but is not drawn while opted out",
+    world.engine.gameByCode(code)?.players.find((p) => p.handle === ELI)?.state === "active"
   );
   const sentAfterStop = world.provider.sent.length;
   await text(ELI, "hi, are you there?");

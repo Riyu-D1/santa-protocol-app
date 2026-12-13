@@ -64,7 +64,7 @@ export function createEngineGiftScout(options: EngineGiftScoutOptions = {}): Gif
       if (ideas.length === 0) return null;
       const budget = input.budgetMinor === null ? "the agreed budget" : formatMoney(input.budgetMinor, input.currency);
       const ideaText = ideas.join("; ");
-      return `Safest ideas within ${budget}: ${ideaText}. Text HELP for help or LEAVE to leave.`;
+      return { text: `Safest ideas within ${budget}: ${ideaText}. Text HELP for help or LEAVE to leave.`, ideaCount: ideas.length };
     }
   };
 }

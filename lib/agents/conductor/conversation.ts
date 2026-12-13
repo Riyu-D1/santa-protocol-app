@@ -4,6 +4,7 @@ import { createPostgresConversationStore } from "../../engine/postgres-store";
 import type { ViewerLinkPort } from "../../engine/ports";
 import { createAiGiftIdeaProvider, createEngineGiftScout } from "../giftscout/engine";
 import { createEngineGuardian } from "../../guardian/engine";
+import { createAiMediaUnderstanding } from "../../engine/media";
 
 /**
  * Production assembly point for the final-spec conversation layer.
@@ -36,6 +37,7 @@ export function createConductorConversationEngine(options: ConversationEngineOpt
     guardian: options.guardian ?? createEngineGuardian(),
     giftScout: options.giftScout ?? createEngineGiftScout({ generateIdeas: createAiGiftIdeaProvider() ?? undefined }),
     viewerLinks: options.viewerLinks ?? createViewerLinkPort(),
+    mediaUnderstanding: options.mediaUnderstanding ?? createAiMediaUnderstanding() ?? undefined,
     ai: options.ai ?? createAiIntentPort() ?? undefined
   });
 }

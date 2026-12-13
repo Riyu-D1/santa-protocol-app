@@ -147,7 +147,22 @@ export interface GiftScoutPort {
     wishlist: readonly string[];
     budgetMinor: number | null;
     currency: string;
-  }): Promise<string | null>;
+  }): Promise<{ text: string; ideaCount: number } | null>;
+}
+
+
+
+export interface MediaUnderstandingPort {
+  understand(input: { url: string; mime: string; kind: string }): Promise<string | null>;
+}
+
+export interface WorkshopEventPort {
+  record(input: {
+    gameId: string;
+    agent: "conductor" | "interviewer" | "matchmaker" | "treasurer" | "giftscout" | "system";
+    kind: "join" | "player_added" | "wishlist" | "draw" | "budget" | "search" | "group_created";
+    count?: number | null;
+  }): Promise<void>;
 }
 
 export interface ClockPort {

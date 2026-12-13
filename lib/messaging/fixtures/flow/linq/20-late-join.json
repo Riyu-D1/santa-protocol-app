@@ -1,18 +1,18 @@
 {
   "event_type": "message.received",
   "data": {
-    "id": "linq-flow-12",
+    "id": "linq-flow-20",
     "chat": {
-      "id": "chat-host",
+      "id": "chat-08",
       "is_group": false
     },
     "sender_handle": {
-      "handle": "+15550000001"
+      "handle": "+15550000008"
     },
     "parts": [
       {
         "type": "text",
-        "value": "SHOW PAIRS"
+        "value": "JOIN FXTURE"
       }
     ]
   }

@@ -1,0 +1,19 @@
+{
+  "event_type": "message.received",
+  "data": {
+    "id": "linq-flow-10",
+    "chat": {
+      "id": "chat-05",
+      "is_group": false
+    },
+    "sender_handle": {
+      "handle": "+15550000005"
+    },
+    "parts": [
+      {
+        "type": "text",
+        "value": "Frank"
+      }
+    ]
+  }
+}

@@ -364,6 +364,22 @@ describe("WS-A database-backed messaging store", () => {
       status: "queued"
     });
 
+    const groupCreate = {
+      ...job,
+      id: "22222222-2222-4222-8222-222222222222",
+      idempotencyKey: "database-group-create-key",
+      targetType: "group_create" as const,
+      destination: "game:11111111-1111-1111-1111-111111111111",
+      recipientHandles: ["+15550000002"],
+      groupTitle: "Secret Santa"
+    };
+    expect(await store.insertOutbox(groupCreate)).toBe("inserted");
+    expect((await store.listDueOutbox(now, 10)).find((row) => row.id === groupCreate.id)).toMatchObject({
+      targetType: "group_create",
+      recipientHandles: ["+15550000002"],
+      groupTitle: "Secret Santa"
+    });
+
     const claimed = await store.claimOutbox(job.id, now);
     expect(claimed?.status).toBe("sending");
     const future = new Date("2026-12-12T12:05:00Z");
@@ -372,6 +388,7 @@ describe("WS-A database-backed messaging store", () => {
     expect((await store.claimOutbox(job.id, future))?.status).toBe("sending");
 
     await store.suppressOutbox(job.id, "recipient_opted_out");
+    await store.suppressOutbox(groupCreate.id, "test_done");
     expect((await store.listDueOutbox(future, 10))).toHaveLength(0);
   });
 

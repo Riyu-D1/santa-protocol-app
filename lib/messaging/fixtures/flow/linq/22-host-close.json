@@ -1,18 +1,18 @@
 {
   "event_type": "message.received",
   "data": {
-    "id": "linq-flow-09",
+    "id": "linq-flow-22",
     "chat": {
       "id": "chat-host",
       "is_group": false
     },
     "sender_handle": {
-      "handle": "+15550000001"
+      "handle": "+447700900001"
     },
     "parts": [
       {
         "type": "text",
-        "value": "DATE 24 December 2026"
+        "value": "CLOSE"
       }
     ]
   }

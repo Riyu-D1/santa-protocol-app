@@ -88,7 +88,8 @@ export const copy = {
   routeRemembered: (code: string) => `I will use game ${code} for your next reply. Text HELP for help or LEAVE to leave.`,
   hostNudge: (code: string) => `Your game ${code} still needs three players. Share the code when you are ready.`,
   nameNudge: `A quick nudge: what should we call you? Text HELP for help or LEAVE to leave.`,
-  giftFallback: `I cannot think of ideas just now, but their wishlist is the safest guide. Text HELP for help or LEAVE to leave.`
+  giftFallback: `I cannot think of ideas just now, but their wishlist is the safest guide. Text HELP for help or LEAVE to leave.`,
+  mediaUnreadable: `I could not read that photo or voice note just now. Type your wish as text instead, or try again later.`
 } as const;
 
 export function formatMoney(amountMinor: number, currency: string): string {

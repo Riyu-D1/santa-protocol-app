@@ -299,6 +299,18 @@ describe("compliance commands and scheduling", () => {
     expect(messaging.textsFor(ALICE).at(-1)).toBe(restartText);
   });
 
+  it("keeps STOP distinct from LEAVE before draw and removes still-opted-out players at draw", async () => {
+    const { engine, store, game } = await seedNamedGame(4);
+    await engine.handleInbound({ handle: ALICE, text: "STOP" });
+    const alice = [...store.players.values()].find((player) => player.handle === ALICE);
+    expect(alice?.state).toBe("ACTIVE");
+    await engine.handleInbound({ handle: HOST, text: "DRAW" });
+    expect((await store.getPlayer(alice!.id))?.state).toBe("LEFT");
+    const assignments = await store.listAssignments(game.id);
+    expect(assignments).toHaveLength(3);
+    expect(assignments.every((assignment) => assignment.giverId !== alice?.id && assignment.receiverId !== alice?.id)).toBe(true);
+  });
+
   it("schedules host and unnamed-player nudges", async () => {
     const { engine, scheduler } = harness();
     await engine.handleInbound({ handle: HOST, text: "JOIN" });
@@ -342,5 +354,105 @@ describe("compliance commands and scheduling", () => {
     await engine.handleInbound({ handle: HOST, text: "shall we crack on" });
     expect(classify).toHaveBeenCalledWith("shall we crack on");
     expect((await base.store.getGame(game.id))?.state).toBe("DRAWN");
+  });
+});
+
+describe("workshop instrumentation", () => {
+  it("records public-safe join, wishlist, budget, draw and search beats with real counts", async () => {
+    const base = harness();
+    const events: Array<{ agent: string; kind: string; count?: number | null }> = [];
+    const engine = createConversationEngine({
+      store: base.store,
+      messaging: base.messaging,
+      clock: { now: () => new Date("2026-12-01T12:00:00.000Z") },
+      ids: new TestIds(),
+      giftScout: {
+        async answerQuestion() {
+          return { text: "Safest ideas within the agreed budget: scarf.", ideaCount: 1 };
+        }
+      },
+      workshopEvents: {
+        async record(input) {
+          events.push(input);
+        }
+      }
+    });
+
+    await engine.handleInbound({ handle: HOST, text: "JOIN" });
+    await engine.handleInbound({ handle: HOST, text: "Harriet" });
+    const game = [...base.store.games.values()][0];
+    for (const [handle, name] of [[ALICE, "Alice"], [BOB, "Bob"]] as const) {
+      await engine.handleInbound({ handle, text: `JOIN ${game.code}` });
+      await engine.handleInbound({ handle, text: name });
+    }
+    await engine.handleInbound({ handle: ALICE, text: "WISH woolly scarf" });
+    await engine.handleInbound({ handle: HOST, text: "BUDGET 20" });
+    await engine.handleInbound({ handle: HOST, text: "DRAW" });
+    await engine.handleInbound({ handle: ALICE, text: "what should I buy?" });
+
+    expect(events).toContainEqual(expect.objectContaining({ agent: "conductor", kind: "join", count: 1 }));
+    expect(events).toContainEqual(expect.objectContaining({ agent: "conductor", kind: "join", count: 2 }));
+    expect(events).toContainEqual(expect.objectContaining({ agent: "interviewer", kind: "wishlist", count: 1 }));
+    expect(events).toContainEqual(expect.objectContaining({ agent: "treasurer", kind: "budget", count: 20 }));
+    expect(events).toContainEqual(expect.objectContaining({ agent: "matchmaker", kind: "draw", count: 3 }));
+    expect(events).toContainEqual(expect.objectContaining({ agent: "giftscout", kind: "search", count: 1 }));
+    expect(JSON.stringify(events)).not.toContain("+1555000000");
+    expect(JSON.stringify(events)).not.toContain("woolly scarf");
+  });
+});
+
+describe("media wishlist input", () => {
+  it("treats a body-less photo as WISH text when media understanding succeeds", async () => {
+    const base = harness();
+    const engine = createConversationEngine({
+      store: base.store,
+      messaging: base.messaging,
+      clock: { now: () => new Date("2026-12-01T12:00:00.000Z") },
+      ids: new TestIds(),
+      mediaUnderstanding: { async understand() { return "woolly scarf"; } }
+    });
+    await engine.handleInbound({ handle: HOST, text: "JOIN" });
+    await engine.handleInbound({ handle: HOST, text: "Harriet" });
+    const game = [...base.store.games.values()][0];
+    await engine.handleInbound({ handle: ALICE, text: `JOIN ${game.code}` });
+    await engine.handleInbound({ handle: ALICE, text: "Alice" });
+    await engine.handleInbound({
+      handle: ALICE,
+      text: "",
+      media: [{ url: "https://media.example/photo.jpg", mime: "image/jpeg", kind: "image" }]
+    });
+    const alice = [...base.store.players.values()].find((player) => player.handle === ALICE);
+    expect(alice).toBeTruthy();
+    await expect(base.store.listWishlist(alice!.id)).resolves.toEqual(["woolly scarf"]);
+    expect(base.messaging.textsFor(ALICE).at(-1)).toBe(copy.wishAdded);
+  });
+
+  it("returns a polite typed-text fallback when media cannot be read", async () => {
+    const { engine, messaging } = harness();
+    await engine.handleInbound({
+      handle: HOST,
+      text: "",
+      media: [{ url: "https://media.example/voice.mp3", mime: "audio/mpeg", kind: "audio" }]
+    });
+    expect(messaging.textsFor(HOST)).toEqual([copy.mediaUnreadable]);
+  });
+
+  it("lets body text win over media", async () => {
+    const base = harness();
+    const understand = vi.fn(async () => "should not be used");
+    const engine = createConversationEngine({
+      store: base.store,
+      messaging: base.messaging,
+      clock: { now: () => new Date("2026-12-01T12:00:00.000Z") },
+      ids: new TestIds(),
+      mediaUnderstanding: { understand }
+    });
+    await engine.handleInbound({
+      handle: HOST,
+      text: "HELP",
+      media: [{ url: "https://media.example/photo.jpg", mime: "image/jpeg", kind: "image" }]
+    });
+    expect(understand).not.toHaveBeenCalled();
+    expect(base.messaging.textsFor(HOST).at(-1)).toContain("Santa Protocol game messages");
   });
 });

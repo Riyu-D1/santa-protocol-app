@@ -55,11 +55,11 @@ describe("quality-harness structural adapter", () => {
     expect(provider.sent).toHaveLength(1);
   });
 
-  it("marks a stopped player left and suppresses further sends", async () => {
+  it("keeps a stopped player in the game and suppresses further sends", async () => {
     const { provider, engine, code } = await threePlayerWorld();
     await engine.handleInbound(event(BELLE, "STOP"));
     expect(engine.isOptedOut(BELLE)).toBe(true);
-    expect(engine.gameByCode(code)?.players.find((player) => player.handle === BELLE)?.state).toBe("left");
+    expect(engine.gameByCode(code)?.players.find((player) => player.handle === BELLE)?.state).not.toBe("left");
     const count = provider.sent.length;
     await engine.handleInbound(event(BELLE, "STATUS"));
     expect(provider.sent.length).toBe(count);

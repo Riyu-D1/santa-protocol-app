@@ -54,12 +54,19 @@ export interface EngineExclusion {
   playerBId: string;
 }
 
+export interface EngineInboundMedia {
+  url: string;
+  mime: string;
+  kind: string;
+}
+
 export interface EngineInboundMessage {
   handle: string;
   text: string;
   providerMessageId?: string;
   chatRef?: string;
   receivedAt?: string;
+  media?: EngineInboundMedia[];
 }
 
 export interface DirectMessageRequest {

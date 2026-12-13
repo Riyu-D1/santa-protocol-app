@@ -93,7 +93,9 @@ export class FakeDatabaseClient implements DatabaseClient {
     return this.rows(table).filter((row) => matches(row, filters)).length;
   }
 
-  async rpc(): Promise<unknown> {
+  async rpc(_fn?: string, _args?: Record<string, unknown>): Promise<unknown> {
+    void _fn;
+    void _args;
     throw new Error("FakeDatabaseClient does not execute SQL RPCs");
   }
 

@@ -9,32 +9,32 @@ fake provider, no AI key, fictional +1555 numbers only. The world is seeded
 +15550000001 <- Welcome to Santa Protocol 🎅 What should we call you?
 +15550000001 -> Holly
 +15550000001 <- Lovely, Holly. Text WISH with ideas; the host draws names when everyone is ready.
-+15550000001 <- Share this: text JOIN CQHSA7 to this number. Your private live board link is only for you; text HELP for help or LEAVE to leave.
++15550000001 <- Share this: text JOIN 5NNPL6 to this number. Your private live board link is only for you; text HELP for help or LEAVE to leave.
 +15550000001 -> BUDGET 20
 +15550000001 <- Budget set to $20. Text HELP for host commands.
-+15550000002 -> JOIN CQHSA7
++15550000002 -> JOIN 5NNPL6
 +15550000002 <- You are in 🎁 What should we call you?
 +15550000002 -> Belle
 +15550000002 <- Lovely, Belle. Text WISH with ideas; the host draws names when everyone is ready.
 +15550000002 -> a woolly scarf
 +15550000002 <- Added to your wishlist. Text WISHES to see it or CLEAR WISHES to start again.
-+15550000003 -> JOIN CQHSA7
++15550000003 -> JOIN 5NNPL6
 +15550000003 <- You are in 🎁 What should we call you?
 +15550000003 -> Chris
 +15550000003 <- Lovely, Chris. Text WISH with ideas; the host draws names when everyone is ready.
 +15550000003 -> WISH a chess set
 +15550000003 <- Added to your wishlist. Text WISHES to see it or CLEAR WISHES to start again.
-+15550000004 -> JOIN CQHSA7
++15550000004 -> JOIN 5NNPL6
 +15550000004 <- You are in 🎁 What should we call you?
 +15550000004 -> Dana
 +15550000004 <- Lovely, Dana. Text WISH with ideas; the host draws names when everyone is ready.
 +15550000004 -> WISH a sourdough starter kit
 +15550000004 <- Added to your wishlist. Text WISHES to see it or CLEAR WISHES to start again.
-+15550000005 -> JOIN CQHSA7
++15550000005 -> JOIN 5NNPL6
 +15550000005 <- You are in 🎁 What should we call you?
 +15550000005 -> Eli
 +15550000005 <- Lovely, Eli. Text WISH with ideas; the host draws names when everyone is ready.
-+15550000006 -> JOIN CQHSA7
++15550000006 -> JOIN 5NNPL6
 +15550000006 <- You are in 🎁 What should we call you?
 +15550000006 -> Freya
 +15550000006 <- Lovely, Freya. Text WISH with ideas; the host draws names when everyone is ready.
@@ -44,9 +44,9 @@ fake provider, no AI key, fictional +1555 numbers only. The world is seeded
 +15550000005 <- You've been opted out and won't get any more messages from Santa Protocol. Reply START any time to opt back in.
 +15550000005 -> hi, are you there?
 +15550000001 -> go ahead
-+15550000001 <- You're buying for Freya. Budget $20; their wishlist: noise-cancelling headphones; text HELP for help or LEAVE to leave.
-+15550000002 <- You're buying for Chris. Budget $20; their wishlist: a chess set; text HELP for help or LEAVE to leave.
-+15550000003 <- You're buying for Holly. Budget $20; no wishlist yet; I will forward it when it arrives; text HELP for help or LEAVE to leave.
++15550000001 <- You're buying for Chris. Budget $20; their wishlist: a chess set; text HELP for help or LEAVE to leave.
++15550000002 <- You're buying for Holly. Budget $20; no wishlist yet; I will forward it when it arrives; text HELP for help or LEAVE to leave.
++15550000003 <- You're buying for Freya. Budget $20; their wishlist: noise-cancelling headphones; text HELP for help or LEAVE to leave.
 +15550000004 <- You're buying for Belle. Budget $20; their wishlist: a woolly scarf; text HELP for help or LEAVE to leave.
 +15550000006 <- You're buying for Dana. Budget $20; their wishlist: a sourdough starter kit; text HELP for help or LEAVE to leave.
 +15550000001 <- The names are drawn, check your DMs 🤫
@@ -54,7 +54,7 @@ fake provider, no AI key, fictional +1555 numbers only. The world is seeded
 +15550000003 <- The names are drawn, check your DMs 🤫
 +15550000004 <- The names are drawn, check your DMs 🤫
 +15550000006 <- The names are drawn, check your DMs 🤫
-+15550000007 -> JOIN CQHSA7
++15550000007 -> JOIN 5NNPL6
 +15550000007 <- That game has already drawn names, so nobody new can join. Text HELP for help or LEAVE to leave.
 +15550000002 -> WISH actually, a red woolly scarf
 +15550000002 <- Added to your wishlist. Text WISHES to see it or CLEAR WISHES to start again.

@@ -19,9 +19,14 @@ import { createDatabaseMessagingStore, type MessagingStore } from "./store";
 import type { MessagingProvider } from "./types";
 import { handleProviderWebhook } from "./webhook-final";
 
-const HOST = "+15550000001";
+const HOST = "+447700900001";
 const P2 = "+15550000002";
 const P3 = "+15550000003";
+const P4 = "+15550000004";
+const P5 = "+15550000005";
+const P6 = "+15550000006";
+const LATE = "+15550000008";
+const PLAYERS = [HOST, P2, P3, P4, P5, P6] as const;
 const CODE = "FXTURE";
 const fixtureRoot = "lib/messaging/fixtures/flow";
 
@@ -88,15 +93,25 @@ async function assertCompletedFlow(runtime: FlowRuntime, directTexts: (handle: s
   expect(game?.exchangeDate).toBe("2026-12-24");
   const players = game ? await runtime.conversationStore.listPlayers(game.id) : [];
   const assignments = game ? await runtime.conversationStore.listAssignments(game.id) : [];
-  expect(players.filter((player) => player.state === "ACTIVE")).toHaveLength(3);
-  expect(players.map((player) => player.name).sort()).toEqual(["Belle", "Chris", "Holly"]);
-  expect(assignments).toHaveLength(3);
+  expect(players.filter((player) => player.state === "ACTIVE")).toHaveLength(6);
+  expect(players.map((player) => player.name).sort()).toEqual(["Belle", "Chris", "Fiona", "Frank", "Grace", "Holly"]);
+  expect(assignments).toHaveLength(6);
+  const byId = new Map(players.map((player) => [player.id, player]));
+  expect(assignments.some((assignment) => {
+    const pair = [byId.get(assignment.giverId)?.name, byId.get(assignment.receiverId)?.name].sort().join("/");
+    return pair === "Belle/Chris";
+  })).toBe(false);
+  const p2 = players.find((player) => player.name === "Belle");
+  expect(p2 ? await runtime.conversationStore.listWishlist(p2.id) : []).toEqual(["woolly scarf", "leather gloves"]);
 
-  for (const handle of [HOST, P2, P3]) {
+  for (const handle of PLAYERS) {
     const texts = directTexts(handle);
     expect(texts.some((text) => text.startsWith("You're buying for")), `${handle} assignment DM`).toBe(true);
   }
-  expect([HOST, P2, P3].flatMap(directTexts).some((text) => text.includes("woolly scarf"))).toBe(true);
+  expect(PLAYERS.flatMap(directTexts).some((text) => text.includes("woolly scarf"))).toBe(true);
+  expect(PLAYERS.filter((handle) => handle !== P2).flatMap(directTexts).some((text) => text.includes("leather gloves"))).toBe(true);
+  expect(directTexts(P6).some((text) => text.includes("opted out"))).toBe(true);
+  expect(directTexts(LATE).some((text) => text.includes("already drawn") || text.includes("joining is closed"))).toBe(true);
 }
 
 describe("recorded provider contract flows", () => {
@@ -193,8 +208,12 @@ describe("recorded provider contract flows", () => {
 
     const chatToHandle = new Map([
       ["chat-host", HOST],
-      ["chat-p2", P2],
-      ["chat-p3", P3]
+      ["chat-02", P2],
+      ["chat-03", P3],
+      ["chat-04", P4],
+      ["chat-05", P5],
+      ["chat-06", P6],
+      ["chat-08", LATE]
     ]);
     await assertCompletedFlow(runtime, (handle) => direct
       .filter((message) => chatToHandle.get(message.chatRef) === handle)

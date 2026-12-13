@@ -1,18 +1,18 @@
 {
   "event_type": "message.received",
   "data": {
-    "id": "linq-flow-07",
+    "id": "linq-flow-16",
     "chat": {
-      "id": "chat-p2",
+      "id": "chat-host",
       "is_group": false
     },
     "sender_handle": {
-      "handle": "+15550000002"
+      "handle": "+447700900001"
     },
     "parts": [
       {
         "type": "text",
-        "value": "WISH a woolly scarf"
+        "value": "DATE 24 Dec 2026"
       }
     ]
   }
