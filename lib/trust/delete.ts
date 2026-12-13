@@ -52,6 +52,8 @@ export async function erasePersonalDataByPhone(phone: string, db?: DatabaseClien
       display_name: tombstoneName,
       dm_chat_id: null,
       handle_normalised: null,
+      handle_hash: null,
+      handle_last4: null,
       state: "LEFT"
     });
     const wishes = (await client.selectMany("wishes", {

@@ -563,6 +563,8 @@ export class PostgresConversationStore implements ConversationStore {
         handle_normalised: null,
         display_name: "deleted",
         dm_chat_id: null,
+        handle_hash: null,
+        handle_last4: null,
         state: "LEFT"
       });
       await this.clearWishlist(playerId);
