@@ -21,7 +21,7 @@ import {
   type Topic,
   type WishFacts
 } from "./extract";
-import { maskPhone } from "./format";
+import { enforceMessageRules, maskPhone } from "./format";
 import {
   followUpCopy,
   intentFor,
@@ -62,6 +62,179 @@ function isTopic(value: string): value is Topic {
 
 function readStrings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+}
+
+function normaliseForValidation(value: string): string {
+  return value.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
+}
+
+function questionCount(text: string): number {
+  return text.match(/\?/g)?.length ?? 0;
+}
+
+function examplePhrases(draft: string): string[] {
+  const match = /(?:for example|such as)\s+([^?.!]+)/i.exec(draft);
+  if (!match?.[1]) return [];
+  return match[1]
+    .split(/\s*,\s*|\s+or\s+|\s+and\s+/i)
+    .map((item) => normaliseForValidation(item).replace(/[.!?]+$/g, ""))
+    .filter((item) => item.length > 1);
+}
+
+function savedItems(draft: string): string[] {
+  const match = /\bSaved:\s*([^.!?]+)/i.exec(draft);
+  if (!match?.[1]) return [];
+  return match[1]
+    .split(/\s*,\s*|\s+and\s+/i)
+    .map((item) => normaliseForValidation(item).replace(/…+$/g, "").trim())
+    .filter((item) => item.length > 1);
+}
+
+function contentWords(text: string): Set<string> {
+  const ignored = new Set([
+    "about",
+    "been",
+    "have",
+    "question",
+    "example",
+    "that",
+    "there",
+    "this",
+    "what",
+    "with",
+    "would",
+    "your"
+  ]);
+  return new Set(
+    (normaliseForValidation(text).match(/[a-z0-9']+/g) ?? []).filter((word) => word.length >= 4 && !ignored.has(word))
+  );
+}
+
+function preservesCriticalMeaning(draft: string, candidate: string): boolean {
+  const normalisedDraft = normaliseForValidation(draft);
+  const normalisedCandidate = normaliseForValidation(candidate);
+  if (!normalisedCandidate) return false;
+
+  let hasSpecificChecks = false;
+  const passes = (condition: boolean): boolean => {
+    hasSpecificChecks = true;
+    return condition;
+  };
+
+  if (normalisedDraft.includes("interview is starting")) {
+    if (
+      !passes(
+        normalisedCandidate.includes("santa protocol") &&
+          normalisedCandidate.includes("interviewer") &&
+          normalisedCandidate.includes("interview") &&
+          /\b(start|starting|begin|beginning)\b/.test(normalisedCandidate)
+      )
+    ) {
+      return false;
+    }
+    if (!passes(normalisedCandidate.includes("draw") && /\b(done|complete|completed|finished)\b/.test(normalisedCandidate))) {
+      return false;
+    }
+  }
+
+  if (normalisedDraft.includes("one question at a time")) {
+    if (
+      !passes(
+        normalisedCandidate.includes("question") &&
+          normalisedCandidate.includes("short") &&
+          normalisedCandidate.includes("skip") &&
+          normalisedCandidate.includes("stop") &&
+          /\b(leave|leaves|exit|ends?|opt out)\b/.test(normalisedCandidate)
+      )
+    ) {
+      return false;
+    }
+  }
+
+  if (questionCount(draft) > 0) {
+    if (!passes(questionCount(candidate) === questionCount(draft))) return false;
+
+    if (normalisedDraft.includes("what do you like")) {
+      if (!passes(/\b(like|love|enjoy|fancy)\b/.test(normalisedCandidate))) return false;
+    }
+    if (normalisedDraft.includes("rather not receive")) {
+      if (!passes(/\b(rather not|dislike|avoid|not receive)\b/.test(normalisedCandidate))) return false;
+    }
+    if (normalisedDraft.includes("size or colour")) {
+      if (!passes(/\b(size|colour)\b/.test(normalisedCandidate))) return false;
+    }
+    if (normalisedDraft.includes("no-gos")) {
+      if (!passes(/\b(no-gos|no gos|hard nos|hard no|avoid)\b/.test(normalisedCandidate))) return false;
+    }
+
+    const examples = examplePhrases(draft);
+    if (examples.length > 0) {
+      const hasExampleMarker = /(?:\bfor example\b|\bsuch as\b|\bexample\b|\be\.g\.)/.test(normalisedCandidate);
+      if (!passes(hasExampleMarker && examples.some((example) => normalisedCandidate.includes(example)))) return false;
+    }
+  }
+
+  const saved = savedItems(draft);
+  if (saved.length > 0) {
+    if (
+      !passes(/\b(saved|noted|got it|on your list|on the list|remembered)\b/.test(normalisedCandidate)) ||
+      !saved.every((item) => normalisedCandidate.includes(item))
+    ) {
+      return false;
+    }
+  }
+
+  if (normalisedDraft.includes("no preference noted")) {
+    if (!passes(normalisedCandidate.includes("no preference") || normalisedCandidate.includes("nothing noted"))) {
+      return false;
+    }
+  }
+
+  if (normalisedDraft.includes("gift scout")) {
+    if (
+      !passes(
+        normalisedCandidate.includes("draw") &&
+          /\b(done|complete|completed|finished)\b/.test(normalisedCandidate) &&
+          normalisedCandidate.includes("gift scout") &&
+          normalisedCandidate.includes("secret") &&
+          normalisedCandidate.includes("santa") &&
+          normalisedCandidate.includes("reveal") &&
+          normalisedCandidate.includes("interview") &&
+          (normalisedCandidate.includes("payment") || normalisedCandidate.includes("paid")) &&
+          /\b(once|when|after)\b/.test(normalisedCandidate)
+      )
+    ) {
+      return false;
+    }
+  }
+
+  if (normalisedDraft.includes("couldn't read that")) {
+    if (!passes(/\b(couldn't|could not|unable)\b/.test(normalisedCandidate) && normalisedCandidate.includes("read"))) {
+      return false;
+    }
+    if (normalisedDraft.includes("photo") && !passes(normalisedCandidate.includes("photo"))) return false;
+    if (normalisedDraft.includes("voice") && !passes(normalisedCandidate.includes("voice"))) return false;
+  }
+
+  if (normalisedDraft.includes("you're out")) {
+    if (
+      !passes(
+        normalisedCandidate.includes("out") &&
+          (normalisedCandidate.includes("won't message") ||
+            normalisedCandidate.includes("not message") ||
+            normalisedCandidate.includes("no more messages"))
+      )
+    ) {
+      return false;
+    }
+  }
+
+  if (hasSpecificChecks) return true;
+
+  const draftWords = contentWords(draft);
+  if (draftWords.size === 0) return true;
+  const candidateWords = contentWords(candidate);
+  return [...draftWords].some((word) => candidateWords.has(word));
 }
 
 export function factsFromWish(wish: Wish): WishFacts {
@@ -190,36 +363,62 @@ interface MediaRead {
   vision: string | null;
   model: string | null;
   latencyMs: number;
+  errors: string[];
+  mediaFailure: "photo" | "voice" | "media" | null;
+}
+
+function mediaError(kind: "vision" | "transcription", error: unknown): string {
+  const name = error instanceof Error && error.name ? error.name : "unknown";
+  return `${kind}_failed:${name}`;
 }
 
 async function readMedia(ai: InterviewerAi, text: string, media: EventMedia[]): Promise<MediaRead> {
   const started = Date.now();
   const images = media.filter(isImage);
   const audios = media.filter(isAudio);
-  let vision: string | null = null;
-  let transcript = "";
+  const errors: string[] = [];
+  const summaries: string[] = [];
+  const transcripts: string[] = [];
   let model: string | null = null;
 
   if (images.length > 0) {
     model = "describeImage";
-    const summaries: string[] = [];
     for (const image of images) {
-      const described = await ai.describeImage(image.url, VISION_PROMPT);
-      summaries.push(described.summary);
+      try {
+        const described = await ai.describeImage(image.url, VISION_PROMPT);
+        if (described.summary.trim()) summaries.push(described.summary);
+        else errors.push("vision_failed:empty");
+      } catch (error) {
+        errors.push(mediaError("vision", error));
+      }
     }
-    vision = summaries.join(" ");
   }
 
   if (audios.length > 0) {
     model = model ? `${model}+transcribe` : "transcribe";
-    const transcripts: string[] = [];
-    for (const clip of audios) transcripts.push(await ai.transcribe(clip.url));
-    transcript = transcripts.join(" ");
+    for (const clip of audios) {
+      try {
+        const transcript = await ai.transcribe(clip.url);
+        if (transcript.trim()) transcripts.push(transcript);
+        else errors.push("transcription_failed:empty");
+      } catch (error) {
+        errors.push(mediaError("transcription", error));
+      }
+    }
   }
 
-  const source: WishSource = images.length > 0 ? "photo" : audios.length > 0 ? "voice" : "text";
+  const vision = summaries.length > 0 ? summaries.join(" ") : null;
+  const transcript = transcripts.join(" ");
+  const mediaReads = summaries.length + transcripts.length;
+  let mediaFailure: MediaRead["mediaFailure"] = null;
+  if ((images.length > 0 || audios.length > 0) && mediaReads === 0) {
+    if (images.length > 0 && audios.length > 0) mediaFailure = "media";
+    else mediaFailure = images.length > 0 ? "photo" : "voice";
+  }
+
+  const source: WishSource = summaries.length > 0 ? "photo" : transcripts.length > 0 ? "voice" : "text";
   const corpus = [text, vision, transcript].filter((part) => part && part.trim()).join("\n");
-  return { corpus, source, vision, model, latencyMs: Date.now() - started };
+  return { corpus, source, vision, model, latencyMs: Date.now() - started, errors, mediaFailure };
 }
 
 export function createInterviewer(options: InterviewerOptions = {}) {
@@ -240,7 +439,9 @@ export function createInterviewer(options: InterviewerOptions = {}) {
         ],
         maxTokens: 120
       });
-      return { text: result.text, telemetry: result.telemetry };
+      const polished = enforceMessageRules(result.text);
+      if (preservesCriticalMeaning(draft, polished)) return { text: polished, telemetry: result.telemetry };
+      return { text: draft, telemetry: result.telemetry };
     } catch {
       return { text: draft, telemetry: null };
     }
@@ -336,7 +537,8 @@ export function createInterviewer(options: InterviewerOptions = {}) {
       const read = await readMedia(ai, text, media);
       const current = existing ? factsFromWish(existing) : emptyFacts();
       const pending = isInterviewComplete(current) ? null : nextTopic(current);
-      const merged = mergeFacts(current, extractWishFacts(read.corpus, pending));
+      const incoming = extractWishFacts(read.corpus, pending);
+      const merged = mergeFacts(current, incoming);
       const profile = await saveFacts(db, gameId, playerId, existing, merged, read.source, read.vision);
 
       if (
@@ -348,7 +550,7 @@ export function createInterviewer(options: InterviewerOptions = {}) {
 
       const topic = nextTopic(merged);
       const wasComplete = existing ? isInterviewComplete(factsFromWish(existing)) : false;
-      const copy = followUpCopy(topic, wasComplete);
+      const copy = followUpCopy(topic, wasComplete, incoming, pending, read.mediaFailure);
       const spoken = await spokenIntents(
         gameId,
         chatId,
@@ -358,14 +560,15 @@ export function createInterviewer(options: InterviewerOptions = {}) {
       );
       await send(spoken.intents);
       const visionNote = read.vision ? ` vision=${read.vision}` : "";
+      const mediaNote = read.mediaFailure ? ` media_fallback=${read.mediaFailure}` : "";
       await recordRun(
         db,
         gameId,
         playerId,
-        `source=${read.source} likes=${merged.likes.length} dislikes=${merged.dislikes.length}${visionNote} ${telemetrySummary(spoken.telemetry)}`,
+        `source=${read.source} likes=${merged.likes.length} dislikes=${merged.dislikes.length}${visionNote}${mediaNote} ${telemetrySummary(spoken.telemetry)}`,
         spoken.telemetry?.model ?? read.model,
         spoken.telemetry?.latencyMs ?? read.latencyMs,
-        null
+        read.errors.length > 0 ? read.errors.join(";") : null
       );
       return { profile, intents: spoken.intents };
     }

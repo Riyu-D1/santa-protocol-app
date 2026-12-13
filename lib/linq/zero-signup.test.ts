@@ -94,7 +94,7 @@ describe("[MOCK] zero-signup inbound JOIN", () => {
     });
     expect(game.organiser_player_id).toBe(roster[0].id);
 
-    expect(outboundSend).toHaveBeenCalledTimes(1);
+    expect(outboundSend).toHaveBeenCalledTimes(2);
     const welcomeIntent = outboundSend.mock.calls[0][0];
     const welcome = String(welcomeIntent.parts[0].value);
     expect(welcomeIntent.gameId).toBe(game.id);
@@ -103,6 +103,7 @@ describe("[MOCK] zero-signup inbound JOIN", () => {
     expect(welcome).toContain(`JOIN ${game.code}`);
     expect(welcome).toContain("this number");
     expect(welcome).not.toMatch(/(?:https?:\/\/|www\.)/i);
+    expect(String(outboundSend.mock.calls[1][0].parts[0].value)).toBe(copy.zeroSignupNextSteps);
     expect(conductorEvents).toEqual([{ type: "player.joined", game_id: game.id, player_id: roster[0].id }]);
   });
 
@@ -119,8 +120,9 @@ describe("[MOCK] zero-signup inbound JOIN", () => {
     const roster = await players.listByGame(game.id, db);
     expect(roster).toHaveLength(1);
     expect(game.organiser_player_id).toBe(roster[0].id);
-    expect(outboundSend).toHaveBeenCalledTimes(1);
+    expect(outboundSend).toHaveBeenCalledTimes(2);
     expect(String(outboundSend.mock.calls[0][0].parts[0].value)).toContain(`JOIN ${game.code}`);
+    expect(String(outboundSend.mock.calls[1][0].parts[0].value)).toBe(copy.zeroSignupNextSteps);
     expect(conductorEvents.map((event) => event.type)).toEqual(["player.joined"]);
   });
 
@@ -138,10 +140,77 @@ describe("[MOCK] zero-signup inbound JOIN", () => {
     const roster = await players.listByGame(existing.id, db);
     expect(roster).toHaveLength(1);
     expect(roster[0].game_id).toBe(existing.id);
-    expect(outboundSend).toHaveBeenCalledTimes(1);
+    expect(outboundSend).toHaveBeenCalledTimes(2);
+    expect(String(outboundSend.mock.calls[0][0].parts[0].value)).toBe(copy.zeroSignupWelcome(existing.code));
+    expect(String(outboundSend.mock.calls[1][0].parts[0].value)).toBe(copy.zeroSignupNextSteps);
     expect(systemTextSend).not.toHaveBeenCalled();
     expect(conductorEvents).toEqual([{ type: "player.joined", game_id: existing.id, player_id: roster[0].id }]);
   });
+
+  it("sends guest rather than host guidance when the game already has an organiser", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const hostless = await games.create({ code: "GUEST", name: "MOCK guest join", state: "OPEN" }, db);
+    const organiser = await players.create(
+      {
+        game_id: hostless.id,
+        handle: "+15550000009",
+        display_name: "Mock Host",
+        dm_chat_id: "dm-host",
+        state: "CONSENTED",
+        joined_via: "manual"
+      },
+      db
+    );
+    const existing = (await games.update(hostless.id, { organiser_player_id: organiser.id }, db)) ?? hostless;
+    const { deps, outboundSend } = mockProcessorDeps(db);
+
+    await processWebhookPayload(
+      inboundPayload({ eventId: "evt-guest-join", messageId: "msg-guest-join", text: "JOIN GUEST" }),
+      deps
+    );
+
+    expect(outboundSend).toHaveBeenCalledTimes(2);
+    expect(String(outboundSend.mock.calls[0][0].parts[0].value)).toBe(copy.welcome(existing.code));
+    expect(String(outboundSend.mock.calls[1][0].parts[0].value)).toBe(copy.joinNextSteps);
+  });
+
+  it("answers a repeated coded JOIN with already-in guidance instead of silence", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const existing = await games.create({ code: "AGAIN", name: "MOCK repeated join", state: "OPEN" }, db);
+    const { deps, outboundSend, conductorEvents } = mockProcessorDeps(db);
+    const payload = inboundPayload({ eventId: "evt-repeat-coded", messageId: "msg-repeat-coded", text: "JOIN AGAIN" });
+
+    await processWebhookPayload(payload, deps);
+    await processWebhookPayload(
+      inboundPayload({ eventId: "evt-repeat-coded-2", messageId: "msg-repeat-coded-2", text: "JOIN AGAIN" }),
+      deps
+    );
+
+    expect(await players.listByGame(existing.id, db)).toHaveLength(1);
+    expect(outboundSend).toHaveBeenCalledTimes(3);
+    expect(String(outboundSend.mock.calls[2][0].parts[0].value)).toBe(copy.alreadyJoined(existing.code));
+    expect(conductorEvents.filter((event) => event.type === "player.joined")).toHaveLength(1);
+  });
+
+  it.each(["LOCKED", "INTERVIEWING", "REVEALED"] as const)(
+    "refuses a new coded JOIN after joining closes in %s with a clear reply",
+    async (state) => {
+      const db = new MockMemoryDatabaseClient();
+      const existing = await games.create({ code: `CLO${state.length}`, name: "MOCK closed join", state }, db);
+      const { deps, outboundSend, systemTextSend, conductorEvents } = mockProcessorDeps(db);
+
+      await processWebhookPayload(
+        inboundPayload({ eventId: `evt-closed-${state}`, messageId: `msg-closed-${state}`, text: `JOIN ${existing.code}` }),
+        deps
+      );
+
+      expect(await players.listByGame(existing.id, db)).toHaveLength(0);
+      expect(outboundSend).not.toHaveBeenCalled();
+      expect(systemTextSend).toHaveBeenCalledTimes(1);
+      expect(String(systemTextSend.mock.calls[0][0].text)).toContain("joining is closed");
+      expect(conductorEvents).toEqual([]);
+    }
+  );
 
   it("answers an unknown JOIN code without creating a game or going silent", async () => {
     const db = new MockMemoryDatabaseClient();
@@ -251,8 +320,8 @@ describe("[MOCK] zero-signup inbound JOIN", () => {
 
     expect(await db.count("games")).toBe(1);
     expect(await db.count("players")).toBe(1);
-    expect(outboundSend).toHaveBeenCalledTimes(2);
-    const reminder = String(outboundSend.mock.calls[1][0].parts[0].value);
+    expect(outboundSend).toHaveBeenCalledTimes(3);
+    const reminder = String(outboundSend.mock.calls[2][0].parts[0].value);
     expect(reminder).toBe(copy.joinReminder(game.code));
     expect(reminder).toContain(game.code);
     expect(reminder).toContain(`JOIN ${game.code}`);
@@ -275,8 +344,8 @@ describe("[MOCK] zero-signup inbound JOIN", () => {
 
     const roster = await players.listByGame(game.id, db);
     expect(roster[0].state).toBe("LEFT");
-    expect(outboundSend).toHaveBeenCalledTimes(2);
-    expect(String(outboundSend.mock.calls[1][0].parts[0].value)).toBe(copy.stopped);
+    expect(outboundSend).toHaveBeenCalledTimes(3);
+    expect(String(outboundSend.mock.calls[2][0].parts[0].value)).toBe(copy.stopped);
   });
 
   it("sends a configured live-board link only as the follow-up after the no-link welcome", async () => {
@@ -290,11 +359,14 @@ describe("[MOCK] zero-signup inbound JOIN", () => {
     );
 
     const game = await onlyZeroSignupGame(db);
-    expect(outboundSend).toHaveBeenCalledTimes(2);
+    expect(outboundSend).toHaveBeenCalledTimes(3);
     const first = String(outboundSend.mock.calls[0][0].parts[0].value);
     const second = String(outboundSend.mock.calls[1][0].parts[0].value);
+    const third = String(outboundSend.mock.calls[2][0].parts[0].value);
     expect(first).not.toMatch(/(?:https?:\/\/|www\.)/i);
-    expect(second).toBe(copy.liveBoard(`https://santa.example/live/${game.code}`));
+    expect(second).toBe(copy.zeroSignupNextSteps);
+    expect(second).not.toMatch(/(?:https?:\/\/|www\.)/i);
+    expect(third).toBe(copy.liveBoard(`https://santa.example/live/${game.code}`));
   });
 
   it("passes the real Guardian and outbound queue for the welcome and live-board follow-up", async () => {
@@ -316,14 +388,16 @@ describe("[MOCK] zero-signup inbound JOIN", () => {
     );
 
     const game = await onlyZeroSignupGame(db);
-    expect(sendMessage).toHaveBeenCalledTimes(2);
+    expect(sendMessage).toHaveBeenCalledTimes(3);
     const first = sendMessage.mock.calls[0][1];
     const second = sendMessage.mock.calls[1][1];
+    const third = sendMessage.mock.calls[2][1];
     expect(String(first.parts?.[0]?.value)).toContain(`JOIN ${game.code}`);
     expect(String(first.parts?.[0]?.value)).not.toMatch(/(?:https?:\/\/|www\.)/i);
-    expect(String(second.parts?.[0]?.value)).toContain(`https://santa.example/live/${game.code}`);
-    expect(db.rows("guardian_events").map((row) => row.verdict)).toEqual(["allowed", "allowed"]);
-    expect(db.rows("outbox").map((row) => row.status)).toEqual(["sent", "sent"]);
+    expect(String(second.parts?.[0]?.value)).toBe(copy.zeroSignupNextSteps);
+    expect(String(third.parts?.[0]?.value)).toContain(`https://santa.example/live/${game.code}`);
+    expect(db.rows("guardian_events").map((row) => row.verdict)).toEqual(["allowed", "allowed", "allowed"]);
+    expect(db.rows("outbox").map((row) => row.status)).toEqual(["sent", "sent", "sent"]);
   });
 
   it("is idempotent when the same inbound webhook is retried", async () => {
@@ -341,7 +415,7 @@ describe("[MOCK] zero-signup inbound JOIN", () => {
     expect(second.body).toMatchObject({ duplicate: true });
     expect(await db.count("games")).toBe(1);
     expect(await db.count("players")).toBe(1);
-    expect(outboundSend).toHaveBeenCalledTimes(1);
+    expect(outboundSend).toHaveBeenCalledTimes(2);
     expect(conductorEvents).toHaveLength(1);
     expect(await db.count("webhook_events")).toBe(1);
   });

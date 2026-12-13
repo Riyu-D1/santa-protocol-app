@@ -1,20 +1,22 @@
 import { createHash } from "node:crypto";
 import type { OutboundIntent } from "../../types";
-import type { Topic } from "./extract";
+import type { Topic, WishFacts } from "./extract";
 import { finishBubble } from "./format";
 
-const INTRO = "Santa Protocol · Interviewer here. Ho ho ho, tell me what you'd love to unwrap, just your own wishes 🎁.";
-const ASK = "Likes, dislikes, any sizes or colours, and the hard no-gos. Text STOP if you'd rather not, my dear.";
+const INTRO =
+  "Santa Protocol · Interviewer here. Ho ho, your interview is starting and the Secret Santa draw is already done 🎅.";
+const FIRST_QUESTION =
+  "One question at a time, short answers are fine, 'skip' is allowed, and STOP leaves the interview. What do you like, for example socks, coffee or anything?";
 const ALREADY = "Santa Protocol · Interviewer here. I've already got your list, safe with me, and it stays private ✅.";
-const DONE = "Splendid, that's plenty. I'll keep this to myself ✅.";
-const UPDATED = "Noted, I've updated your list for Christmas. Text STOP any time 🎄.";
+const COMPLETION_TAIL =
+  "The draw is already done; Gift Scout uses your list secretly next, and Santa reveals once everyone's interviews and payments are done ✅.";
 const OPTED_OUT = "Understood, you're out. I won't message you again, and take care ✅.";
 
 const QUESTIONS: Record<Topic, string> = {
-  likes: "What would make you smile on Christmas morning? A photo works a treat too 🎅.",
-  dislikes: "Anything you'd rather not receive, my dear?",
-  sizes: "Any sizes or colours I should know, if that fits your Christmas wish?",
-  nogos: "Any hard no-gos I must not cross, not even with a ribbon?"
+  likes: "What do you like, for example socks, coffee or anything?",
+  dislikes: "What would you rather not receive, for example scented candles or novelty mugs?",
+  sizes: "What size or colour fits, for example medium or navy?",
+  nogos: "Any hard no-gos, for example gift cards or edible treats?"
 };
 
 export function isOptOut(text: string): boolean {
@@ -23,12 +25,93 @@ export function isOptOut(text: string): boolean {
 }
 
 export function openingCopy(alreadyComplete: boolean): string[] {
-  return alreadyComplete ? [ALREADY] : [INTRO, ASK];
+  return alreadyComplete ? [ALREADY] : [INTRO, FIRST_QUESTION];
 }
 
-export function followUpCopy(topic: Topic | null, alreadyComplete: boolean): string {
-  if (topic) return QUESTIONS[topic];
-  return alreadyComplete ? UPDATED : DONE;
+function unique(values: string[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const value of values) {
+    const key = value.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(value);
+  }
+  return result;
+}
+
+function preferenceItems(answer: WishFacts): string[] {
+  return unique([
+    ...answer.likes,
+    ...answer.dislikes.map((item) => `not ${item}`),
+    ...answer.sizes.map((item) => `size ${item}`),
+    ...answer.colours.map((item) => `colour ${item}`),
+    ...answer.noGos.map((item) => (/^no\s+/i.test(item) ? item : `no ${item}`))
+  ]);
+}
+
+function clip(value: string, maxLength: number): string {
+  if (value.length <= maxLength) return value;
+  if (maxLength <= 0) return "";
+  if (maxLength === 1) return "…";
+  const sliced = value.slice(0, maxLength - 1);
+  const boundary = sliced.lastIndexOf(" ");
+  const base = boundary >= 4 ? sliced.slice(0, boundary) : sliced;
+  return `${base.trimEnd()}…`;
+}
+
+function savedConfirmation(items: string[], maxLength: number): string {
+  const full = `Saved: ${items.join(", ")}.`;
+  if (full.length <= maxLength) return full;
+
+  const firstOnly = `Saved: ${items[0]}.`;
+  if (firstOnly.length <= maxLength) return firstOnly;
+
+  const roomForFirst = maxLength - "Saved: .".length;
+  if (roomForFirst >= 4) {
+    const clipped = `Saved: ${clip(items[0], roomForFirst)}.`;
+    if (clipped.length <= maxLength) return clipped;
+  }
+
+  const counted = `Saved ${items.length} ${items.length === 1 ? "thing" : "things"}.`;
+  return counted.length <= maxLength ? counted : "Saved.";
+}
+
+function mediaFailureCopy(kind: string, maxLength: number): string {
+  let copy = "I couldn't read that media.";
+  if (kind === "photo") copy = "I couldn't read that photo.";
+  if (kind === "voice") copy = "I couldn't read that voice note.";
+  return copy.length <= maxLength ? copy : "I couldn't read that.";
+}
+
+function confirmationFor(
+  answer: WishFacts,
+  pending: Topic | null,
+  mediaFailure: string | null,
+  maxLength: number
+): string {
+  const items = preferenceItems(answer);
+  if (items.length > 0) return savedConfirmation(items, maxLength);
+  if ((pending && answer.answered.includes(pending)) || answer.answered.length > 0) {
+    return "No preference noted.".length <= maxLength ? "No preference noted." : "Noted.";
+  }
+  if (mediaFailure) return mediaFailureCopy(mediaFailure, maxLength);
+  return "Noted.";
+}
+
+export function followUpCopy(
+  topic: Topic | null,
+  alreadyComplete: boolean,
+  answer?: WishFacts,
+  pending: Topic | null = null,
+  mediaFailure: string | null = null
+): string {
+  const next = topic ? QUESTIONS[topic] : COMPLETION_TAIL;
+  const confirmationRoom = Math.max(0, 159 - next.length);
+  let confirmation = "";
+  if (answer) confirmation = confirmationFor(answer, pending, mediaFailure, confirmationRoom);
+  else if (alreadyComplete) confirmation = "Noted.";
+  return confirmation ? `${confirmation} ${next}` : next;
 }
 
 export function optOutCopy(): string {

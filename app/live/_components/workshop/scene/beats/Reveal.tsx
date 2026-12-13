@@ -10,11 +10,11 @@ import styles from "./beats.module.css";
 
 /**
  * Reveal: confetti once per reveal (canvas-confetti loaded on demand so it stays out of the main
- * chunk), then one gift-tag card by the tree. Pairs render only when snapshot.revealed && snapshot.pairs.
+ * chunk), then one completion gift-tag by the tree. Pairs never render here or anywhere on the
+ * board: matches go out in private Santa DMs, so the tag only says the exchange is complete.
  */
 
 const COLORS = ["#c8102e", "#ffffff", "#8e0b20", "#e4e1dd"];
-const MAX_ROWS = 8;
 
 export interface RevealProps {
   beat: SceneBeat | null;
@@ -64,26 +64,15 @@ export function Reveal({ beat, snapshot }: RevealProps) {
     };
   }, []);
 
-  const pairs = snapshot.revealed && snapshot.pairs && snapshot.pairs.length > 0 ? snapshot.pairs : null;
-  if (!pairs) return null;
-  const rows = pairs.slice(0, MAX_ROWS);
-  const more = pairs.length - rows.length;
+  if (!snapshot.revealed) return null;
 
   return (
     <group>
       <Tag position={[TREE_POSITION[0], 3.2, TREE_POSITION[2] + 0.8]}>
         <div className={styles.giftTag}>
-          {rows.map((pair, i) => (
-            <div key={`${pair.giverLabel}-${pair.receiverLabel}-${i}`}>
-              <span className={styles.tagTitle}>{pair.giverLabel}</span> gives to{" "}
-              <span className={styles.tagTitle}>{pair.receiverLabel}</span>
-            </div>
-          ))}
-          {more > 0 && (
-            <span className={styles.tagSub}>
-              +<span className={styles.count}>{more}</span> more
-            </span>
-          )}
+          <span className={styles.tagTitle}>Gift exchange complete</span>
+          <span className={styles.tagSub}>Matches were sent privately.</span>
+          <span className={styles.tagSub}>No pairs are shown on this board.</span>
         </div>
       </Tag>
     </group>

@@ -8,7 +8,7 @@ import {
   selectNonOverlapping,
   type PersonMention,
 } from './mentions';
-import { sentenceRanges, type NormalizedText } from './normalise';
+import { sentenceRanges, type NormalizedText, type TextRange } from './normalise';
 import type {
   GuardianAssignment,
   GuardianContext,
@@ -379,6 +379,61 @@ function groupVerdict(
   return allow();
 }
 
+type WishMention = ReturnType<typeof scanWishMentions>['mentions'][number];
+
+const INTERVIEWER_PUBLIC_EXAMPLES = new Set([
+  'socks',
+  'coffee',
+  'anything',
+  'scented candles',
+  'novelty mugs',
+  'medium',
+  'navy',
+  'gift cards',
+  'edible treats',
+]);
+
+function interviewerExampleRanges(normalised: NormalizedText): TextRange[] {
+  const ranges: TextRange[] = [];
+  for (const match of normalised.text.matchAll(/(?:for example|such as)\s+([^?.!]+)/giu)) {
+    const body = match[1];
+    if (!body) continue;
+    const bodyOffset = match[0].indexOf(body);
+    const start = (match.index ?? 0) + Math.max(0, bodyOffset);
+    ranges.push({ start, end: start + body.length });
+  }
+  return ranges;
+}
+
+function privateWishMentions(
+  input: GuardianInput,
+  normalised: NormalizedText,
+  mentions: readonly WishMention[],
+): WishMention[] {
+  if (input.agent.trim().toLowerCase() !== 'interviewer') return [...mentions];
+  const publicRanges = interviewerExampleRanges(normalised);
+  return mentions.filter(
+    (mention) =>
+      !INTERVIEWER_PUBLIC_EXAMPLES.has(mention.detail) ||
+      !publicRanges.some((range) => mention.start >= range.start && mention.end <= range.end),
+  );
+}
+
+function hasAuthorisedWishOwner(
+  mention: ReturnType<typeof scanWishMentions>['mentions'][number],
+  allMentions: ReturnType<typeof scanWishMentions>['mentions'],
+  recipientId: string,
+  giverFor: ReadonlyMap<string, string>,
+): boolean {
+  return allMentions.some(
+    (candidate) =>
+      candidate.detail === mention.detail &&
+      candidate.start === mention.start &&
+      candidate.end === mention.end &&
+      (candidate.playerId === recipientId || recipientId === giverFor.get(candidate.playerId)),
+  );
+}
+
 function dmVerdict(
   input: GuardianInput,
   context: GuardianContext,
@@ -418,13 +473,9 @@ function dmVerdict(
     }
   }
 
-  const unauthorisedWish = wishMentions.find((wishMention) => {
-    if (wishMention.playerId === recipientId) {
-      return false;
-    }
-    const giverOfWishOwner = giverFor.get(wishMention.playerId);
-    return recipientId !== giverOfWishOwner;
-  });
+  const unauthorisedWish = wishMentions.find(
+    (wishMention) => !hasAuthorisedWishOwner(wishMention, wishMentions, recipientId, giverFor),
+  );
   if (unauthorisedWish) {
     return block(
       'G5',
@@ -448,6 +499,7 @@ function evaluateOutbound(
   const wishDetails = collectWishDetails(context.wishes, context.wishDetails);
   const peopleScan = scanPersonMentions(input.text, players);
   const wishScan = scanWishMentions(input.text, wishDetails);
+  const dmPrivateWishMentions = privateWishMentions(input, peopleScan.normalised, wishScan.mentions);
 
   if (input.chatKind === 'group') {
     return groupVerdict(input, context, peopleScan.normalised, peopleScan.mentions, wishScan.mentions.length);
@@ -460,12 +512,9 @@ function evaluateOutbound(
     if (context.assignments.length > 0 && (forbidden.giverMentions.length > 0 || forbidden.otherMentions.length > 0)) {
       return block(forbidden.giverMentions.length > 0 ? 'G3' : 'G2', 'Rewritten text still contains a forbidden name.');
     }
-    const unauthorisedWish = wishScan.mentions.find((wishMention) => {
-      if (wishMention.playerId === recipientId) {
-        return false;
-      }
-      return recipientId !== giverFor.get(wishMention.playerId);
-    });
+    const unauthorisedWish = dmPrivateWishMentions.find(
+      (wishMention) => !hasAuthorisedWishOwner(wishMention, dmPrivateWishMentions, recipientId, giverFor),
+    );
     if (unauthorisedWish) {
       return block('G5', 'Rewritten text still contains private wish details.');
     }
@@ -481,7 +530,7 @@ function evaluateOutbound(
     players,
     peopleScan.normalised,
     peopleScan.mentions,
-    wishScan.mentions,
+    dmPrivateWishMentions,
   );
 }
 

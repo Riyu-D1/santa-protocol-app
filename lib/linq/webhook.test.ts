@@ -37,7 +37,7 @@ function signedHeaders(rawBody: string, eventId: string, timestamp = Math.floor(
 }
 
 describe("[MOCK] POST /api/linq/webhook processing", () => {
-  it("delivers the same webhook twice with one action, one reply and two 200 responses", async () => {
+  it("delivers the same webhook twice with one action, one onboarding sequence and two 200 responses", async () => {
     const db = new MockMemoryDatabaseClient();
     await games.create({ code: "TEST", name: "MOCK webhook game", state: "OPEN" }, db);
     const payload = inboundJoinPayload("evt-join-1");
@@ -65,7 +65,7 @@ describe("[MOCK] POST /api/linq/webhook processing", () => {
     expect(second.body).toMatchObject({ duplicate: true });
     expect(await db.count("players")).toBe(1);
     expect(await db.count("webhook_events")).toBe(1);
-    expect(outboundSend).toHaveBeenCalledTimes(1);
+    expect(outboundSend).toHaveBeenCalledTimes(2);
     expect(conductorEvents).toEqual([
       {
         type: "player.joined",
@@ -103,7 +103,7 @@ describe("[MOCK] POST /api/linq/webhook processing", () => {
     expect(second.status).toBe(200);
     expect(second.body).toMatchObject({ duplicate: true });
     expect(await db.count("players")).toBe(1);
-    expect(outboundSend).toHaveBeenCalledTimes(1);
+    expect(outboundSend).toHaveBeenCalledTimes(2);
   });
 
   it("does not track seeded or mock players", async () => {

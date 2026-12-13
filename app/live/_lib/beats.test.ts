@@ -42,7 +42,7 @@ function liveWithoutEvents(state: PublicLiveView["game"]["state"]): PublicLiveVi
     game: { ...base.game, code: "REAL1", isDemo: false, state },
     workshop: [],
     revealed: state === "REVEALED" || state === "CLOSED",
-    pairs: state === "REVEALED" || state === "CLOSED" ? [{ giverLabel: "Ada", receiverLabel: "Ben" }] : null
+    pairs: null
   };
 }
 
@@ -117,7 +117,7 @@ describe("sceneSnapshot", () => {
     expect(snap.poll).toBeNull();
     expect(snap.revealed).toBe(false);
     expect(snap.pairs).toBeNull();
-    expect(snap.phase).toBe("Lobby");
+    expect(snap.phase).toBe("Waiting for players");
   });
 
   it("adds players as join beats play", () => {
@@ -125,14 +125,14 @@ describe("sceneSnapshot", () => {
     expect(two.players.map((player) => player.label)).toEqual(["Ada", "Ben"]);
     expect(two.players.map((player) => player.initials)).toEqual(["A", "B"]);
     expect(two.players.every((player) => !player.inChat)).toBe(true);
-    expect(two.phase).toBe("Lobby");
+    expect(two.phase).toBe("Waiting for players");
   });
 
   it("moves players into the chat one player_added beat at a time", () => {
     const played = upTo(beats, "group_created");
     const opened = sceneSnapshot(view, played);
     expect(opened.groupCreated).toBe(true);
-    expect(opened.phase).toBe("Group chat");
+    expect(opened.phase).toBe("Group chat open");
     expect(opened.players.filter((player) => player.inChat)).toHaveLength(0);
     const oneIn = sceneSnapshot(view, beats.slice(0, played.length + 1));
     expect(oneIn.players.map((player) => player.inChat)).toEqual([true, false, false]);
@@ -143,7 +143,7 @@ describe("sceneSnapshot", () => {
     expect(snap.wishCount).toBe(2);
     expect(snap.searchCount).toBe(3);
     expect(snap.drawCount).toBe(3);
-    expect(snap.phase).toBe("Draw");
+    expect(snap.phase).toBe("Names drawn secretly");
     expect(snap.pairs).toBeNull();
     expect(JSON.stringify(snap)).not.toContain("gives to");
   });
@@ -160,7 +160,7 @@ describe("sceneSnapshot", () => {
     expect(beforeBudget.poll).toBeNull();
     expect(beforeBudget.payments).toEqual([]);
     const budget = sceneSnapshot(view, upTo(beats, "budget"));
-    expect(budget.phase).toBe("Budget");
+    expect(budget.phase).toBe("Choosing the budget");
     expect(budget.poll?.purpose).toBe("budget");
     expect(budget.poll?.options).toEqual([
       { id: "a", text: "$15", votes: 2 },
@@ -174,27 +174,33 @@ describe("sceneSnapshot", () => {
     ]);
     expect(budget.payments.every((payment) => payment.statusLabel === "Test payment")).toBe(true);
     const end = sceneSnapshot(view, beats);
-    expect(end.phase).toBe("Payments");
+    expect(end.phase).toBe("Collecting payments");
     expect(end.revealed).toBe(false);
     expect(end.pairs).toBeNull();
   });
 
-  it("keeps pairs null before reveal, even if the view carries pairs", () => {
+  it("keeps pairs null before and after the reveal beat", () => {
     const revealedView = mockPublicView("reveal", referrals);
+    expect(revealedView.pairs).toBeNull();
     const revealBeats = sceneBeats(revealedView.workshop, revealedView);
     const beforeReveal = sceneSnapshot(revealedView, revealBeats.slice(0, -1));
     expect(beforeReveal.revealed).toBe(false);
     expect(beforeReveal.pairs).toBeNull();
     const after = sceneSnapshot(revealedView, revealBeats);
     expect(after.revealed).toBe(true);
-    expect(after.phase).toBe("Revealed");
-    expect(after.pairs).toEqual(revealedView.pairs);
-    expect(after.pairs?.length).toBe(3);
+    expect(after.phase).toBe("Gift exchange complete");
+    expect(after.pairs).toBeNull();
+    expect(JSON.stringify(after)).not.toContain("gives to");
   });
 
-  it("never shows pairs when the game is not revealed", () => {
+  it("never shows pairs, even if the view somehow carries them", () => {
     const leaky = { ...view, pairs: [{ giverLabel: "Ada", receiverLabel: "Ben" }] };
     expect(sceneSnapshot(leaky, sceneBeats(leaky.workshop, leaky)).pairs).toBeNull();
+    const leakyRevealed = { ...mockPublicView("reveal", referrals), pairs: [{ giverLabel: "Ada", receiverLabel: "Ben" }] };
+    const snap = sceneSnapshot(leakyRevealed, sceneBeats(leakyRevealed.workshop, leakyRevealed));
+    expect(snap.revealed).toBe(true);
+    expect(snap.pairs).toBeNull();
+    expect(JSON.stringify(snap)).not.toContain("gives to");
   });
 
   it("plays only joins in the lobby", () => {
@@ -206,7 +212,7 @@ describe("sceneSnapshot", () => {
     expect(joins.map((beat) => beat.kind)).toEqual(["join", "join", "join"]);
     const snap = sceneSnapshot(lobby, joins);
     expect(snap.players).toHaveLength(3);
-    expect(snap.phase).toBe("Lobby");
+    expect(snap.phase).toBe("Waiting for players");
     expect(snap.groupCreated).toBe(false);
     expect(snap.players.every((player) => !player.inChat)).toBe(true);
     expect(snap.poll).toBeNull();
@@ -224,7 +230,7 @@ describe("sceneSnapshot", () => {
     expect(snap.drawCount).toBe(0);
     expect(snap.payments).toHaveLength(3);
     expect(snap.poll?.options).toHaveLength(3);
-    expect(snap.phase).toBe("Payments");
+    expect(snap.phase).toBe("Collecting payments");
     expect(snap.pairs).toBeNull();
   });
 
@@ -234,7 +240,7 @@ describe("sceneSnapshot", () => {
     expect(snap.players).toHaveLength(3);
     expect(snap.groupCreated).toBe(false);
     expect(snap.players.every((player) => !player.inChat)).toBe(true);
-    expect(snap.phase).toBe("Lobby");
+    expect(snap.phase).toBe("Waiting for players");
   });
 
   it("drops players who left", () => {
@@ -246,11 +252,24 @@ describe("sceneSnapshot", () => {
     expect(sceneSnapshot(leftOne, []).players.map((player) => player.label)).toEqual(["Ada", "Chi"]);
   });
 
-  it("marks a closed, revealed game as closed", () => {
+  it("marks a closed game as complete, still without pairs", () => {
     const closed = liveWithoutEvents("CLOSED");
     const snap = sceneSnapshot(closed, sceneBeats(closed.workshop, closed));
     expect(snap.revealed).toBe(true);
-    expect(snap.phase).toBe("Closed");
-    expect(snap.pairs).toEqual([{ giverLabel: "Ada", receiverLabel: "Ben" }]);
+    expect(snap.phase).toBe("Game complete");
+    expect(snap.pairs).toBeNull();
+    expect(JSON.stringify(snap)).not.toContain("gives to");
+  });
+
+  it("labels every phase in plain English", () => {
+    for (const state of ["DRAFT", "OPEN", "POLLING", "LOCKED", "DRAWN", "INTERVIEWING", "COLLECTING", "READY", "REVEALED", "CLOSED"] as const) {
+      const snap = sceneSnapshot(liveWithoutEvents(state), []);
+      expect(snap.phase).toMatch(/[a-z]/);
+      expect(snap.phase).not.toBe(state);
+    }
+    expect(sceneSnapshot(liveWithoutEvents("REVEALED"), []).phase).toBe("Gift exchange complete");
+    expect(sceneSnapshot(liveWithoutEvents("CLOSED"), []).phase).toBe("Game complete");
+    expect(sceneSnapshot(liveWithoutEvents("INTERVIEWING"), []).phase).toBe("Collecting wishlists");
+    expect(sceneSnapshot(liveWithoutEvents("DRAWN"), []).phase).toBe("Names drawn secretly");
   });
 });

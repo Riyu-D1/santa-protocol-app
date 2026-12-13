@@ -293,21 +293,15 @@ export function Workshop2D({
           </ul>
         ) : null}
 
-        {snapshot.revealed && snapshot.pairs ? (
+        {snapshot.revealed ? (
           <div className={styles.reveal}>
-            <p className={styles.revealWord}>Revealed</p>
-            <ul className={styles.tags}>
-              {snapshot.pairs.map((pair) => (
-                <li key={`${pair.giverLabel}-${pair.receiverLabel}`} className={styles.tag}>
-                  <span>
-                    <span className={styles.tagLabel}>From</span> {pair.giverLabel}
-                  </span>
-                  <span>
-                    <span className={styles.tagLabel}>To</span> {pair.receiverLabel}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <p className={styles.revealWord}>Gift exchange complete</p>
+            <div className={styles.tags}>
+              <p className={styles.tag}>
+                <span>Matches were sent privately.</span>
+                <span className={styles.tagLabel}>No pairs are shown on this board.</span>
+              </p>
+            </div>
           </div>
         ) : null}
       </div>

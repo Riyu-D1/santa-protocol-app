@@ -187,6 +187,59 @@ describe('Guardian G5 wish privacy', () => {
     expect(verdict.verdict).toBe('allow');
   });
 
+  test('allows a shared wish detail when the recipient also wished it', () => {
+    const verdict = checkOutbound(
+      dmInput('jo', 'Saved: climbing.'),
+      makeContext({
+        wishes: [
+          { playerId: 'maya', details: ['climbing'] },
+          { playerId: 'jo', details: ['climbing'] },
+        ],
+      }),
+    );
+    expect(verdict.verdict).toBe('allow');
+  });
+
+  test('still blocks a more specific wish detail the recipient did not wish', () => {
+    const verdict = checkOutbound(
+      dmInput('jo', 'Saved: climbing gear.'),
+      makeContext({
+        wishes: [
+          { playerId: 'maya', details: ['climbing gear'] },
+          { playerId: 'jo', details: ['climbing'] },
+        ],
+      }),
+    );
+    expect(verdict.verdict).toBe('block');
+    expect(verdict.ruleId).toBe('G5');
+  });
+
+  test('allows public interviewer examples even when one matches another wish', () => {
+    const verdict = checkOutbound(
+      dmInput('jo', 'What would you rather not receive, for example scented candles or novelty mugs?', { agent: 'interviewer' }),
+      makeContext({ wishes: [{ playerId: 'maya', details: ['novelty mugs'] }] }),
+    );
+    expect(verdict.verdict).toBe('allow');
+  });
+
+  test('does not treat arbitrary example text as public interviewer copy', () => {
+    const verdict = checkOutbound(
+      dmInput('jo', 'What do you like, for example climbing?', { agent: 'interviewer' }),
+      makeContext(),
+    );
+    expect(verdict.verdict).toBe('block');
+    expect(verdict.ruleId).toBe('G5');
+  });
+
+  test('still blocks interviewer text that repeats another wish outside examples', () => {
+    const verdict = checkOutbound(
+      dmInput('jo', 'Someone else likes climbing.', { agent: 'interviewer' }),
+      makeContext(),
+    );
+    expect(verdict.verdict).toBe('block');
+    expect(verdict.ruleId).toBe('G5');
+  });
+
   test('blocks wish details in a DM to anyone else', () => {
     const verdict = checkOutbound(dmInput('jo', 'The best gift is climbing gear.'), makeContext());
     expect(verdict.verdict).toBe('block');

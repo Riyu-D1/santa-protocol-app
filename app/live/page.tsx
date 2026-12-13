@@ -19,7 +19,7 @@ export default async function LiveIndexPage() {
           <h1 className={styles.pageTitle}>Live board</h1>
         </div>
       </header>
-      <p>Public read-only view. Phone numbers stay masked. Pairs stay hidden until reveal.</p>
+      <p>Public read-only view. Phone numbers stay masked. Matches are sent privately; no pairs are ever shown.</p>
       <LiveNebiusBadge replies={[]} />
       <div className={styles.stack}>
         <section className={styles.card}>
@@ -51,7 +51,7 @@ export default async function LiveIndexPage() {
           <div className={styles.links}>
             <Link href="/live/MOCK?moment=block">Guardian block</Link>
             <Link href="/live/MOCK?moment=paid">Paid flip</Link>
-            <Link href="/live/MOCK?moment=reveal">Reveal</Link>
+            <Link href="/live/MOCK?moment=reveal">Gift exchange complete</Link>
           </div>
         </section>
       </div>

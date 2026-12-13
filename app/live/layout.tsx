@@ -4,7 +4,7 @@ import styles from "./live.module.css";
 
 export const metadata = {
   title: "Live · Santa Protocol",
-  description: "Read-only Secret Santa board. Phone numbers are masked. Assignments stay hidden until reveal."
+  description: "Read-only Secret Santa board. Phone numbers are masked. Matches are sent privately; no pairs are shown."
 };
 
 export default function LiveLayout({ children }: { children: ReactNode }) {
