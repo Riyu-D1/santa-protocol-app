@@ -5,16 +5,14 @@ import type { BroadcastRequest, DirectMessageRequest } from "./types";
 
 /**
  * Bridges WS-C's small messaging port onto WS-B's final Messenger boundary.
- * All ordinary text goes through Messenger.dm/broadcast (and therefore the
- * durable outbox). A provider group can only be created through the final
- * provider contract because Messenger intentionally exposes text sending, not
- * group provisioning; the creation message is the already-Guardian-screened
- * draw broadcast and uses the same idempotency key. WS-B should replace that
- * provisioning edge with a durable outbox job if it adds one.
+ * All ordinary text and first-time native group provisioning go through the
+ * durable outbox. If native group creation dead-letters, WS-B falls back to
+ * durable direct fan-out, so the conversation engine never depends on a
+ * provider-specific group feature for correctness.
  */
 export function createMessengerMessagingPort(
   messenger: Messenger,
-  provider?: Pick<MessagingProvider, "capabilities" | "createGroup">
+  provider?: Pick<MessagingProvider, "capabilities">
 ): MessagingPort {
   const groupCapabilities = provider?.capabilities;
   return {
@@ -32,6 +30,7 @@ export function createMessengerMessagingPort(
         text: message.text,
         idempotencyKey: message.idempotencyKey,
         replyingToRecipient: true,
+        system: message.system,
         agent: "conductor"
       });
     },
@@ -44,24 +43,20 @@ export function createMessengerMessagingPort(
       const maxGroupSize = groupCapabilities?.maxGroupSize ?? 0;
       const canUseNativeGroup = Boolean(
         groupCapabilities?.groups &&
-        provider?.createGroup &&
         recipients.length > 0 &&
         (maxGroupSize === 0 || recipients.length + 1 <= maxGroupSize)
       );
 
-      if (!message.groupRef && canUseNativeGroup && provider?.createGroup) {
-        try {
-          const created = await provider.createGroup({
-            gameId: message.gameId,
-            title: `Secret Santa ${message.gameCode ?? ""}`.trim(),
-            recipients: recipients.map((recipient) => recipient.handle),
-            openingText: message.text,
-            idempotencyKey: message.idempotencyKey
-          });
-          return { groupRef: created.groupRef };
-        } catch {
-          // Fall back to durable fan-out below when group provisioning is unavailable.
-        }
+      if (!message.groupRef && canUseNativeGroup) {
+        const queued = await messenger.createGroup({
+          gameId: message.gameId,
+          title: `Secret Santa ${message.gameCode ?? ""}`.trim(),
+          recipients,
+          openingText: message.text,
+          idempotencyKey: message.idempotencyKey,
+          agent: "conductor"
+        });
+        if (queued !== "blocked") return { groupRef: null };
       }
 
       await messenger.broadcast({

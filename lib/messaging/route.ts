@@ -1,4 +1,5 @@
 import { after, NextResponse } from "next/server";
+import { createConductorJobIntegration } from "../agents/conductor/messaging-runtime";
 import { runMessagingJobs } from "./jobs";
 import { createFinalMessagingProvider } from "./registry";
 import { getMessagingRuntime, type MessagingRuntime } from "./runtime";
@@ -21,11 +22,14 @@ export async function handleWebhookRequest(
 
   if (result.status === 200 && result.acceptedEvents > 0) {
     schedule(async () => {
+      const integration = createConductorJobIntegration(provider, runtime.store);
       await runMessagingJobs({
         store: runtime.store,
         provider,
         batchSize: 5,
-        deadlineMs: 10_000
+        deadlineMs: 10_000,
+        processInbound: integration.processInbound,
+        handleScheduledTask: integration.handleScheduledTask
       });
     });
   }

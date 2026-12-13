@@ -1,5 +1,6 @@
 import { hashViewerToken, mintViewerToken } from "../../../app/live/_lib/viewer-token";
 import { createAiIntentPort, createConversationEngine, type ConversationEngineOptions } from "../../engine";
+import { createPostgresConversationStore } from "../../engine/postgres-store";
 import type { ViewerLinkPort } from "../../engine/ports";
 import { createAiGiftIdeaProvider, createEngineGiftScout } from "../giftscout/engine";
 import { createEngineGuardian } from "../../guardian/engine";
@@ -29,6 +30,9 @@ export function createViewerLinkPort(appUrl = process.env.NEXT_PUBLIC_APP_URL): 
 export function createConductorConversationEngine(options: ConversationEngineOptions) {
   return createConversationEngine({
     ...options,
+    // Production correctness must never depend on process memory. Tests can
+    // still inject InMemoryConversationStore explicitly through options.
+    store: options.store ?? createPostgresConversationStore(),
     guardian: options.guardian ?? createEngineGuardian(),
     giftScout: options.giftScout ?? createEngineGiftScout({ generateIdeas: createAiGiftIdeaProvider() ?? undefined }),
     viewerLinks: options.viewerLinks ?? createViewerLinkPort(),

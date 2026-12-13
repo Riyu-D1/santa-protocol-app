@@ -81,6 +81,14 @@ export class FakeDatabaseClient implements DatabaseClient {
     return this.updateWhere(table, patch, filters);
   }
 
+  async deleteWhere(table: string, filters: DbFilter[]): Promise<number> {
+    const rows = this.rows(table);
+    const kept = rows.filter((row) => !matches(row, filters));
+    const deleted = rows.length - kept.length;
+    this.tables.set(table, kept);
+    return deleted;
+  }
+
   async count(table: string, filters: DbFilter[] = []): Promise<number> {
     return this.rows(table).filter((row) => matches(row, filters)).length;
   }
@@ -126,6 +134,21 @@ function withDefaults(table: string, row: Record<string, unknown>): Record<strin
     row.version ??= 1;
     row.show_pairs ??= false;
     row.group_ref ??= null;
+    row.player_cap ??= 30;
+    row.draw_announced_at ??= null;
+    row.drawn_at ??= null;
+  }
+  if (table === "players") {
+    row.dm_chat_id ??= null;
+    row.state ??= "JOINED";
+    row.consented_at ??= null;
+    row.is_outside_user ??= true;
+    row.joined_via ??= "manual";
+    row.handle_normalised ??= row.handle ?? null;
+    row.name_set_at ??= null;
+    row.last_interaction_at ??= row.created_at;
+    row.left_at ??= null;
+    row.reminded_no_name_at ??= null;
   }
   return row;
 }
@@ -138,7 +161,10 @@ const uniqueKeys: Record<string, string[][]> = {
   inbound_jobs: [["id"], ["dedupe_key"]],
   scheduled_tasks: [["id"], ["dedupe_key"]],
   opt_outs: [["handle_hash"]],
-  send_windows: [["id"], ["scope", "key", "window_start"]]
+  send_windows: [["id"], ["scope", "key", "window_start"]],
+  engine_pending_routes: [["handle_hash"]],
+  engine_cancel_confirmations: [["game_id"]],
+  engine_game_flags: [["game_id", "flag_key"]]
 };
 
 function matches(row: Record<string, unknown>, filters: DbFilter[]): boolean {

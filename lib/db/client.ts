@@ -46,6 +46,8 @@ export interface DatabaseClient {
    * for single-threaded test clients.
    */
   updateWhere?(table: string, patch: object, filters: DbFilter[]): Promise<number>;
+  /** Delete rows matching every filter. Used only for engine-owned replacement state. */
+  deleteWhere?(table: string, filters: DbFilter[]): Promise<number>;
   /** Call a Postgres RPC function (e.g. acquire_game_lock, run_retention). */
   rpc?(fn: string, args?: Record<string, unknown>): Promise<unknown>;
   count(table: string, filters?: DbFilter[]): Promise<number>;
@@ -151,6 +153,14 @@ export class SupabaseDatabaseClient implements DatabaseClient {
 
   async updateWhere(table: string, patch: object, filters: DbFilter[]): Promise<number> {
     let query = this.supabase.from(table).update(patch);
+    query = applyFilters(query, filters);
+    const { data, error } = await query.select("id");
+    if (error) throw error;
+    return Array.isArray(data) ? data.length : 0;
+  }
+
+  async deleteWhere(table: string, filters: DbFilter[]): Promise<number> {
+    let query = this.supabase.from(table).delete();
     query = applyFilters(query, filters);
     const { data, error } = await query.select("id");
     if (error) throw error;

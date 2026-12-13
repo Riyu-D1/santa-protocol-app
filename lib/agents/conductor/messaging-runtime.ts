@@ -4,8 +4,11 @@ import { createMessenger, type Messenger } from "../../messaging/messenger";
 import type { MessagingStore, ScheduledTask } from "../../messaging/store";
 import type { MessagingProvider } from "../../messaging/types";
 import { createMessengerMessagingPort } from "../../engine/messaging-adapter";
+import { createEngineInboundProcessor } from "../../engine/inbound";
 import type { ConversationEngine } from "../../engine";
 import type { MessagingPort, SchedulerPort } from "../../engine/ports";
+import { createScheduledTaskHandler, type InboundProcessor, type ScheduledTaskHandler } from "../../messaging/jobs";
+import { createConductorConversationEngine } from "./conversation";
 
 const engineTaskKinds = ["open-game-host-nudge", "unnamed-player-nudge", "auto-finish"] as const;
 
@@ -54,6 +57,50 @@ export function createConversationScheduledTaskHandlers(engine: ConversationEngi
       playerId: typeof task.payload.playerId === "string" ? task.payload.playerId : undefined
     });
   }]));
+}
+
+let cachedEngine: { providerName: string; engine: ConversationEngine } | undefined;
+
+/**
+ * Process-wide production engine assembly. The state lives in Postgres; the
+ * singleton exists so the engine's per-process fairness queue is at least
+ * consistent within one serverless instance.
+ */
+export function getConductorConversationEngine(provider: MessagingProvider, store: MessagingStore): ConversationEngine {
+  if (!cachedEngine || cachedEngine.providerName !== provider.name) {
+    const ports = createConductorMessagingPorts(provider, store);
+    cachedEngine = {
+      providerName: provider.name,
+      engine: createConductorConversationEngine({
+        messaging: ports.messaging,
+        scheduler: ports.scheduler,
+        senderNumber: process.env.NEXT_PUBLIC_JOIN_NUMBER ?? "this number"
+      })
+    };
+  }
+  return cachedEngine.engine;
+}
+
+/** Ready-made registrations for both fast-ack webhook continuation and the cron runner. */
+export function createConductorJobIntegration(
+  provider: MessagingProvider,
+  store: MessagingStore,
+  extraTaskHandlers: Record<string, ScheduledTaskHandler> = {}
+): { processInbound: InboundProcessor; handleScheduledTask: ScheduledTaskHandler; engine: ConversationEngine } {
+  const engine = getConductorConversationEngine(provider, store);
+  return {
+    engine,
+    processInbound: createEngineInboundProcessor(engine),
+    handleScheduledTask: createScheduledTaskHandler({
+      ...createConversationScheduledTaskHandlers(engine),
+      ...extraTaskHandlers
+    })
+  };
+}
+
+/** Test hook: serverless instances never share this cache in production. */
+export function resetConductorConversationEngineForTests(): void {
+  cachedEngine = undefined;
 }
 
 export interface ConductorMessagingPorts {

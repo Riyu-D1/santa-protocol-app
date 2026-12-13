@@ -6,7 +6,8 @@ import { createMessengerMessagingPort } from "./messaging-adapter";
 function messengerDouble() {
   return {
     dm: vi.fn(async () => "inserted" as const),
-    broadcast: vi.fn(async () => ["inserted" as const])
+    broadcast: vi.fn(async () => ["inserted" as const]),
+    createGroup: vi.fn(async () => "inserted" as const)
   } satisfies Messenger;
 }
 
@@ -28,11 +29,12 @@ describe("Messenger messaging adapter", () => {
       to: "linq-chat-1",
       recipientHandle: "+15550000001",
       recipientPlayerId: "player-1",
-      idempotencyKey: "key-1"
+      idempotencyKey: "key-1",
+      system: true
     }));
   });
 
-  it("creates a final-provider group once and returns groupRef", async () => {
+  it("queues first-time native group creation durably", async () => {
     const messenger = messengerDouble();
     const provider = createFakeAdapter({ env: {}, groups: true });
     const port = createMessengerMessagingPort(messenger, provider);
@@ -46,9 +48,14 @@ describe("Messenger messaging adapter", () => {
         { playerId: "p2", handle: "+15550000002", name: "Bea" }
       ]
     });
-    expect(result?.groupRef).toBe("fake-group:game-1");
-    expect(provider.sent).toHaveLength(1);
+    expect(provider.sent).toHaveLength(0);
+    expect(messenger.createGroup).toHaveBeenCalledWith(expect.objectContaining({
+      gameId: "game-1",
+      openingText: "The names are drawn",
+      idempotencyKey: "broadcast-1"
+    }));
     expect(messenger.broadcast).not.toHaveBeenCalled();
+    expect(result?.groupRef).toBeNull();
   });
 
   it("reuses groupRef through durable Messenger broadcast", async () => {

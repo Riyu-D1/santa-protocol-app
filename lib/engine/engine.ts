@@ -106,6 +106,13 @@ function keyPart(text: string): string {
   return handleHash(text).slice(0, 24);
 }
 
+function inboundKey(input: EngineInboundMessage): string {
+  // Provider message id makes redelivery/retry idempotent. The received-at
+  // timestamp and text are fallbacks for providers/tests without message ids;
+  // they are hashed, never logged or exposed.
+  return keyPart(`${input.providerMessageId ?? "no-message-id"}:${input.receivedAt ?? "no-received-at"}:${input.text}`);
+}
+
 function shortHash(text: string): string {
   let hash = 2166136261;
   for (let index = 0; index < text.length; index += 1) {
@@ -334,23 +341,23 @@ export class ConversationEngine {
     await this.store.recordHelpReply(handle, iso(now));
   }
 
-  private async handleJoin(handle: string, command: ParsedCommand, actions: EngineAction[], now: Date, chatRef?: string): Promise<EngineResult> {
+  private async handleJoin(handle: string, command: ParsedCommand, actions: EngineAction[], now: Date, chatRef: string | undefined, keySuffix: string): Promise<EngineResult> {
     const code = command.args.code;
     if (!code) {
       const hosted = (await this.store.listHostedGames(handle)).filter((game) => game.state === "OPEN" || game.state === "DRAWN");
+      if (hosted.length >= HOST_GAME_LIMIT) {
+        await this.direct({ gameId: null, playerId: null, toHandle: handle, text: copy.tooManyGames, idempotencyKey: `engine:${keyPart(handle)}:host-limit:${keySuffix}` }, actions);
+        return { handled: true, intent: "join", actions };
+      }
       if (hosted.length > 0) {
         await this.direct({
           gameId: hosted[0].id,
           playerId: null,
           toHandle: handle,
           text: copy.alreadyHosting(hosted[0].code),
-          idempotencyKey: `engine:${hosted[0].id}:already-host:${keyPart(handle)}`
+          idempotencyKey: `engine:${hosted[0].id}:already-host:${keyPart(handle)}:${keySuffix}`
         }, actions);
         return { handled: true, intent: "join", gameId: hosted[0].id, actions };
-      }
-      if (hosted.length >= HOST_GAME_LIMIT) {
-        await this.direct({ gameId: null, playerId: null, toHandle: handle, text: copy.tooManyGames, idempotencyKey: `engine:${keyPart(handle)}:host-limit` }, actions);
-        return { handled: true, intent: "join", actions };
       }
 
       const createdAt = iso(now);
@@ -401,7 +408,7 @@ export class ConversationEngine {
         playerId: player.id,
         toHandle: handle,
         text: copy.hostWelcome,
-        idempotencyKey: `engine:${game.id}:host-welcome`
+        idempotencyKey: `engine:${game.id}:host-welcome:${keySuffix}`
       }, actions);
       if (viewerLink) {
         await this.direct({
@@ -409,7 +416,7 @@ export class ConversationEngine {
           playerId: player.id,
           toHandle: handle,
           text: copy.viewerLink(viewerLink.url),
-          idempotencyKey: `engine:${game.id}:viewer-link`
+          idempotencyKey: `engine:${game.id}:viewer-link:${keySuffix}`
         }, actions);
       }
       await this.schedule({
@@ -423,22 +430,22 @@ export class ConversationEngine {
 
     const game = await this.store.findGameByCode(code);
     if (!game || game.state === "FINISHED" || game.state === "CANCELLED") {
-      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: copy.gameNotFound, idempotencyKey: `engine:${keyPart(handle)}:missing-game:${code}` }, actions);
+      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: copy.gameNotFound, idempotencyKey: `engine:${keyPart(handle)}:missing-game:${code}:${keySuffix}` }, actions);
       return { handled: true, intent: "join", gameId: game?.id, actions };
     }
 
     const existing = await this.store.findPlayer(game.id, handle);
     if (existing?.state === "ACTIVE") {
-      await this.direct({ gameId: game.id, playerId: existing.id, toHandle: handle, text: copy.alreadyInGame, idempotencyKey: `engine:${game.id}:already-in:${existing.id}` }, actions);
+      await this.direct({ gameId: game.id, playerId: existing.id, toHandle: handle, text: copy.alreadyInGame, idempotencyKey: `engine:${game.id}:already-in:${existing.id}:${keySuffix}` }, actions);
       return { handled: true, intent: "join", gameId: game.id, actions };
     }
     if (game.state !== "OPEN") {
-      await this.direct({ gameId: game.id, playerId: existing?.id ?? null, toHandle: handle, text: copy.joinClosed, idempotencyKey: `engine:${game.id}:closed-join:${keyPart(handle)}` }, actions);
+      await this.direct({ gameId: game.id, playerId: existing?.id ?? null, toHandle: handle, text: copy.joinClosed, idempotencyKey: `engine:${game.id}:closed-join:${keyPart(handle)}:${keySuffix}` }, actions);
       return { handled: true, intent: "join", gameId: game.id, actions };
     }
     const players = await this.store.listPlayers(game.id);
     if (!existing && players.filter(active).length >= game.playerCap) {
-      await this.direct({ gameId: game.id, playerId: null, toHandle: handle, text: copy.gameFull, idempotencyKey: `engine:${game.id}:full:${keyPart(handle)}` }, actions);
+      await this.direct({ gameId: game.id, playerId: null, toHandle: handle, text: copy.gameFull, idempotencyKey: `engine:${game.id}:full:${keyPart(handle)}:${keySuffix}` }, actions);
       return { handled: true, intent: "join", gameId: game.id, actions };
     }
 
@@ -462,7 +469,7 @@ export class ConversationEngine {
       playerId: player.id,
       toHandle: handle,
       text: existing ? copy.rejoined : copy.guestWelcome,
-      idempotencyKey: `engine:${game.id}:guest-welcome:${player.id}`
+      idempotencyKey: `engine:${game.id}:guest-welcome:${player.id}:${keySuffix}`
     }, actions);
     await this.schedule({
       gameId: game.id,
@@ -658,7 +665,8 @@ export class ConversationEngine {
     entry: { game: EngineGame; player: EnginePlayer },
     command: ParsedCommand,
     actions: EngineAction[],
-    now: Date
+    now: Date,
+    keySuffix: string
   ): Promise<void> {
     const { game } = entry;
     let player = entry.player;
@@ -669,7 +677,7 @@ export class ConversationEngine {
       playerId: player.id,
       toHandle: player.handle,
       text,
-      idempotencyKey: `engine:${game.id}:${key}:${player.id}`
+      idempotencyKey: `engine:${game.id}:${key}:${player.id}:${keySuffix}`
     }, actions);
 
     if (!player.name && game.state === "OPEN" && command.intent === "unknown" && command.args.raw?.trim()) {
@@ -751,7 +759,7 @@ export class ConversationEngine {
         await this.store.updateGame(game.id, { budgetMinor: command.args.amountMinor, currency });
         await directToPlayer(copy.budgetSet(command.args.amountMinor, currency), "budget");
         if (game.state === "DRAWN") {
-          await this.broadcast({ gameId: game.id, text: copy.budgetChanged(command.args.amountMinor, currency), idempotencyKey: `engine:${game.id}:budget-changed:${command.args.amountMinor}:${currency}` }, actions);
+          await this.broadcast({ gameId: game.id, text: copy.budgetChanged(command.args.amountMinor, currency), idempotencyKey: `engine:${game.id}:budget-changed:${command.args.amountMinor}:${currency}:${keySuffix}` }, actions);
         }
         return;
       }
@@ -764,7 +772,7 @@ export class ConversationEngine {
         await this.store.updateGame(game.id, { exchangeDate: parsed.iso });
         await directToPlayer(copy.dateSet(parsed.display), "date");
         if (game.state === "DRAWN") {
-          await this.broadcast({ gameId: game.id, text: copy.dateChanged(parsed.display), idempotencyKey: `engine:${game.id}:date-changed:${parsed.iso}` }, actions);
+          await this.broadcast({ gameId: game.id, text: copy.dateChanged(parsed.display), idempotencyKey: `engine:${game.id}:date-changed:${parsed.iso}:${keySuffix}` }, actions);
           const updatedGame = { ...game, exchangeDate: parsed.iso };
           await this.schedule({
             gameId: game.id,
@@ -944,6 +952,7 @@ export class ConversationEngine {
   ): Promise<EngineResult> {
     const actions: EngineAction[] = [];
     const handle = normaliseHandle(input.handle);
+    const keySuffix = inboundKey(input);
     const now = input.receivedAt ? new Date(input.receivedAt) : this.now();
     const safeParsedCommand = parsedCommand.confidence === "ai" && ["stop", "start", "deleteMe"].includes(parsedCommand.intent)
       ? { ...parsedCommand, intent: "unknown" as const, args: { ...parsedCommand.args, raw: input.text } }
@@ -961,13 +970,13 @@ export class ConversationEngine {
       for (const membership of activeMemberships) {
         await this.store.updatePlayer(membership.player.id, { state: "LEFT", leftAt: iso(now) });
       }
-      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: stoppedText, idempotencyKey: `engine:${keyPart(handle)}:stop` }, actions);
+      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: stoppedText, idempotencyKey: `engine:${keyPart(handle)}:stop:${keySuffix}`, system: true }, actions);
       await this.store.optOut(handle);
       return { handled: true, intent: "stop", actions };
     }
     if (command.intent === "start") {
       await this.store.optIn(handle);
-      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: restartText, idempotencyKey: `engine:${keyPart(handle)}:start` }, actions);
+      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: restartText, idempotencyKey: `engine:${keyPart(handle)}:start:${keySuffix}` }, actions);
       return { handled: true, intent: "start", actions };
     }
     if (await this.store.isOptedOut(handle)) {
@@ -975,7 +984,7 @@ export class ConversationEngine {
     }
 
     if (command.intent === "join") {
-      return this.handleJoin(handle, command, actions, now, input.chatRef);
+      return this.handleJoin(handle, command, actions, now, input.chatRef, keySuffix);
     }
 
     const memberships = await this.memberships(handle, command.intent === "showPairs" || command.intent === "status");
@@ -991,12 +1000,12 @@ export class ConversationEngine {
           playerId: entry.player.id,
           toHandle: handle,
           text: deleteMeMustLeaveFirstText,
-          idempotencyKey: `engine:${entry.game.id}:delete-refused:${entry.player.id}`
+          idempotencyKey: `engine:${entry.game.id}:delete-refused:${entry.player.id}:${keySuffix}`
         }, actions);
         return { handled: true, intent: "deleteMe", gameId: entry.game.id, actions };
       }
       await this.store.deleteHandleData(handle);
-      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: deletedText, idempotencyKey: `engine:${keyPart(handle)}:deleted`, system: true }, actions);
+      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: deletedText, idempotencyKey: `engine:${keyPart(handle)}:deleted:${keySuffix}`, system: true }, actions);
       return { handled: true, intent: "deleteMe", actions };
     }
     if (command.intent === "routeGame" && command.args.code) {
@@ -1008,7 +1017,7 @@ export class ConversationEngine {
           playerId: entry.player.id,
           toHandle: handle,
           text: copy.routeRemembered(entry.game.code),
-          idempotencyKey: `engine:${entry.game.id}:route:${entry.player.id}`
+          idempotencyKey: `engine:${entry.game.id}:route:${entry.player.id}:${keySuffix}`
         }, actions);
         return { handled: true, intent: "routeGame", gameId: entry.game.id, actions };
       }
@@ -1020,7 +1029,7 @@ export class ConversationEngine {
     const selected = await this.selectMembership(handle, command, memberships);
     if (!selected) {
       if (command.intent === "help") {
-        await this.direct({ gameId: null, playerId: null, toHandle: handle, text: helpCopy(false, this.contactEmail), idempotencyKey: `engine:${keyPart(handle)}:help` }, actions);
+        await this.direct({ gameId: null, playerId: null, toHandle: handle, text: helpCopy(false, this.contactEmail), idempotencyKey: `engine:${keyPart(handle)}:help:${keySuffix}` }, actions);
       } else {
         await this.replyUnknownWithoutGame(handle, actions, now);
         if (command.intent !== "unknown") await this.store.logUnmatchedPhrase(redactUnmatched(command.args.raw ?? input.text), null);
@@ -1028,13 +1037,13 @@ export class ConversationEngine {
       return { handled: command.intent !== "unknown", intent: command.intent, actions };
     }
     if (selected === "which-game") {
-      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: copy.whichGame, idempotencyKey: `engine:${keyPart(handle)}:which-game` }, actions);
+      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: copy.whichGame, idempotencyKey: `engine:${keyPart(handle)}:which-game:${keySuffix}` }, actions);
       return { handled: true, intent: command.intent, actions };
     }
 
     const player = await this.touch(selected, now, input.chatRef);
     const entry = { game: selected.game, player };
-    await this.gameCommand(entry, command, actions, now);
+    await this.gameCommand(entry, command, actions, now, keySuffix);
     return { handled: true, intent: command.intent, gameId: selected.game.id, actions };
   }
 

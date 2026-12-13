@@ -56,6 +56,9 @@ export const gameSchema = z.object({
   viewer_token_hash: z.preprocess((value) => value ?? null, z.string().nullable()),
   show_pairs: z.preprocess((value) => value ?? false, z.boolean()),
   group_ref: z.preprocess((value) => value ?? null, z.string().nullable()),
+  player_cap: z.preprocess((value) => value ?? 30, z.number().int().positive()),
+  draw_announced_at: z.preprocess((value) => value ?? null, timestampSchema.nullable()),
+  drawn_at: z.preprocess((value) => value ?? null, timestampSchema.nullable()),
   purged_at: z.preprocess((value) => value ?? null, timestampSchema.nullable()),
   created_at: timestampSchema,
   updated_at: timestampSchema
@@ -82,6 +85,9 @@ export type GameInsert = DbInsert<
   | "viewer_token_hash"
   | "show_pairs"
   | "group_ref"
+  | "player_cap"
+  | "draw_announced_at"
+  | "drawn_at"
   | "purged_at"
 >;
 export type GameUpdate = DbUpdate<Game>;
@@ -98,13 +104,24 @@ export const playerSchema = z.object({
   joined_via: joinedViaSchema,
   handle_normalised: z.preprocess((value) => value ?? null, z.string().nullable()),
   name_set_at: z.preprocess((value) => value ?? null, timestampSchema.nullable()),
+  last_interaction_at: z.preprocess((value) => value ?? null, timestampSchema.nullable()),
+  left_at: z.preprocess((value) => value ?? null, timestampSchema.nullable()),
+  reminded_no_name_at: z.preprocess((value) => value ?? null, timestampSchema.nullable()),
   created_at: timestampSchema,
   updated_at: timestampSchema
 });
 export type Player = z.infer<typeof playerSchema>;
 export type PlayerInsert = DbInsert<
   Player,
-  "dm_chat_id" | "state" | "consented_at" | "is_outside_user" | "handle_normalised" | "name_set_at"
+  | "dm_chat_id"
+  | "state"
+  | "consented_at"
+  | "is_outside_user"
+  | "handle_normalised"
+  | "name_set_at"
+  | "last_interaction_at"
+  | "left_at"
+  | "reminded_no_name_at"
 >;
 export type PlayerUpdate = DbUpdate<Player>;
 
