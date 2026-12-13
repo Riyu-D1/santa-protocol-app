@@ -43,6 +43,7 @@ A number can take part in several games. Direct messages route to the most recen
 | `CANCEL` then `YES` | Cancel within ten minutes of confirmation. |
 | `RENAME GAME <name>` | Rename the game. |
 | `CLOSE` | Mark the game finished after the exchange. |
+| `SHOW PAIRS` | After `FINISHED`, reveal the pair list only when the host explicitly enables it. Pair visibility is hidden by default. |
 
 Host `DRAW` validation refuses fewer than three named players, unnamed players, or impossible exclusions and replies with what is missing. Guests attempting host-only commands receive a polite refusal.
 

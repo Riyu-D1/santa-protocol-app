@@ -113,16 +113,6 @@ HANDOFF/PR review:
   consecutive runs). Assertions are counted programmatically — 24/24 at the
   time of writing; the transcript footer always prints the real count.
 
-## Relationship to tests/integration/
+## Retired pre-final integration harness
 
-`tests/integration/` (merged from another workstream's scaffolding) is a
-SECOND in-memory harness modelling a poll-based game flow
-(OPEN/GROUPED/POLLING/LOCKED/MATCHED/DONE). It is not part of this quality
-harness: its states predate the final-spec lifecycle (OPEN -> DRAWN ->
-FINISHED with the budget poll behind a default-off flag). When WS-C lands,
-whichever model the real engine implements decides its fate: if the poll
-flow ships behind FEATURE_BUDGET_VOTE, `tests/integration/` should be
-rewired or retired; the spec-targeted harness in tests/regression,
-tests/concurrency and scripts/rehearse.ts is the authoritative one for the
-Definition of Done. Flagged here so the duplication is deliberate, not
-accidental.
+`tests/integration/` used to contain a second in-memory harness for the old poll/payment lifecycle. It was retired because the final lifecycle is `OPEN -> DRAWN -> FINISHED`, with polls/payments experimental and off by default. The authoritative harness is the spec-targeted one in `tests/regression`, `tests/concurrency`, `tests/properties` and `scripts/rehearse.ts`; it still must be rewired from the documented reference binding to the production WS-B/WS-C implementation before the final Definition of Done can be claimed.

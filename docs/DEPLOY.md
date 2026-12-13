@@ -1,74 +1,84 @@
-# Deploying Santa Protocol to a fresh project
+# Deploying Santa Protocol
 
-This is the exact path to a brand-new deployment: a new Vercel project plus a new Supabase project. Nothing here requires the original hackathon infrastructure.
+This path creates a fresh deployment: a new Supabase project plus a new Vercel project. It does not depend on the original hackathon infrastructure. Do not use production credentials or run production migrations from an automation session; the human operator owns those steps.
 
-You will need accounts on Vercel, Supabase and GitHub (all free tiers work), and — only when you are ready to text real people — a messaging provider account (Linq or Twilio). You can deploy and click-test everything with `MESSAGING_PROVIDER=fake` before spending anything.
+## 1. Create Supabase
 
-## 1. Create the Supabase project
+1. Create a Supabase project in a region close to the players and save the database password.
+2. From **Project Settings → API**, copy the project URL, anon key and service-role key.
+3. Apply every file in `supabase/migrations/` in filename order, preferably with the Supabase CLI:
 
-1. In Supabase, create a new project. Pick a region close to your players and save the database password.
-2. In **Project Settings → API**, note the project URL, the anon key and the service-role key.
-3. Apply the migrations in `supabase/migrations/` to the new project, in filename order. Either:
-   - use the Supabase CLI: `supabase link --project-ref <ref>` then `supabase db push`, or
-   - paste each migration into the SQL editor in order.
-4. Never run migrations against a project you do not own, and test migrations on a branch database first.
+   ```sh
+   supabase link --project-ref <project-ref>
+   supabase db push
+   ```
 
-## 2. Create the Vercel project
+   Test the same files on a branch or scratch project first. Rollback notes live in `supabase/rollback/` and `docs/MIGRATION-PLAN.md`.
 
-1. Import the GitHub repository into Vercel as a new project. Framework preset: Next.js. No build overrides are needed.
-2. Add every environment variable listed in [`.env.example`](../.env.example) in **Project Settings → Environment Variables**. At minimum for a first boot:
+## 2. Create Vercel
 
-   | Variable | Example (fake — use your own) |
+1. Import the repository into Vercel as a Next.js project. No build overrides are required.
+2. Configure environment variables using the names in [`.env.example`](../.env.example). A safe first deployment uses:
+
+   | Variable | Value |
    | --- | --- |
-   | `SUPABASE_URL` | `https://abcdefgh.supabase.co` |
-   | `SUPABASE_ANON_KEY` | from Supabase API settings |
-   | `SUPABASE_SERVICE_ROLE_KEY` | from Supabase API settings — server-side only |
-   | `DATABASE_URL` | `postgresql://postgres:***@db.abcdefgh.supabase.co:5432/postgres` |
-   | `MESSAGING_PROVIDER` | `fake` for the first deploy |
-   | `PAYMENTS_MODE` | `none` |
-   | `NEXT_PUBLIC_APP_URL` | `https://your-app.vercel.app` |
-   | `NEXT_PUBLIC_JOIN_NUMBER` | `+15550001234` once you have a real line |
-   | `CRON_SECRET` | any long random string |
-   | `ADMIN_TOKEN` | any long random string |
-   | `PHONE_ENC_KEY` | 64 random hex chars |
+   | `MESSAGING_PROVIDER` | `fake` |
+   | `SUPABASE_URL` | your Supabase project URL |
+   | `SUPABASE_ANON_KEY` | your Supabase anon key |
+   | `SUPABASE_SERVICE_ROLE_KEY` | your Supabase service-role key |
+   | `DATABASE_URL` | your Supabase Postgres connection string |
+   | `NEXT_PUBLIC_APP_URL` | your Vercel URL |
+   | `NEXT_PUBLIC_JOIN_NUMBER` | a reserved/test number until a real line exists |
+   | `PHONE_ENC_KEY` | a long random secret |
+   | `HANDLE_HASH_SALT` | a different long random secret |
+   | `CRON_SECRET` | a long random secret |
+   | `ADMIN_TOKEN` | a long random secret |
+   | `FEATURE_POT_PAYMENTS` | `false` |
+   | `FEATURE_BUDGET_VOTE` | `false` |
 
-3. Deploy. The landing page should load, `/api/health` should return ok, and the rest of the game runs against the fake provider.
+3. Deploy. `/` and `/api/health` should load. The fake provider never sends real texts.
 
-## 3. Wire the sweep cron
+## 3. Scheduler
 
-The job queue drives the game; the cron is only a backstop sweep. In GitHub, add a `CRON_SECRET` repository secret matching the Vercel value and update the URL in `.github/workflows/tick.yml` to your deployment, or configure a Vercel cron hitting `GET /api/cron/tick` with header `Authorization: Bearer <CRON_SECRET>` every 15 minutes.
+`/api/jobs/run` is the durable sweep for inbound jobs, outbound backoff, scheduled nudges and retention. Keep the most frequent Vercel cron available on your plan in `vercel.json`. For a one-minute schedule, either use a Vercel plan that permits it or point an external scheduler at:
 
-## 4. Connect a real messaging provider
+```sh
+curl -H "Authorization: Bearer $CRON_SECRET" https://<your-host>/api/jobs/run
+```
 
-Only when you are ready to text real people.
+The GitHub ticker in `.github/workflows/tick.yml` is only a backstop; update its deployment URL before enabling it.
 
-### Linq (iMessage + SMS)
+## 4. Messaging providers
 
-1. Get a line and API key from Linq, then set `MESSAGING_PROVIDER=linq`, `LINQ_API_KEY`, `LINQ_FROM_NUMBER` and `NEXT_PUBLIC_JOIN_NUMBER` to the line's E.164 number.
-2. Create a webhook subscription pointing at `https://your-app.vercel.app/api/linq/webhook` and store the returned signing secret in `LINQ_WEBHOOK_SECRET`.
-3. Text the line once from your own phone — providers require people to text first before the line can reply.
+### Fake
 
-### Twilio (SMS/MMS)
+Use `MESSAGING_PROVIDER=fake` for rehearsals and provider-independent testing. It never performs network sends.
 
-1. Buy a number, then set `MESSAGING_PROVIDER=twilio` plus `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM_NUMBER`.
-2. Point the number's inbound webhook at your deployment's webhook route.
-3. Group chats are emulated by fan-out with a `[Santa · ABCD]` thread label — this is expected on plain SMS.
+### Console
 
-### A human must do (legal registration)
+Use `MESSAGING_PROVIDER=console` for local development only. It prints redacted outbound messages to stdout.
 
-- **US:** A2P 10DLC brand and campaign registration before sending application-to-person SMS at any volume. Without it carriers filter or block messages.
-- **UK:** alphanumeric sender IDs are being phased out for application-to-person traffic; use a virtual number and follow the Ofcom/PSA rules on consent and STOP handling.
-- Everywhere: only text people who texted you first, honour STOP immediately, include opt-out wording in the first message. The app does all three; registration is still on you.
+### Linq
 
-## 5. Optional extras
+1. Create the line/account manually, then configure `LINQ_API_KEY`, `LINQ_FROM_NUMBER`, `LINQ_WEBHOOK_SECRET` and `NEXT_PUBLIC_JOIN_NUMBER`.
+2. Register the webhook as `https://<your-host>/api/webhooks/linq`. The legacy `/api/linq/webhook` remains as a temporary alias for migration only.
+3. Respect the provider sandbox constraints: people must text first, first messages must not use links/effects, provider rate limits apply, and webhook deliveries are at-least-once.
 
-- **AI features:** set `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` to any OpenAI-compatible endpoint. Without them the game still works end to end; AI features fall back to deterministic behaviour.
-- **Payments:** leave `PAYMENTS_MODE=none` (players self-report "bought ✅"; nobody handles money). To enable the optional shared pot, set `stripe` and add `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET`.
-- **Observability:** set `SENTRY_DSN` or `OTEL_EXPORTER_OTLP_ENDPOINT` to turn on error and trace collection.
+### Twilio
 
-## 6. Smoke-test the deployment
+1. Create the account/number manually and complete any required sender registration (for example US A2P 10DLC).
+2. Configure `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` and `NEXT_PUBLIC_JOIN_NUMBER`.
+3. Point inbound messages at `https://<your-host>/api/webhooks/twilio`. If a proxy rewrites the public URL, set `TWILIO_WEBHOOK_URL` exactly as configured in Twilio because it participates in signature validation.
+4. Twilio has no native groups or polls; the messaging layer uses portable fan-out texts.
 
-1. Open the landing page — the QR code and "Text JOIN" button should point at your line.
-2. With `MESSAGING_PROVIDER=fake` (or after texting first from a real phone), walk one game end to end: JOIN, three players, budget poll, lock, private matches, reminders.
-3. Check `/api/health` — it verifies the database, the queue and the provider.
-4. `DELETE ME` from a test phone and confirm the data is gone.
+## 5. Optional AI
+
+AI is optional. Without `AI_API_KEY`, the core game must still complete deterministically. To enable constrained intent classification, wishlist structuring, gift ideas, photo descriptions or transcription, configure an OpenAI-compatible endpoint with `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`, `AI_VISION_MODEL` and `AI_TRANSCRIBE_MODEL`.
+
+## 6. Smoke test
+
+1. Run locally first: `pnpm verify`.
+2. On the deployed site, open `/`, `/privacy`, `/terms` and a labelled demo live board.
+3. With the fake provider or controlled test numbers, walk a complete game: host JOIN, guests JOIN CODE, names, exclusions, budget/date, draw, wishlist update after draw, STOP/START, CLOSE.
+4. Verify `HELP`, `STOP`, `START` and `DELETE ME` before any real launch.
+5. Confirm webhook delivery reaches `/api/webhooks/<provider>` and `/api/jobs/run` returns counts rather than an authentication error.
