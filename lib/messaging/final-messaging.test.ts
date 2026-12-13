@@ -345,6 +345,15 @@ describe("durable messaging outbox", () => {
 
 
 describe("WS-A database-backed messaging store", () => {
+  it("fails closed when the opt-out lookup itself fails", async () => {
+    const db = new FakeDatabaseClient();
+    db.selectOneBy = async () => {
+      throw new Error("database unavailable");
+    };
+    const store = createDatabaseMessagingStore(db);
+    await expect(store.isOptedOut("+15550000001")).rejects.toThrow("database unavailable");
+  });
+
   it("maps the real WS-A outbox schema and refuses to re-claim future retries", async () => {
     const store = createDatabaseMessagingStore(new FakeDatabaseClient());
     const now = new Date("2026-12-12T12:00:00Z");
