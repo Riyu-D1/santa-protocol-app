@@ -224,6 +224,7 @@ export function sceneSnapshot(view: PublicLiveView, played: SceneBeat[]): SceneS
   const last = played.at(-1);
   let phase: ScenePhase;
   if (revealed) phase = "Revealed";
+  else if (view.game.state === "FINISHED" || view.game.state === "CANCELLED") phase = "Closed";
   else if (last) phase = PHASE_BY_KIND[last.kind];
   else if (all.length > 0) phase = "Lobby";
   else phase = PHASE_BY_STATE[view.game.state] ?? "Lobby";

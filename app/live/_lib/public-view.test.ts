@@ -83,8 +83,16 @@ describe("public live view privacy lockdown", () => {
     ]);
   });
 
+  it("keeps the public MOCK reveal free of pair structure", () => {
+    const view = mockPublicView("reveal", referrals);
+    expect(view.game.state).toBe("FINISHED");
+    expect(view.revealed).toBe(false);
+    expect(view.pairs).toBeNull();
+    expect(JSON.stringify(view)).not.toContain("gives to");
+  });
+
   it("keeps pairs hidden on a finished game until the host toggles SHOW PAIRS", () => {
-    const records = mockRecords("reveal", referrals);
+    const records = mockRecords("reveal", referrals, true);
     const withoutToggle = toPublicView({
       ...records,
       game: { ...records.game, show_pairs: false } as typeof records.game
@@ -94,7 +102,7 @@ describe("public live view privacy lockdown", () => {
   });
 
   it("shows first-name pairs after FINISHED with the host toggle on", () => {
-    const revealed = mockPublicView("reveal", referrals);
+    const revealed = mockPublicView("reveal", referrals, true);
     assertPublicSafe(revealed);
     expect(revealed.revealed).toBe(true);
     expect(revealed.pairs).toEqual([

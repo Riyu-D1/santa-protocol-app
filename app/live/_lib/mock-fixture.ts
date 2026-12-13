@@ -17,7 +17,7 @@ const CHI = "00000000-0000-4000-8000-000000000004";
 const AT = "2026-12-12T10:00:00.000Z";
 const LATER = "2026-12-12T10:04:00.000Z";
 
-function game(state: Game["state"]): Game {
+function game(state: Game["state"], showPairs = false): Game {
   return {
     id: GAME,
     code: "MOCK",
@@ -42,9 +42,10 @@ function game(state: Game["state"]): Game {
     purged_at: null,
     created_at: AT,
     updated_at: LATER,
-    // Demo games act as if the host already ran SHOW PAIRS, so the labelled
-    // demo scene can show the full reveal.
-    ...(state === "FINISHED" ? { show_pairs: true } : {})
+    // The public MOCK demo never exposes pair structure, even though the names
+    // themselves are fake. Unit tests can opt into show_pairs explicitly when
+    // exercising the token-gated host reveal behaviour.
+    show_pairs: showPairs
   } as Game;
 }
 
@@ -249,11 +250,11 @@ function payment(id: string, playerId: string, status: Payment["status"], amount
   };
 }
 
-export function mockRecords(moment: LiveMoment, referrals: PublicReferrals): LiveRecords {
+export function mockRecords(moment: LiveMoment, referrals: PublicReferrals, showPairs = false): LiveRecords {
   const revealed = moment === "reveal";
   const adaPaid = moment === "paid" || moment === "reveal" || moment === "board";
   return {
-    game: game(revealed ? "FINISHED" : "DRAWN"),
+    game: game(revealed ? "FINISHED" : "DRAWN", showPairs),
     players,
     polls,
     messages,
@@ -270,7 +271,7 @@ export function mockRecords(moment: LiveMoment, referrals: PublicReferrals): Liv
   };
 }
 
-export function mockPublicView(moment: LiveMoment, referrals: PublicReferrals): PublicLiveView {
-  const view = toPublicView(mockRecords(moment, referrals));
+export function mockPublicView(moment: LiveMoment, referrals: PublicReferrals, showPairs = false): PublicLiveView {
+  const view = toPublicView(mockRecords(moment, referrals, showPairs));
   return { ...view, mock: true };
 }

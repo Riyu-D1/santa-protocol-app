@@ -146,6 +146,14 @@ test.describe("privacy scan of public routes", () => {
     });
   });
 
+  test("the finished public MOCK board never exposes pair structure", async ({ request }) => {
+    const response = await request.get("/api/dashboard/state?game=MOCK&moment=reveal");
+    expect(response.status()).toBe(200);
+    const body = await response.text();
+    expect(body).not.toContain("gives to");
+    expect(JSON.parse(body)).toMatchObject({ mock: true, revealed: false, pairs: null });
+  });
+
   test("/api/join-info does not hand out a stranger's game code", async ({ request }) => {
     const response = await request.get("/api/join-info");
     await gated("ws-b-join-info-privacy", async () => {

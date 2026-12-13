@@ -30,7 +30,7 @@ export default function LiveIndexPage() {
           </p>
           <div className={styles.links}>
             <Link href="/live/MOCK">Demo board</Link>
-            <Link href="/live/MOCK?moment=reveal">Demo reveal</Link>
+            <Link href="/live/MOCK?moment=reveal">Demo finish</Link>
           </div>
         </section>
       </div>

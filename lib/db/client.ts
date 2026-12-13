@@ -200,7 +200,22 @@ export function createServiceDatabaseClient(): DatabaseClient {
 
 let cachedClient: DatabaseClient | undefined;
 
+type DatabaseGlobal = typeof globalThis & { __santaFakeDatabaseClient?: DatabaseClient };
+
+/**
+ * Next.js dev bundles route/module graphs separately. A module-local fake
+ * database therefore looks coherent inside one route but loses writes when a
+ * second route reads them. The explicit fake backend is local-only test/demo
+ * state, so share exactly one instance across the whole development server
+ * process. Supabase remains module-cached because the network client itself is
+ * already shared infrastructure.
+ */
 export function getDatabaseClient(): DatabaseClient {
+  if (process.env.DATABASE_CLIENT === "fake") {
+    const globalDb = globalThis as DatabaseGlobal;
+    globalDb.__santaFakeDatabaseClient ??= createServiceDatabaseClient();
+    return globalDb.__santaFakeDatabaseClient;
+  }
   cachedClient ??= createServiceDatabaseClient();
   return cachedClient;
 }

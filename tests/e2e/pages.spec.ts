@@ -130,14 +130,15 @@ test("admin demo controls work in DEMO_MODE", async ({ page }, testInfo) => {
   await expect(page.getByText("DEMO_MODE is off")).toHaveCount(0);
   const start = page.getByRole("button", { name: "Start demo game" });
   await expect(start).toBeEnabled();
-  await expect(page.getByText("0 demo games.")).toBeVisible();
   await noteLayout(page, testInfo, "admin");
   await saveShot(page, testInfo, "admin");
 
-  await page.getByLabel("Demo game name").fill("E2E demo round");
+  const demoName = `E2E demo round ${testInfo.project.name}`;
+  await page.getByLabel("Demo game name").fill(demoName);
   await start.click();
   await expect(page).toHaveURL(/[?&]notice=started(?:&|$)/);
   await expect(page.getByRole("status")).toContainText("Demo game");
+  await expect(page.getByText(demoName).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Start demo game" })).toBeEnabled();
   expect(problems).toEqual([]);
 });

@@ -72,7 +72,7 @@ describe("sceneBeats", () => {
     const hidden = mockPublicView("board", referrals);
     expect(sceneBeats(hidden.workshop, hidden).some((beat) => beat.kind === "reveal")).toBe(false);
 
-    const revealed = mockPublicView("reveal", referrals);
+    const revealed = mockPublicView("reveal", referrals, true);
     const beats = sceneBeats(revealed.workshop, revealed);
     const last = beats.at(-1);
     expect(last).toMatchObject({ kind: "reveal", agent: "santa", summary: REVEAL_SUMMARY, seq: beats.length - 1 });
@@ -185,7 +185,7 @@ describe("sceneSnapshot", () => {
   });
 
   it("keeps pairs null before reveal, even if the view carries pairs", () => {
-    const revealedView = mockPublicView("reveal", referrals);
+    const revealedView = mockPublicView("reveal", referrals, true);
     const revealBeats = sceneBeats(revealedView.workshop, revealedView);
     const beforeReveal = sceneSnapshot(revealedView, revealBeats.slice(0, -1));
     expect(beforeReveal.revealed).toBe(false);

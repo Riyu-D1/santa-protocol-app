@@ -33,9 +33,9 @@ function detectSoftwareGL(): boolean {
   }
 }
 
-// Five evenly spaced columns, symmetric around the origin, so the DOM labels
+// Four evenly spaced columns, symmetric around the origin, so the DOM labels
 // below each canvas line up with the elves above them.
-const COLUMN_X = [-3.5, -1.75, 0, 1.75, 3.5];
+const COLUMN_X = [-2.625, -0.875, 0.875, 2.625];
 
 // World units the orthographic camera always keeps in frame: the full bot
 // spread plus a margin horizontally, and a bot plus floor context vertically.
@@ -231,7 +231,7 @@ export function BotGallery() {
         ))}
       </div>
       <p className={styles.footnote}>
-        Probe counts real WebGL draw calls in every row canvas (5 elves, floor, backdrop each) and shows the peak;
+        Probe counts real WebGL draw calls in every row canvas (4 elves, floor, backdrop each) and shows the peak;
         handoff elves also carry a gift. Orthographic camera, no post-processing. Dev preview only, nothing here is
         game data.
       </p>

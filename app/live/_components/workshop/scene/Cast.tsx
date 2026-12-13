@@ -34,7 +34,7 @@ const RELEASE_TRAUMA = 0.16;
 const REVEAL_TRAUMA = 0.22;
 
 /**
- * The five ElfBots. Plans their choreography from the current beat, samples it every frame,
+ * The four ElfBots. Plans their choreography from the current beat, samples it every frame,
  * writes runtime.bots/botStates/focus, shows the speech bubble and mounts the CameraRig.
  */
 export function Cast({ beat, snapshot, onHandoff }: CastProps) {
