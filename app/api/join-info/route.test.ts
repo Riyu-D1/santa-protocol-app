@@ -26,6 +26,8 @@ function game(overrides: Partial<Game> = {}): Game {
     finished_at: null,
     cancelled_at: null,
     viewer_token_hash: null,
+    show_pairs: false,
+    group_ref: null,
     purged_at: null,
     created_at: "2026-12-12T10:00:00.000Z",
     updated_at: "2026-12-12T10:00:00.000Z",

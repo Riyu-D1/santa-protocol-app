@@ -54,6 +54,8 @@ export const gameSchema = z.object({
   finished_at: z.preprocess((value) => value ?? null, timestampSchema.nullable()),
   cancelled_at: z.preprocess((value) => value ?? null, timestampSchema.nullable()),
   viewer_token_hash: z.preprocess((value) => value ?? null, z.string().nullable()),
+  show_pairs: z.preprocess((value) => value ?? false, z.boolean()),
+  group_ref: z.preprocess((value) => value ?? null, z.string().nullable()),
   purged_at: z.preprocess((value) => value ?? null, timestampSchema.nullable()),
   created_at: timestampSchema,
   updated_at: timestampSchema
@@ -78,6 +80,8 @@ export type GameInsert = DbInsert<
   | "finished_at"
   | "cancelled_at"
   | "viewer_token_hash"
+  | "show_pairs"
+  | "group_ref"
   | "purged_at"
 >;
 export type GameUpdate = DbUpdate<Game>;
