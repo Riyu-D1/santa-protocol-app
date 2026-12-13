@@ -58,9 +58,9 @@ export function workshopSummary(kind: WorkshopKind, count: number | null): strin
         ? `Matchmaker shuffled ${total} pairs. Names stay hidden.`
         : "Matchmaker shuffled the pairs. Names stay hidden.";
     case "budget":
-      return "Treasurer confirmed the budget.";
+      return "Budget confirmed.";
     case "payment":
-      return total === 1 ? "Treasurer confirmed 1 payment." : `Treasurer confirmed ${total} payments.`;
+      return total === 1 ? "1 payment confirmed." : `${total} payments confirmed.`;
     default:
       return "The workshop moved on.";
   }

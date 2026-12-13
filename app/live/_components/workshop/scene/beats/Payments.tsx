@@ -11,7 +11,7 @@ import { GEO, MAT, Tag, useBeatTimer } from "./shared";
 import styles from "./beats.module.css";
 
 /**
- * Treasurer's till: one ticket per payment (latest few) on the clear left of the till top. One label card
+ * Experimental payment tickets: one ticket per payment near Santa's desk. One label card
  * lists them in the same left-to-right order (Paid or Requested, "Test payment" when mock); separate cards per
  * ticket overlapped at this spacing.
  * When a payment beat stamps a ticket, the red stamp drops, holds 60 ms with a squash and lifts;

@@ -5,7 +5,7 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 const screenshotDir = path.join(path.dirname(fileURLToPath(import.meta.url)), ".output", "screenshots");
 
 const states = ["idle", "walk", "work", "handoff", "celebrate"] as const;
-const agents = ["santa", "interviewer", "giftscout", "matchmaker", "treasurer"] as const;
+const agents = ["santa", "interviewer", "giftscout", "matchmaker"] as const;
 
 function watchProblems(page: Page): string[] {
   const problems: string[] = [];
@@ -57,7 +57,7 @@ test("bots gallery shows every agent in every state", async ({ page }, testInfo)
     await expect(page.locator(`[data-testid="bot-state-row"][data-state="${state}"]`)).toHaveCount(1);
   }
 
-  // Exactly one card per agent/state pair, 25 cards in total.
+  // Exactly one card per agent/state pair, 20 cards in total.
   await expect(page.locator('[data-testid="bot-card"]')).toHaveCount(states.length * agents.length);
   for (const state of states) {
     for (const agent of agents) {

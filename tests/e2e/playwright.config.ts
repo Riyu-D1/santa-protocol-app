@@ -34,6 +34,8 @@ function serverEnv(): Record<string, string> {
   env.DEMO_MODE = "true";
   env.ADMIN_TOKEN = e2eAdminToken;
   env.NEXT_PUBLIC_JOIN_NUMBER = e2eJoinNumber;
+  env.HANDLE_HASH_SALT = "e2e-only-handle-salt";
+  env.VIEWER_TOKEN_SALT = "e2e-only-viewer-salt";
   return env;
 }
 

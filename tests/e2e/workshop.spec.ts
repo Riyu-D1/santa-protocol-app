@@ -50,11 +50,11 @@ test("elf workshop plays the mock game", async ({ page }, testInfo) => {
   await expect(stage).toHaveAttribute("data-kind", "budget");
 
   const feed = page.getByTestId("workshop-feed");
-  await expect(feed).toContainText("Treasurer confirmed the budget.");
+  await expect(feed).toContainText("Budget confirmed.");
   await expect(feed).toContainText("Names stay hidden");
   await expect(feed).toContainText("Gift Scout found 3 candidates.");
   await expect(feed).not.toContainText("gives to");
-  await expect(page.getByTestId("workshop-caption")).toHaveText("Treasurer: Treasurer confirmed the budget.");
+  await expect(page.getByTestId("workshop-caption")).toHaveText("Santa: Budget confirmed.");
   await expect(page.locator("body")).not.toContainText("gives to");
   await expect(page.locator("body")).not.toContainText("+447700900111");
   await expect(page.locator("body")).not.toContainText("+447700900222");
@@ -63,7 +63,7 @@ test("elf workshop plays the mock game", async ({ page }, testInfo) => {
   if (testInfo.project.name === "mobile") {
     // The 2D stage draws the speech bubble; in scene mode the 3D cast does.
     await expect(page.getByTestId("workshop-speech")).toBeVisible();
-    await expect(page.getByTestId("workshop-speech")).toContainText("Treasurer confirmed the budget.");
+    await expect(page.getByTestId("workshop-speech")).toContainText("Budget confirmed.");
     const toggle = page.getByRole("button", { name: /game details/i });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await toggle.click();
