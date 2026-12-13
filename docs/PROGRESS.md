@@ -19,7 +19,7 @@ On a clean checkout of `main`/`public-v1` baseline before transformation:
 - [x] Existing workstream PR contents selectively integrated or superseded
 - [x] Repo cleanup and final docs
 - [x] `pnpm verify` green
-- [ ] One draft PR `public-v1 -> main` (created after final push; recorded in docs/FINAL-REPORT.md)
+- [x] One draft PR `public-v1 -> main` (created as PR #41; recorded in docs/FINAL-REPORT.md)
 
 ## Verification log
 
@@ -100,16 +100,31 @@ The scratch-Postgres migration audit found and fixed four real pre-launch defect
 
 ## Final verification: 2026-12-13
 
-The release candidate at commit `3b8d13c test: make rehearsal byte deterministic` passed the complete local gate:
+The first release candidate at commit `3b8d13c test: make rehearsal byte deterministic` passed the complete local gate, after which the independent GUI pass found launch defects. The final product-code commit `03ee751 fix: harden public demo boards` then passed the complete gate again on the exact working tree:
 
 - `pnpm lint` passed.
 - `pnpm typecheck` passed.
-- `pnpm test` passed: 757 passed, 1 skipped in 65 files (758 total).
+- `pnpm test` passed: 759 passed, 1 skipped in 66 files (760 total).
 - `pnpm build` passed with Next.js 16.5.0.
-- `pnpm test:e2e` passed: 75 passed, 1 skipped across desktop and mobile projects. Covered security headers, legal/footer links, opt-in disclosure, no sponsor/tracking marks, unauthenticated and seeded privacy scans, viewer-token behaviour, invite/contact-card behaviour, admin demo controls, and Elf Workshop rendering at both viewports.
+- `pnpm test:e2e` passed: 79 passed, 1 skipped across desktop and mobile projects (80 total). Covered security headers, legal/footer links, opt-in disclosure, no sponsor/tracking marks, unauthenticated and seeded privacy scans, viewer-token behaviour, invite/contact-card behaviour, persistent admin demo controls, public MOCK pair privacy, bot-gallery route/name clipping, and Elf Workshop rendering at both viewports.
 - `pnpm rehearse` passed: 26/26 assertions; 62 fake-provider messages; `docs/REHEARSAL.md` regenerated. Two consecutive transcripts were byte-identical with SHA-256 `fee0dc31f5edc2f68432b39101427466204fa1cc0cd2504a30d1f88fae88e03b`.
 - Scratch-Postgres migration smoke passed after the final migration set: 2/2 tests using `QUALITY_TEST_DATABASE_URL` against the disposable local Postgres 16 container.
-- The aggregate command was exactly `pnpm verify`, run after the deterministic rehearsal fix, and completed green end to end.
+- The aggregate command was exactly `pnpm verify` and completed green end to end.
+- Post-push CI on `03ee751` passed all six PR checks: verify, e2e, migration-smoke, Vercel, Vercel Preview Comments and Devin Review.
+
+
+## Independent GUI remediation: 2026-12-13
+
+The independent GUI pass was not treated as proof by report alone. It found actionable defects, the orchestrator inspected and fixed them, automated regression coverage was added, and a second recorded pass verified the fixes:
+
+- The public `/live/MOCK?moment=reveal` fixture exposed fake pair structure. The static demo now keeps `show_pairs` off even in its finished state; host-controlled pair display remains tested separately through an explicit opt-in fixture.
+- Root Open Graph alt text still described the game as iMessage-only. It now says Secret Santa runs over text messages.
+- The explicit local fake database was module-scoped, so Next.js development route graphs could lose writes across routes. It is now shared process-wide only for `DATABASE_CLIENT=fake`; Supabase remains normal shared infrastructure.
+- The bot gallery still had five-agent assumptions/clipping. It now renders four agents, readable names, and a two-column unclipped mobile card layout. `/live/MOCK/bots` resolves as a no-live-data public demo gallery; `_dev` is only available with `DEMO_MODE=true`.
+- Agent JPEGs carried generated-image metadata and were needlessly large in the contact card. They were recompressed/stripped; scans found no `grok`, `xai`, `c2pa`, EXIF, XMP or JUMBF metadata.
+- Public dashboard feed/block/poll/payment/workshop rows used internal UUID-shaped database identifiers. They are now synthetic public keys, and `assertPublicSafe` fails closed if any UUID-shaped value reaches the payload.
+
+Second-pass GUI evidence at `03ee751`: `/live/MOCK/bots` desktop and exact 390px mobile render four unclipped agents with no Treasurer/overflow; `/live/MOCK?moment=reveal` is a closed demo with no pairs; the reveal API has `revealed:false`, `pairs:null`, no player UUIDs and zero UUID-shaped identifiers; `_dev` still renders in local `DEMO_MODE`; browser console is clean. Real-device carrier behaviour remains a human task.
 
 ## D1 regression proof
 
@@ -126,7 +141,7 @@ The regression files were written against the current production-path harness; t
 - D2 is satisfied by `pnpm rehearse`: host + five guests, one STOP, late joiner refusal, exclusions, inferred-currency budget, post-draw wish forwarding and FINISHED, all with `MESSAGING_PROVIDER=fake`, no AI key and fake +1555 numbers only.
 - D3 is satisfied by `lib/messaging/recorded-flow.test.ts`: the same complete flow runs through recorded Twilio form fixtures and recorded Linq webhook fixtures with injected fetch implementations and no network. The ESLint `no-restricted-imports` rule forbids adapter imports outside `lib/messaging`.
 - D4 evidence is in route/concurrency tests: fast acknowledgement under two seconds with deferred processing, duplicate/parallel webhook safety, atomic outbox claims/idempotency, bounded job batches, and optimistic/transactional game transitions.
-- D5 evidence is the seeded public-route scan in Playwright plus unit tests for public-safe dashboard payloads. No unauthenticated route returns handles, player UUIDs, private DM text, AI descriptions or pair data; `/api/join-info` does not disclose strangers' codes.
+- D5 evidence is the seeded public-route scan in Playwright plus unit tests for public-safe dashboard payloads. No unauthenticated route returns handles, player UUIDs, private DM text, AI descriptions or pair data; public operational row keys are synthetic rather than internal UUIDs; `/api/join-info` does not disclose strangers' codes.
 - D6 evidence covers HELP/STOP/START/LEAVE/DELETE ME, persistent salted-hash opt-outs, opt-in disclosure, privacy/terms links, retention migrations/job sweep, and removal of third-party tracking.
 - D7 evidence covers required security headers, admin rate limit/origin checks, six-character ambiguous-free game codes, and hashed viewer tokens required for real live boards.
 - D8 evidence is the desktop/mobile Playwright pass. The visual identity remains light paper/snow, ink, single Santa red accent, Doto/Geist/Geist Mono, and the warm procedural Elf Workshop with 2D/reduced-motion fallback. Sponsor marks are absent.

@@ -65,3 +65,7 @@
 - Supabase service-role RPC execute grants are explicit and conditional. Revoking PUBLIC/anon/authenticated is not sufficient because the server-side PostgREST role still needs its own EXECUTE grant.
 
 - The committed Vercel cron is once daily at 06:00 UTC because Hobby deployments reject minute-level cron during deployment. Production timely operation therefore requires either a plan that permits minute cron or the documented external minute scheduler; the Vercel entry is only a deployable backstop.
+- The static public MOCK demo never exposes pair structure, even though every name is fake. Host-controlled pair visibility is tested only through an explicit fixture opt-in so the default public demonstration models the safe product state.
+- Public live-board row identifiers are synthetic per-render keys rather than database UUIDs. They only need to key client lists; exposing operational UUIDs would be unnecessary metadata even when they are not player ids.
+- `/live/MOCK/bots` is the public no-live-data bot gallery. The `_dev` variant remains only when `DEMO_MODE=true`; production does not need a developer fixture route.
+- `DATABASE_CLIENT=fake` shares one explicit in-process fake database across Next.js development module graphs. This is local test/demo state only; production Supabase clients are not globalised.

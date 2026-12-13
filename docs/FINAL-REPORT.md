@@ -54,17 +54,17 @@ Rollback notes live in `supabase/rollback/`; the state-mapping down migration in
 
 ## Test evidence
 
-Commands actually run on the final local release candidate (`3b8d13c` plus docs-only final report changes):
+Commands actually run on the final product-code release candidate `03ee751 fix: harden public demo boards`:
 
 | Gate | Result |
 | --- | --- |
 | `pnpm lint` | passed |
 | `pnpm typecheck` | passed |
-| `pnpm test` | 757 passed, 1 skipped in 65 files |
+| `pnpm test` | 759 passed, 1 skipped in 66 files (760 total) |
 | `pnpm build` | passed, Next.js 16.5.0 |
-| `pnpm test:e2e` | 75 passed, 1 skipped across desktop/mobile |
+| `pnpm test:e2e` | 79 passed, 1 skipped across desktop/mobile (80 total) |
 | `pnpm rehearse` | 26/26 assertions passed; 62 fake messages |
-| `pnpm verify` | passed end to end after the deterministic rehearsal fix |
+| aggregate `pnpm verify` | passed end to end on that exact working tree |
 | migration smoke on scratch Postgres 16 | 2/2 passed |
 | rehearsal determinism | two consecutive transcripts byte-identical; SHA-256 `fee0dc31f5edc2f68432b39101427466204fa1cc0cd2504a30d1f88fae88e03b` |
 
@@ -72,7 +72,16 @@ The complete evidence breakdown is in [`docs/PROGRESS.md`](PROGRESS.md). The det
 
 ## Screenshot/visual evidence
 
-No separate static screenshots are shipped as product truth. Visual evidence is the Playwright suite at desktop and mobile viewports: landing, invite, legal pages, live-board token states, admin demo controls and Elf Workshop scenes all rendered in Chromium. The tests specifically assert no sponsor/tracking marks, no iMessage-only hero positioning, opt-in disclosure placement, public-safe live data, and workshop operation at both viewports.
+No static screenshot is treated as product truth. Visual evidence is the desktop/mobile Playwright suite plus two independent recorded GUI passes in real Chromium. The first focused pass found real defects; they were fixed and the second pass at `03ee751` verified:
+
+- `/live/MOCK/bots` renders the no-live-data four-agent gallery at desktop and an exact 390px mobile viewport; Matchmaker is fully visible in the two-column mobile card layout.
+- `/live/MOCK?moment=reveal` remains a closed, clearly labelled demo board with no pair mapping or “gives to”.
+- `/api/dashboard/state?game=MOCK&moment=reveal` returns `revealed:false` and `pairs:null`, with no player UUIDs or any UUID-shaped internal identifiers.
+- Admin demo creation and outside-user toggles persist across routes/reloads in the explicit local fake database.
+- The generated contact vCard is about 39 KB after avatar metadata stripping/recompression; served agent JPEGs contain no `grok`, `xai`, `c2pa`, EXIF, XMP or JUMBF metadata.
+- The root Open Graph image serves as PNG and its alt text is provider-neutral.
+
+The automated visual tests specifically assert no sponsor/tracking marks, no iMessage-only hero positioning, opt-in disclosure placement, public-safe live data, bot-gallery name clipping, admin persistence, and workshop operation at both viewports.
 
 ## Human launch tasks
 
@@ -82,8 +91,8 @@ The exact remaining operator-controlled tasks are maintained in [`docs/HUMAN-TOD
 
 CI is configured in `.github/workflows/ci.yml` for pushes to `public-v1` with verify, e2e and migration-smoke jobs. Final post-push GitHub Actions status is recorded below after the branch push.
 
-- Post-push CI: pending at the time this file was committed locally; check the draft PR checks for the authoritative current result.
+- Post-push CI on product-code commit `03ee751`: all six checks passed (`verify`, `e2e`, `migration-smoke`, Vercel deployment, Vercel Preview Comments and Devin Review). The final docs-only commit's PR checks remain the authoritative current status.
 
 ## Main-freeze proof
 
-Before release the orchestrator checked `git diff origin/main main`; it was empty. No commit was created on `main`, no push to `main` was made, and the final PR is a draft only.
+Before release the orchestrator checked `git diff origin/main main`; it was empty, and both refs resolved to `5bb3c15f7a65ff198ba3582b8cb38c4f38482387`. No commit was created on `main`, no push to `main` was made, and the final PR is a draft only.
