@@ -22,6 +22,8 @@ export const envSchema = z.object({
   TWILIO_FROM_NUMBER: optionalPhone,
   TWILIO_FROM_NUMBERS: optionalStringList,
   TWILIO_GROUP_FROM_NUMBERS: optionalStringList,
+  TWILIO_WEBHOOK_URL: optionalUrl,
+  TWILIO_WEBHOOK_AUTH_TOKEN: optionalString,
   FAKE_FROM_NUMBER: optionalPhone,
   FAKE_FROM_NUMBERS: optionalStringList,
   FAKE_MESSAGING_INBOX_URL: optionalUrl,
