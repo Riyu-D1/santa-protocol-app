@@ -1,8 +1,8 @@
-name: Cron tick
+name: Messaging job ticker
 
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 jobs:
@@ -16,4 +16,4 @@ jobs:
           curl --fail-with-body --show-error --silent \
             --request GET \
             --header "Authorization: Bearer ${CRON_SECRET}" \
-            "https://santa-protocol-app.vercel.app/api/cron/tick"
+            "https://santa-protocol-app.vercel.app/api/jobs/run"

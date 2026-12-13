@@ -3,11 +3,11 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { e2eAdminToken, e2eJoinNumber } from "./fixture-env";
 
-const screenshotDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "screenshots");
+const screenshotDir = path.join(path.dirname(fileURLToPath(import.meta.url)), ".output", "screenshots");
 
 function joinHrefPattern(number: string): RegExp {
   const escaped = number.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`^sms:${escaped}&body=JOIN$`);
+  return new RegExp(`^sms:${escaped}\\?&body=JOIN$`);
 }
 
 function watchProblems(page: Page): string[] {
@@ -59,12 +59,12 @@ test("landing page loads and shows the JOIN link", async ({ page }, testInfo) =>
   expect(problems).toEqual([]);
 });
 
-test("live page renders with the MOCK feed", async ({ page }, testInfo) => {
+test("live index explains boards are private and links the labelled demo", async ({ page }, testInfo) => {
   const problems = watchProblems(page);
   await page.goto("/live");
   await expect(page.getByRole("heading", { name: "Live board" })).toBeVisible();
-  await expect(page.getByText("MOCK data, not a count of real games.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Guardian block" })).toHaveAttribute("href", "/live/MOCK?moment=block");
+  await expect(page.getByText(/never listed publicly/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Demo board" })).toHaveAttribute("href", "/live/MOCK");
   await noteLayout(page, testInfo, "live");
   await saveShot(page, testInfo, "live");
 
@@ -73,7 +73,8 @@ test("live page renders with the MOCK feed", async ({ page }, testInfo) => {
   await expect(page.getByText("MOCK North Pole desk")).toBeVisible();
   await expect(page.getByTestId("demo-data")).toHaveText("DEMO DATA");
   await expect(page.getByTestId("player-count")).toContainText("03");
-  await expect(page.locator("body")).toContainText("+44 •••• •• 111");
+  // Privacy lockdown: first names only — never masked handles, never raw numbers, never pairs.
+  await expect(page.locator("body")).not.toContainText("••••");
   await expect(page.locator("body")).not.toContainText("gives to");
   await expect(page.locator("body")).not.toContainText("+447700900111");
   await expect(page.locator("body")).not.toContainText("+447700900222");
@@ -81,6 +82,42 @@ test("live page renders with the MOCK feed", async ({ page }, testInfo) => {
   await noteLayout(page, testInfo, "live-mock");
   await saveShot(page, testInfo, "live-mock");
   expect(problems).toEqual([]);
+});
+
+test("privacy, terms and how-it-works pages render and cross-link", async ({ page }, testInfo) => {
+  const problems = watchProblems(page);
+  for (const [path, heading] of [
+    ["/privacy", "Privacy notice"],
+    ["/terms", "Terms of use"],
+    ["/how-it-works", "How it works"]
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+    await expect(page.locator("body")).toContainText("STOP");
+    await noteLayout(page, testInfo, path);
+    await saveShot(page, testInfo, path.replace("/", ""));
+  }
+  await page.goto("/privacy");
+  await expect(page.getByRole("link", { name: "Terms" })).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test("landing shows the opt-in disclosure and legal footer links", async ({ page }) => {
+  await page.goto("/");
+  const disclosure = page.getByTestId("opt-in-disclosure");
+  await expect(disclosure).toBeVisible();
+  await expect(disclosure).toContainText("Message and data rates may apply");
+  await expect(disclosure).toContainText("STOP");
+  await expect(disclosure.getByRole("link", { name: "privacy notice" })).toHaveAttribute("href", "/privacy");
+  await expect(disclosure.getByRole("link", { name: "terms" })).toHaveAttribute("href", "/terms");
+  // No sponsor or hackathon copy anywhere.
+  await expect(page.locator("body")).not.toContainText("Powered by");
+  await expect(page.locator("body")).not.toContainText("Merry Shipmas");
+  // Hero copy names text messages, not any one vendor's channel.
+  await expect(page.locator("main p").first()).toContainText("text message");
+  await expect(page.locator("main p").first()).not.toContainText("iMessage");
+  // The copy-number fallback names the real line for manual texting.
+  await expect(page.locator("body")).toContainText("copy");
 });
 
 test("admin demo controls work in DEMO_MODE", async ({ page }, testInfo) => {
@@ -93,14 +130,15 @@ test("admin demo controls work in DEMO_MODE", async ({ page }, testInfo) => {
   await expect(page.getByText("DEMO_MODE is off")).toHaveCount(0);
   const start = page.getByRole("button", { name: "Start demo game" });
   await expect(start).toBeEnabled();
-  await expect(page.getByText("Demo games stay hidden until the database is configured.")).toBeVisible();
   await noteLayout(page, testInfo, "admin");
   await saveShot(page, testInfo, "admin");
 
-  await page.getByLabel("Demo game name").fill("E2E demo round");
+  const demoName = `E2E demo round ${testInfo.project.name}`;
+  await page.getByLabel("Demo game name").fill(demoName);
   await start.click();
-  await expect(page).toHaveURL(/[?&]error=db(?:&|$)/);
-  await expect(page.getByRole("status")).toContainText("The database is not configured, so nothing was changed.");
+  await expect(page).toHaveURL(/[?&]notice=started(?:&|$)/);
+  await expect(page.getByRole("status")).toContainText("Demo game");
+  await expect(page.getByText(demoName).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Start demo game" })).toBeEnabled();
   expect(problems).toEqual([]);
 });

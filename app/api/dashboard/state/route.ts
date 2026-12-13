@@ -11,7 +11,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "game_required" }, { status: 400 });
   }
 
-  const result = await readLive(code, momentFromUrl(url.searchParams.get("moment")));
+  const result = await readLive(code, momentFromUrl(url.searchParams.get("moment")), url.searchParams.get("k"));
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }

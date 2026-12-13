@@ -14,3 +14,4 @@ test-results/
 scripts/models/node_modules/
 scripts/models/src/
 scripts/models/out/
+tests/e2e/screenshots/

@@ -14,6 +14,7 @@ import {
 } from "@/lib/db";
 import type { Game } from "@/lib/types";
 import { mockPublicView } from "@/app/live/_lib/mock-fixture";
+import { verifyViewerToken } from "@/app/live/_lib/viewer-token";
 import {
   assertPublicSafe,
   emptyReferrals,
@@ -97,7 +98,11 @@ async function viewFromGame(game: Game, referrals: PublicReferrals): Promise<Pub
   return view;
 }
 
-export async function readLive(code: string, moment: LiveMoment = "board"): Promise<LiveRead> {
+export async function readLive(
+  code: string,
+  moment: LiveMoment = "board",
+  viewerToken: string | null = null
+): Promise<LiveRead> {
   const key = code.trim();
   if (!/^[A-Za-z0-9]{1,12}$/.test(key)) {
     return { ok: false, status: 404, error: "not_found" };
@@ -106,6 +111,12 @@ export async function readLive(code: string, moment: LiveMoment = "board"): Prom
   const referrals = await readReferrals();
   const found = await findGame(key);
   if (found.game) {
+    // Viewer-token gate: unknown code and wrong token are the same 404, so the
+    // board never confirms a code exists. Even admin-created demo games need
+    // their own viewer token; only the static MOCK fixture is public.
+    if (!verifyViewerToken(found.game, viewerToken)) {
+      return { ok: false, status: 404, error: "not_found" };
+    }
     try {
       const view = await viewFromGame(found.game, referrals);
       return { ok: true, view };

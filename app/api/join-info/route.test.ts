@@ -21,6 +21,17 @@ function game(overrides: Partial<Game> = {}): Game {
     is_demo: false,
     ref_code: "ref-flat-four",
     referred_by_game_id: null,
+    host_handle: null,
+    version: 1,
+    finished_at: null,
+    cancelled_at: null,
+    viewer_token_hash: null,
+    show_pairs: false,
+    group_ref: null,
+    player_cap: 30,
+    draw_announced_at: null,
+    drawn_at: null,
+    purged_at: null,
     created_at: "2026-12-12T10:00:00.000Z",
     updated_at: "2026-12-12T10:00:00.000Z",
     ...overrides
@@ -65,7 +76,8 @@ describe("readJoinInfo", () => {
   it("returns the game name only for a known ref", async () => {
     const body = await readJoinInfo("ref-flat-four", client([game()]));
     expect(body.referral).toEqual({ gameName: "Flat four" });
-    expect(body.openGameCode).toBe("AB12");
+    // Privacy lockdown: never returns another person's open game code.
+    expect(body.openGameCode).toBeNull();
     expect(Object.keys(body.referral ?? {})).toEqual(["gameName"]);
     const json = JSON.stringify(body);
     expect(json).not.toMatch(/player|handle|assignment|pair|giver/i);
@@ -74,7 +86,7 @@ describe("readJoinInfo", () => {
   it("returns a normal payload when the ref is unknown", async () => {
     const body = await readJoinInfo("missing-ref", client([game()]));
     expect(body.referral).toBeNull();
-    expect(body.openGameCode).toBe("AB12");
+    expect(body.openGameCode).toBeNull();
   });
 });
 

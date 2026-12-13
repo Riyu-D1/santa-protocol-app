@@ -17,7 +17,7 @@ const CHI = "00000000-0000-4000-8000-000000000004";
 const AT = "2026-12-12T10:00:00.000Z";
 const LATER = "2026-12-12T10:04:00.000Z";
 
-function game(state: Game["state"]): Game {
+function game(state: Game["state"], showPairs = false): Game {
   return {
     id: GAME,
     code: "MOCK",
@@ -34,9 +34,19 @@ function game(state: Game["state"]): Game {
     is_demo: true,
     ref_code: "mock-ref-not-a-player",
     referred_by_game_id: null,
+    host_handle: null,
+    version: 1,
+    finished_at: null,
+    cancelled_at: null,
+    viewer_token_hash: null,
+    purged_at: null,
     created_at: AT,
-    updated_at: LATER
-  };
+    updated_at: LATER,
+    // The public MOCK demo never exposes pair structure, even though the names
+    // themselves are fake. Unit tests can opt into show_pairs explicitly when
+    // exercising the token-gated host reveal behaviour.
+    show_pairs: showPairs
+  } as Game;
 }
 
 const players: Player[] = [
@@ -46,10 +56,15 @@ const players: Player[] = [
     handle: "+447700900111",
     display_name: "Ada",
     dm_chat_id: null,
-    state: "PAID",
+    state: "JOINED",
     consented_at: AT,
     is_outside_user: false,
     joined_via: "sms_link",
+    handle_normalised: null,
+    name_set_at: null,
+    last_interaction_at: AT,
+    left_at: null,
+    reminded_no_name_at: null,
     created_at: AT,
     updated_at: AT
   },
@@ -59,10 +74,15 @@ const players: Player[] = [
     handle: "+447700900222",
     display_name: "Ben",
     dm_chat_id: null,
-    state: "INTERVIEWED",
+    state: "JOINED",
     consented_at: AT,
     is_outside_user: false,
     joined_via: "sms_link",
+    handle_normalised: null,
+    name_set_at: null,
+    last_interaction_at: AT,
+    left_at: null,
+    reminded_no_name_at: null,
     created_at: AT,
     updated_at: AT
   },
@@ -72,10 +92,15 @@ const players: Player[] = [
     handle: "+447700900333",
     display_name: "Chi",
     dm_chat_id: null,
-    state: "CONSENTED",
+    state: "JOINED",
     consented_at: AT,
     is_outside_user: false,
     joined_via: "manual",
+    handle_normalised: null,
+    name_set_at: null,
+    last_interaction_at: AT,
+    left_at: null,
+    reminded_no_name_at: null,
     created_at: AT,
     updated_at: AT
   }
@@ -225,11 +250,11 @@ function payment(id: string, playerId: string, status: Payment["status"], amount
   };
 }
 
-export function mockRecords(moment: LiveMoment, referrals: PublicReferrals): LiveRecords {
+export function mockRecords(moment: LiveMoment, referrals: PublicReferrals, showPairs = false): LiveRecords {
   const revealed = moment === "reveal";
   const adaPaid = moment === "paid" || moment === "reveal" || moment === "board";
   return {
-    game: game(revealed ? "REVEALED" : "COLLECTING"),
+    game: game(revealed ? "FINISHED" : "DRAWN", showPairs),
     players,
     polls,
     messages,
@@ -246,7 +271,7 @@ export function mockRecords(moment: LiveMoment, referrals: PublicReferrals): Liv
   };
 }
 
-export function mockPublicView(moment: LiveMoment, referrals: PublicReferrals): PublicLiveView {
-  const view = toPublicView(mockRecords(moment, referrals));
+export function mockPublicView(moment: LiveMoment, referrals: PublicReferrals, showPairs = false): PublicLiveView {
+  const view = toPublicView(mockRecords(moment, referrals, showPairs));
   return { ...view, mock: true };
 }

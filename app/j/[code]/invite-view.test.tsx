@@ -24,7 +24,7 @@ describe("InvitePageView", () => {
 
     expect(html).toContain('data-testid="join-sms-link"');
     expect(html).toContain("Text JOIN to Santa");
-    expect(html).toContain("Santa tries to open Messages automatically");
+    expect(html).toContain("Santa tries to open your messages automatically");
     expect(html).not.toContain("Messages opens automatically after this page loads");
     expect(html).toContain('data-testid="save-contact-link"');
     expect(html).toContain("+44 •••• •• 123");
@@ -33,7 +33,7 @@ describe("InvitePageView", () => {
   it("does not offer JOIN once the game is locked", () => {
     const html = renderToStaticMarkup(
       <InvitePageView
-        game={{ ...baseGame, state: "LOCKED" }}
+        game={{ ...baseGame, state: "DRAWN" }}
         joinOpen={false}
         smsHref={null}
         maskedNumber={null}
@@ -51,7 +51,7 @@ describe("InvitePageView", () => {
   it("does not render a dead contact link when no Santa line is configured", () => {
     const html = renderToStaticMarkup(
       <InvitePageView
-        game={{ ...baseGame, state: "DRAFT" }}
+        game={{ ...baseGame, state: "CANCELLED" }}
         joinOpen={false}
         smsHref={null}
         maskedNumber={null}
@@ -61,6 +61,6 @@ describe("InvitePageView", () => {
     );
 
     expect(html).not.toContain('data-testid="save-contact-link"');
-    expect(html).toContain("This game is not open yet.");
+    expect(html).toContain("This game has already started, so joining is closed.");
   });
 });

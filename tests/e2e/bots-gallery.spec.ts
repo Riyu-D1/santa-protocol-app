@@ -2,10 +2,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 
-const screenshotDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "screenshots");
+const screenshotDir = path.join(path.dirname(fileURLToPath(import.meta.url)), ".output", "screenshots");
 
 const states = ["idle", "walk", "work", "handoff", "celebrate"] as const;
-const agents = ["santa", "interviewer", "giftscout", "matchmaker", "treasurer"] as const;
+const agents = ["santa", "interviewer", "giftscout", "matchmaker"] as const;
 
 function watchProblems(page: Page): string[] {
   const problems: string[] = [];
@@ -57,7 +57,7 @@ test("bots gallery shows every agent in every state", async ({ page }, testInfo)
     await expect(page.locator(`[data-testid="bot-state-row"][data-state="${state}"]`)).toHaveCount(1);
   }
 
-  // Exactly one card per agent/state pair, 25 cards in total.
+  // Exactly one card per agent/state pair, 20 cards in total.
   await expect(page.locator('[data-testid="bot-card"]')).toHaveCount(states.length * agents.length);
   for (const state of states) {
     for (const agent of agents) {
@@ -66,6 +66,14 @@ test("bots gallery shows every agent in every state", async ({ page }, testInfo)
       ).toHaveCount(1);
     }
   }
+
+  const visibleNames = page.getByTestId("bot-agent-name");
+  await expect(visibleNames).toHaveCount(states.length * agents.length);
+  await expect(page.getByText("Matchmaker").first()).toBeVisible();
+  const clipping = await visibleNames.evaluateAll((nodes) =>
+    nodes.filter((node) => node.scrollWidth > node.clientWidth + 1).map((node) => node.textContent)
+  );
+  expect(clipping).toEqual([]);
 
   // Give WebGL a moment to paint real frames and upload textures, then every
   // canvas on the gallery (one per state row, so plausibly five) must be visible.
@@ -95,4 +103,11 @@ test("bots gallery shows every agent in every state", async ({ page }, testInfo)
   await saveShot(page, testInfo, "bots-gallery");
   await expectNoHorizontalOverflow(page, testInfo, "bots-gallery");
   expect(problems).toEqual([]);
+});
+
+test("public MOCK bot gallery route resolves without game data", async ({ page }) => {
+  await page.goto("/live/MOCK/bots");
+  await expect(page.getByTestId("bots-gallery")).toBeVisible();
+  await expect(page.getByText("no live data", { exact: false })).toBeVisible();
+  await expect(page.locator('[data-testid="bot-card"]')).toHaveCount(states.length * agents.length);
 });

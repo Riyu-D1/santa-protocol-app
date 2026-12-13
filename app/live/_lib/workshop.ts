@@ -9,11 +9,13 @@ export const WORKSHOP_AGENTS = [
   { id: "santa", name: "Santa", duty: "Conductor", color: "#C8102E", avatar: "/agents/santa.jpg" },
   { id: "interviewer", name: "Interviewer", duty: "Wishlists", color: "#1F7A4D", avatar: "/agents/interviewer.jpg" },
   { id: "giftscout", name: "Gift Scout", duty: "Search", color: "#1F8A8A", avatar: "/agents/giftscout.jpg" },
-  { id: "matchmaker", name: "Matchmaker", duty: "Draw", color: "#6E5AA6", avatar: "/agents/matchmaker.jpg" },
-  { id: "treasurer", name: "Treasurer", duty: "Budget", color: "#C4A35A", avatar: "/agents/treasurer.jpg" }
+  { id: "matchmaker", name: "Matchmaker", duty: "Draw", color: "#6E5AA6", avatar: "/agents/matchmaker.jpg" }
 ] as const;
 
-export type WorkshopAgentId = (typeof WORKSHOP_AGENTS)[number]["id"];
+// Treasurer remains only as a legacy/experimental event type. It is deliberately
+// absent from the rendered default workshop because payment theatrics are not
+// part of the public product.
+export type WorkshopAgentId = "santa" | "interviewer" | "giftscout" | "matchmaker" | "treasurer";
 
 export interface WorkshopEvent {
   id: string;
@@ -30,7 +32,7 @@ export function workshopAgent(id: WorkshopAgentId) {
 }
 
 export function stationForAgent(agent: string): WorkshopAgentId | null {
-  if (agent === "conductor") return "santa";
+  if (agent === "conductor" || agent === "treasurer") return "santa";
   if (stationAgents.has(agent)) return agent as WorkshopAgentId;
   return null;
 }
@@ -131,22 +133,24 @@ export function workshopEventsFromSse(payload: string): WorkshopEvent[] {
 }
 
 const MOCK_STEPS: { id: string; at: string; kind: WorkshopKind; count: number | null }[] = [
-  { id: "00000000-0000-4000-8000-000000000081", at: "2026-12-12T10:00:05.000Z", kind: "join", count: 1 },
-  { id: "00000000-0000-4000-8000-000000000082", at: "2026-12-12T10:00:20.000Z", kind: "join", count: 2 },
-  { id: "00000000-0000-4000-8000-000000000083", at: "2026-12-12T10:00:40.000Z", kind: "join", count: 3 },
-  { id: "00000000-0000-4000-8000-000000000084", at: "2026-12-12T10:01:00.000Z", kind: "group_created", count: null },
-  { id: "00000000-0000-4000-8000-000000000085", at: "2026-12-12T10:01:05.000Z", kind: "player_added", count: 1 },
-  { id: "00000000-0000-4000-8000-000000000086", at: "2026-12-12T10:01:10.000Z", kind: "player_added", count: 2 },
-  { id: "00000000-0000-4000-8000-000000000087", at: "2026-12-12T10:01:15.000Z", kind: "player_added", count: 3 },
-  { id: "00000000-0000-4000-8000-000000000088", at: "2026-12-12T10:02:00.000Z", kind: "wishlist", count: 2 },
-  { id: "00000000-0000-4000-8000-000000000089", at: "2026-12-12T10:03:00.000Z", kind: "search", count: 3 },
-  { id: "00000000-0000-4000-8000-00000000008a", at: "2026-12-12T10:03:30.000Z", kind: "draw", count: 3 },
-  { id: "00000000-0000-4000-8000-00000000008b", at: "2026-12-12T10:04:00.000Z", kind: "budget", count: null },
-  { id: "00000000-0000-4000-8000-00000000008c", at: "2026-12-12T10:04:30.000Z", kind: "payment", count: 1 }
+  { id: "mock-step-1", at: "2026-12-12T10:00:05.000Z", kind: "join", count: 1 },
+  { id: "mock-step-2", at: "2026-12-12T10:00:20.000Z", kind: "join", count: 2 },
+  { id: "mock-step-3", at: "2026-12-12T10:00:40.000Z", kind: "join", count: 3 },
+  { id: "mock-step-4", at: "2026-12-12T10:01:00.000Z", kind: "group_created", count: null },
+  { id: "mock-step-5", at: "2026-12-12T10:01:05.000Z", kind: "player_added", count: 1 },
+  { id: "mock-step-6", at: "2026-12-12T10:01:10.000Z", kind: "player_added", count: 2 },
+  { id: "mock-step-7", at: "2026-12-12T10:01:15.000Z", kind: "player_added", count: 3 },
+  { id: "mock-step-8", at: "2026-12-12T10:02:00.000Z", kind: "wishlist", count: 2 },
+  { id: "mock-step-9", at: "2026-12-12T10:03:00.000Z", kind: "search", count: 3 },
+  { id: "mock-step-10", at: "2026-12-12T10:03:30.000Z", kind: "draw", count: 3 },
+  { id: "mock-step-11", at: "2026-12-12T10:04:00.000Z", kind: "budget", count: null }
 ];
 
 export function mockWorkshopEvents(): WorkshopEvent[] {
-  return MOCK_STEPS.map((step) => ({
+  const steps = process.env.FEATURE_POT_PAYMENTS === "true"
+    ? [...MOCK_STEPS, { id: "mock-step-12", at: "2026-12-12T10:04:30.000Z", kind: "payment" as const, count: 1 }]
+    : MOCK_STEPS;
+  return steps.map((step) => ({
     id: step.id,
     at: step.at,
     agent: stationForKind(step.kind),
@@ -159,7 +163,7 @@ function stationForKind(kind: WorkshopKind): WorkshopAgentId {
   if (kind === "wishlist") return "interviewer";
   if (kind === "search") return "giftscout";
   if (kind === "draw") return "matchmaker";
-  if (kind === "budget" || kind === "payment") return "treasurer";
+  if (kind === "budget" || kind === "payment") return "santa";
   return "santa";
 }
 

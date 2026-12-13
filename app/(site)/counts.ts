@@ -20,7 +20,10 @@ export function formatCount(value: number): string {
 export async function loadLiveCounts(client?: DatabaseClient): Promise<LiveCounts> {
   try {
     const db = client ?? getDatabaseClient();
-    const [gameCount, playerCount] = await Promise.all([db.count("games"), db.count("players")]);
+    const [gameCount, playerCount] = await Promise.all([
+      db.count("games", [{ column: "is_demo", operator: "eq", value: false }]),
+      db.count("players", [{ column: "is_outside_user", operator: "eq", value: true }])
+    ]);
     return {
       games: normaliseCount(gameCount),
       players: normaliseCount(playerCount),

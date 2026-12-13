@@ -601,6 +601,7 @@
 
 /* /live/[code]: slim top bar, then the workshop stage owns the page. */
 .page {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -702,4 +703,14 @@
     left: 24px;
     width: min(360px, calc(100% - 48px));
   }
+}
+
+.legalOverlay {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.45rem;
+  z-index: 20;
+  padding: 0.2rem 0.35rem;
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
 }

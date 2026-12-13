@@ -23,16 +23,19 @@ function serverEnv(): Record<string, string> {
     "NEXT_PUBLIC_APP_URL",
     "LINQ_API_KEY",
     "LINQ_WEBHOOK_SECRET",
-    "NEBIUS_API_KEY",
-    "OPENAI_API_KEY",
+    "AI_API_KEY",
     "ADMIN_TOKEN",
     "CRON_SECRET"
   ]) {
     delete env[name];
   }
+  env.DATABASE_CLIENT = "fake";
+  env.E2E_SEED_PUBLIC_GAME = "true";
   env.DEMO_MODE = "true";
   env.ADMIN_TOKEN = e2eAdminToken;
   env.NEXT_PUBLIC_JOIN_NUMBER = e2eJoinNumber;
+  env.HANDLE_HASH_SALT = "e2e-only-handle-salt";
+  env.VIEWER_TOKEN_SALT = "e2e-only-viewer-salt";
   return env;
 }
 

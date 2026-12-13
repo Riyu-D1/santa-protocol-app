@@ -205,19 +205,6 @@
   padding: 0 8px 8px;
 }
 
-.badgeSlot > [data-nebius-badge] {
-  margin: 0;
-  padding: 2px 8px;
-  border-color: var(--line);
-  border-radius: 12px;
-  font-size: 12px;
-}
-
-.badgeSlot > [data-nebius-badge] a {
-  color: var(--grey);
-  font-size: 12px;
-}
-
 @media (min-width: 1024px) {
   .card {
     position: absolute;

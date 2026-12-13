@@ -66,7 +66,10 @@ function exclusionKey(first: PlayerId, second: PlayerId): string {
 }
 
 function validatePlayers(players: readonly PlayerId[]): void {
-  if (!Array.isArray(players) || players.length < 2 || players.length > 31) {
+  // A two-player "secret" Santa is meaningless (each person knows the other),
+  // so the minimum real game size of three is enforced here as well as in the
+  // conductor.
+  if (!Array.isArray(players) || players.length < 3 || players.length > 31) {
     fail();
   }
   const seen = new Set<PlayerId>();
@@ -113,6 +116,18 @@ function permutationIsValid(
   blocked: ReadonlySet<string>
 ): boolean {
   return players.every((giver, index) => !isBlocked(blocked, giver, receivers[index]));
+}
+
+function isSingleCycle(players: readonly PlayerId[], receivers: readonly PlayerId[]): boolean {
+  const receiverFor = new Map(players.map((giver, index) => [giver, receivers[index]]));
+  let current = players[0];
+  for (let steps = 0; steps < players.length; steps += 1) {
+    const next = receiverFor.get(current);
+    if (next === undefined) return false;
+    current = next;
+    if (current === players[0]) return steps === players.length - 1;
+  }
+  return false;
 }
 
 function hasPerfectMatching(
@@ -212,7 +227,7 @@ function matchingGuidedDraw(
  * The function is deterministic for a supplied seed. It first tries seeded
  * random derangements, then falls back to a matching-guided search. The
  * fallback is guaranteed to find a draw whenever a perfect matching exists
- * for the 2-31 player sizes supported by the game.
+ * for the 3-31 player sizes supported by the game.
  */
 export function draw(
   players: readonly PlayerId[],
@@ -231,7 +246,10 @@ export function draw(
   const retryCount = Math.min(2048, Math.max(128, players.length * players.length * 8));
   for (let attempt = 0; attempt < retryCount; attempt += 1) {
     const receivers = shuffled(players, rng);
-    if (permutationIsValid(players, receivers, blocked)) {
+    if (
+      permutationIsValid(players, receivers, blocked) &&
+      (isSingleCycle(players, receivers) || attempt >= retryCount / 2)
+    ) {
       return {
         pairs: players.map((giver, index) => ({ giver, receiver: receivers[index] })),
         seed: resolvedSeed

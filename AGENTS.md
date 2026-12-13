@@ -1,38 +1,65 @@
-# AGENTS.md: rules for every Devin window
+# AGENTS.md
 
-Applies to W0-W5 in the app repo. If a prompt disagrees with this file, this file wins, except that `CONTRACTS.md` wins on data, events, signatures and routes, and `DESIGN.md` wins on look and message tone.
+Guidance for coding agents working in this repository.
 
-## Before writing code
-1. Read `CONTRACTS.md`, `DESIGN.md`, `TEAM.md`, `APIS.md` and your own prompt (`prompts/A/W0.md` ... `prompts/B/W5.md`). UI windows also read `skills/README.md` and the skills it lists for them.
-2. Confirm which window you are and which folders you own (table in `WINDOWS.md`).
+## Hard rules
 
-## Ownership and branches
-- Edit only your own folders. Need something elsewhere? Write it in `HANDOFF.md` (append-only, one section per window) and carry on with a labelled stub.
-- Only W0's session edits `lib/types/`, `lib/db/` or `supabase/migrations/`. Contract changes go in `HANDOFF.md` under "Contracts"; after the 11:00 freeze only blocking changes agreed by both builders.
-- Branch: `a/w0-<topic>`, `a/w1-<topic>`, `a/w2-<topic>` (Part A, Riyansh) or `b/w3-<topic>`, `b/w4-<topic>`, `b/w5-<topic>` (Part B, Mann (manm15)).
-- Open a PR into `main`, titled `A/W1: short description` or `B/W3: short description`. Small PRs (under about 400 lines).
-- **Never merge.** Only Riyansh merges, after his explicit yes on that PR. Never push to `main` directly.
+- **R2 secrets:** never commit, print, log or paste secrets. Read them only from environment variables. `.env*` files stay gitignored and `.env.example` contains fake values only.
+- **R4 honesty:** never invent metrics, users, testimonials, screenshots of real traffic, or test results. Product counters come from the database at request time or are labelled MOCK/DEMO; test claims must cite commands actually run.
+- **R6 design:** keep the light paper/snow canvas, ink text, Santa red `#C8102E` as the single accent, Doto/Geist/Geist Mono type system, and the warm 3D Elf Workshop with 2D/reduced-motion fallback. Red is a signal, not a fill; do not replace the look with gradients, glassmorphism or clip-art.
+- **R7 data egress:** do not add telemetry, analytics, tracking pixels or third-party calls that send user data anywhere other than the configured messaging provider, configured AI provider and the app's own database.
 
-## Before opening a PR
-- `pnpm lint`, `pnpm typecheck` and `pnpm test` pass.
-- UI changes: run `skills/visual-qa.md` with playwright-cli, desktop 1440x900 and iPhone-sized, and attach the screenshots and checklist.
-- The PR says: what runs, how it was tested, what is mocked.
+Additional safety rules:
 
-## Secrets and honesty
-- No secrets in code, logs, commits, PRs or chat. Read them from env. If one is missing, ask the owner to add it in Devin's secrets settings or Vercel env settings.
-- Mock or simulated data is labelled `MOCK` in code and UI. Never fake a payment.
-- Never invent numbers, users or results. Counts come from the database.
-- Mask phone numbers in logs and on screen. Never show who has who before the reveal.
+- Never run migrations or destructive scripts against production. Use local fakes or a scratch database.
+- Never send real SMS/RCS/iMessage traffic from tests. Use the fake provider or recorded fixtures.
+- Treat HELP/STOP/START/LEAVE/DELETE ME as safety-critical compliance behaviour.
+- Redact handles and secrets in logs. Do not log message bodies in production paths.
 
-## Sending messages
-- Agents never call Linq directly. They return `OutboundIntent`s for `outbound.send()` (W1), which runs the Guardian first.
-- Message text follows `DESIGN.md` "iMessage message tone and format".
+## Architecture boundaries
 
-## Linq sandbox gotchas (details in `APIS.md`)
-- Inbound-first: a person must text the line before it can message them. In groups, every participant must have texted first.
-- The first message of a new chat must not contain links or effects. A poll cannot be the first message either.
-- 30 messages/min across the whole account, 7,000/day. Queue sends and back off on 429 using `Retry-After`.
-- Webhooks arrive at least once: dedupe (CONTRACTS.md section 9a) and return 200 for repeats.
-- Polls, effects and payment cards are iMessage only. Use iPhones for the demo.
-- Payment requests need Stripe via Linq and only support `usd`; otherwise use the labelled demo mode.
-- The sandbox line lasts 7 days from assignment.
+- Core conversation/domain code must not import concrete messaging adapters. Use the provider-neutral `lib/messaging` interface.
+- Provider adapters live in `lib/messaging/adapters` and are constructed by `lib/messaging/registry.ts`.
+- Plain-text messaging is the portable baseline; provider-native groups, polls, effects or cards are progressive enhancements only.
+- The canonical lifecycle is `OPEN -> DRAWN -> FINISHED`, plus `CANCELLED`.
+- All outbound communication passes through the Guardian and durable outbox.
+- Payments/pots and budget voting are experimental legacy flags and remain off by default.
+
+## Where things live
+
+- Text copy: `lib/engine/copy.ts` and `lib/trust/copy.ts`; keep the copy lint constraints green.
+- Command parsing/routing: `lib/engine/commands.ts` and `lib/engine/engine.ts`.
+- Provider contract: `lib/messaging/types.ts`; adapters in `lib/messaging/adapters`.
+- Public-safe live-board shaping: `app/live/_lib/public-view.ts`.
+- Design tokens: `app/globals.css`; visual direction: `DESIGN.md`.
+- Database migrations: `supabase/migrations` as new files only.
+- Product decisions: `docs/DECISIONS.md`; launch gaps: `docs/HUMAN-TODO.md`.
+
+## How to add a messaging provider
+
+1. Implement `MessagingProvider` in `lib/messaging/adapters/<name>.ts` without changing engine code.
+2. Add the provider name to the registry and a route in `app/api/webhooks/<name>/route.ts`.
+3. Add recorded webhook/signature fixtures and replay tests with no network.
+4. Declare capabilities honestly; do not emulate groups/polls inside the adapter when portable fallback belongs in `lib/messaging`.
+5. Update `.env.example`, `docs/PROVIDERS.md` and README with fake values/setup only.
+
+## Required checks
+
+Before handing off changes, run the narrowest relevant checks first, then as much of the repository verification as the change justifies:
+
+```sh
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm test:e2e
+pnpm rehearse
+```
+
+`pnpm verify` is the aggregate release gate. Document any check you could not run and why.
+
+## Branching
+
+- Do not change `main` while the hackathon judging freeze is in effect.
+- Product rewrite work lands on `public-v1` through short-lived reviewed branches.
+- Keep pull requests small and focused; update `docs/DECISIONS.md` for durable product or architecture decisions.

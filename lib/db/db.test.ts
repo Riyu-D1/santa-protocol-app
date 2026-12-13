@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { DatabaseClient, DbFilter, SelectManyOptions } from "./client";
-import { games } from "./games";
+import { games, randomGameCode } from "./games";
 import { outbox } from "./outbox";
 import { players } from "./players";
 import { webhookEvents } from "./webhook-events";
@@ -20,7 +20,7 @@ function applyDefaults(table: string, row: RowData): RowData {
   withIds.updated_at ??= now;
 
   if (table === "games") {
-    withIds.state ??= "DRAFT";
+    withIds.state ??= "OPEN";
     withIds.budget_minor ??= 0;
     withIds.currency ??= "usd";
     withIds.rules_json ??= {};
@@ -48,6 +48,8 @@ function applyDefaults(table: string, row: RowData): RowData {
     withIds.received_at ??= now;
     withIds.status ??= "received";
     withIds.processed_at ??= null;
+    withIds.payload_json ??= null;
+    withIds.attempts ??= 0;
   }
   return withIds;
 }
@@ -166,7 +168,7 @@ describe("[MOCK] database helpers", () => {
     expect(game.ref_code).toBeTruthy();
     expect((await games.getById(game.id, client))?.code).toBe("MOCK");
     expect((await players.getByGameAndHandle(game.id, player.handle, client))?.id).toBe(player.id);
-    expect((await games.listByState("DRAFT", client)).map((row) => row.id)).toContain(referred.id);
+    expect((await games.listByState("OPEN", client)).map((row) => row.id)).toContain(referred.id);
     expect((await games.listReferred(client)).map((row) => row.id)).toEqual([referred.id]);
   });
 
@@ -222,5 +224,13 @@ describe("[MOCK] database helpers", () => {
     expect(first.outcome).toBe("queued");
     expect(second.outcome).toBe("duplicate");
     expect(await outbox.listDue(new Date(), 30, client)).toHaveLength(1);
+  });
+
+  it("generates six-character game codes from a 32-character unambiguous alphabet", () => {
+    for (let index = 0; index < 100; index += 1) {
+      const code = randomGameCode();
+      expect(code).toMatch(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);
+      expect(code).not.toMatch(/[01OI]/);
+    }
   });
 });

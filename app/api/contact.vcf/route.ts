@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { santaLineNumber } from "@/lib/linq/invite";
-import { readSantaAvatar } from "@/lib/linq/invite.server";
+import { santaLineNumber } from "@/lib/game/invite";
+import { readSantaAvatar } from "@/lib/game/invite.server";
 import { buildSantaVCard } from "./vcard";
 
 export const dynamic = "force-dynamic";

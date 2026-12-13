@@ -2,7 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 
-const screenshotDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "screenshots");
+const screenshotDir = path.join(path.dirname(fileURLToPath(import.meta.url)), ".output", "screenshots");
 
 function watchProblems(page: Page): string[] {
   const problems: string[] = [];
@@ -30,7 +30,6 @@ test("elf workshop plays the mock game", async ({ page }, testInfo) => {
   const problems = watchProblems(page);
   await page.goto("/live/MOCK");
   await expect(page.getByTestId("demo-data")).toHaveText("DEMO DATA");
-  await expect(page.locator("[data-nebius-badge='true']")).toBeVisible();
   const stage = page.getByTestId("workshop-stage");
   await expect(stage).toBeVisible();
   if (testInfo.project.name === "mobile") {
@@ -48,15 +47,14 @@ test("elf workshop plays the mock game", async ({ page }, testInfo) => {
   const total = await stage.getAttribute("data-total");
   expect(Number(total)).toBeGreaterThan(5);
   await expect(stage).toHaveAttribute("data-played", total ?? "0", { timeout: FULL_PLAY_MS });
-  await expect(stage).toHaveAttribute("data-kind", "payment");
+  await expect(stage).toHaveAttribute("data-kind", "budget");
 
   const feed = page.getByTestId("workshop-feed");
-  await expect(feed).toContainText("Treasurer confirmed 1 payment.");
-  await expect(feed).toContainText("Treasurer confirmed the budget.");
+  await expect(feed).toContainText("Budget confirmed.");
   await expect(feed).toContainText("Names stay hidden");
   await expect(feed).toContainText("Gift Scout found 3 candidates.");
   await expect(feed).not.toContainText("gives to");
-  await expect(page.getByTestId("workshop-caption")).toHaveText("Treasurer: Treasurer confirmed 1 payment.");
+  await expect(page.getByTestId("workshop-caption")).toHaveText("Santa: Budget confirmed.");
   await expect(page.locator("body")).not.toContainText("gives to");
   await expect(page.locator("body")).not.toContainText("+447700900111");
   await expect(page.locator("body")).not.toContainText("+447700900222");
@@ -65,7 +63,7 @@ test("elf workshop plays the mock game", async ({ page }, testInfo) => {
   if (testInfo.project.name === "mobile") {
     // The 2D stage draws the speech bubble; in scene mode the 3D cast does.
     await expect(page.getByTestId("workshop-speech")).toBeVisible();
-    await expect(page.getByTestId("workshop-speech")).toContainText("Treasurer confirmed 1 payment.");
+    await expect(page.getByTestId("workshop-speech")).toContainText("Budget confirmed.");
     const toggle = page.getByRole("button", { name: /game details/i });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await toggle.click();
@@ -81,7 +79,6 @@ test("elf workshop lobby shows the start moment", async ({ page }, testInfo) => 
   const problems = watchProblems(page);
   await page.goto("/live/MOCK?preview=lobby");
   await expect(page.getByTestId("demo-data")).toHaveText("DEMO DATA");
-  await expect(page.locator("[data-nebius-badge='true']")).toBeVisible();
   const stage = page.getByTestId("workshop-stage");
   await expect(stage).toHaveAttribute("data-total", "3");
   await expect(stage).toHaveAttribute("data-played", "3", { timeout: 30_000 });

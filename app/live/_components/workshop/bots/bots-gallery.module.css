@@ -134,7 +134,7 @@
 
 .cells {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   margin: 8px 0 0;
   padding: 0;
@@ -167,6 +167,7 @@
 .agentName {
   display: block;
   overflow: hidden;
+  color: var(--snow);
   font-size: 14px;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -200,13 +201,20 @@
     text-align: left;
   }
 
+  .cells {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .cell {
     gap: 6px;
     padding: 6px;
   }
 
   .agentName {
+    overflow: visible;
     font-size: 12px;
+    text-overflow: clip;
+    white-space: normal;
   }
 
   .duty {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { games, players } from "@/lib/db";
-import { MockMemoryDatabaseClient } from "@/lib/linq/testing/memory-db";
+import { MockMemoryDatabaseClient } from "@/lib/db/testing-memory";
 import { canJoinGame, readInviteGame } from "./invite-data";
 
 afterEach(() => {
@@ -60,11 +60,10 @@ describe("readInviteGame", () => {
 });
 
 describe("canJoinGame", () => {
-  it("allows joins until the game locks", () => {
+  it("allows joins only while the game is OPEN (new lifecycle: no late joiners)", () => {
     expect(canJoinGame("OPEN")).toBe(true);
-    expect(canJoinGame("POLLING")).toBe(true);
-    expect(canJoinGame("DRAFT")).toBe(false);
-    expect(canJoinGame("LOCKED")).toBe(false);
-    expect(canJoinGame("CLOSED")).toBe(false);
+    expect(canJoinGame("DRAWN")).toBe(false);
+    expect(canJoinGame("FINISHED")).toBe(false);
+    expect(canJoinGame("CANCELLED")).toBe(false);
   });
 });

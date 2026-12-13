@@ -33,9 +33,8 @@ function detectSoftwareGL(): boolean {
   }
 }
 
-// Five evenly spaced columns, symmetric around the origin, so the DOM labels
-// below each canvas line up with the elves above them.
-const COLUMN_X = [-3.5, -1.75, 0, 1.75, 3.5];
+// Four evenly spaced columns, symmetric around the origin inside each row canvas.
+const COLUMN_X = [-2.625, -0.875, 0.875, 2.625];
 
 // World units the orthographic camera always keeps in frame: the full bot
 // spread plus a margin horizontally, and a bot plus floor context vertically.
@@ -153,7 +152,7 @@ function StateRow({
           <li key={agent.id} className={styles.cell} data-testid="bot-card" data-agent={agent.id} data-state={state}>
             <span className={styles.dot} style={{ background: agent.color }} aria-hidden="true" />
             <span className={styles.cellText}>
-              <span className={styles.agentName}>{agent.name}</span>
+              <span className={styles.agentName} data-testid="bot-agent-name">{agent.name}</span>
               <span className={styles.duty}>{agent.duty}</span>
             </span>
           </li>
@@ -203,7 +202,7 @@ export function BotGallery() {
           <p className={styles.kicker}>Bot gallery · Dev</p>
           <h1 className={styles.title}>ElfBot matrix</h1>
           <p className={styles.meta}>
-            5 agents × 5 states · one canvas per row, five elves per canvas · no live data
+            4 agents × 5 states · one canvas per row, four elves per canvas · no live data
             {reducedMotion ? " · reduced motion: static poses" : ""}
             {softwareGL ? " · software GL: static poses" : ""}
             {ready ? (
@@ -231,7 +230,7 @@ export function BotGallery() {
         ))}
       </div>
       <p className={styles.footnote}>
-        Probe counts real WebGL draw calls in every row canvas (5 elves, floor, backdrop each) and shows the peak;
+        Probe counts real WebGL draw calls in every row canvas (4 elves, floor, backdrop each) and shows the peak;
         handoff elves also carry a gift. Orthographic camera, no post-processing. Dev preview only, nothing here is
         game data.
       </p>

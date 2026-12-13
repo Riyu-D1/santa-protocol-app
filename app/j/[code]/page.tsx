@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { buildJoinSmsHref, maskPhone, santaLineNumber } from "@/lib/linq/invite";
-import { santaAvatarExists, santaAvatarPublicPath } from "@/lib/linq/invite.server";
+import { buildJoinSmsHref, maskPhone, santaLineNumber } from "@/lib/game/invite";
+import { santaAvatarExists, santaAvatarPublicPath } from "@/lib/game/invite.server";
 import { AutoOpenSms } from "./auto-open-sms";
 import { canJoinGame, readInviteGame } from "./invite-data";
 import { InvitePageView, InviteUnavailable } from "./invite-view";
@@ -31,9 +31,7 @@ export async function generateMetadata({
   const count = `${result.game.playerCount} ${players} joined.`;
   const description = canJoinGame(result.game.state)
     ? `${count} Text JOIN ${result.game.code} to Santa.`
-    : result.game.state === "DRAFT"
-      ? `${count} This game is not open yet.`
-      : `${count} This game has already started, so joining is closed.`;
+    : `${count} Joining is closed — the names are already drawn.`;
   return {
     title,
     description,

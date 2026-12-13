@@ -1,11 +1,14 @@
+import Link from "next/link";
+
 type LandingJoinProps = {
   smsHref: string | null;
   qrDataUrl: string | null;
   maskedNumber: string | null;
+  joinNumber: string | null;
   referralName: string | null;
 };
 
-export function LandingJoin({ smsHref, qrDataUrl, maskedNumber, referralName }: LandingJoinProps) {
+export function LandingJoin({ smsHref, qrDataUrl, maskedNumber, joinNumber, referralName }: LandingJoinProps) {
   return (
     <div className="mt-8">
       {referralName ? (
@@ -32,17 +35,33 @@ export function LandingJoin({ smsHref, qrDataUrl, maskedNumber, referralName }: 
             </p>
           )}
           <p className="mt-4 max-w-md text-base leading-6 text-grey">
-            <JoinDetail maskedNumber={maskedNumber} />
+            <JoinDetail maskedNumber={maskedNumber} joinNumber={joinNumber} />
           </p>
           <p data-testid="join-steps" className="mt-3 max-w-md text-base leading-6 text-ink">
-            Only one person taps the button and becomes the host. Everyone else scans the QR code and texts{" "}
+            Only one person taps the button and becomes the host. Everyone else uses the link or code the host shares and texts{" "}
             <span className="whitespace-nowrap font-mono" translate="no">
               JOIN
             </span>{" "}
             with the code the host is sent, like{" "}
             <span className="whitespace-nowrap font-mono" translate="no">
-              JOIN ABCD
+              JOIN ABC234
             </span>
+            . Works on iPhone and Android.
+          </p>
+          <p
+            data-testid="opt-in-disclosure"
+            className="mt-4 max-w-md border-t border-line pt-3 text-sm leading-6 text-grey"
+          >
+            Santa Protocol is a text-message Secret Santa organiser. Tapping the button opens your messaging app; by
+            sending JOIN you agree to receive game messages for that Secret Santa (a handful per game). Message and
+            data rates may apply. Reply STOP to opt out at any time, HELP for help. Read our{" "}
+            <Link href="/privacy" className="landing-link underline decoration-line underline-offset-4">
+              privacy notice
+            </Link>{" "}
+            and{" "}
+            <Link href="/terms" className="landing-link underline decoration-line underline-offset-4">
+              terms
+            </Link>
             .
           </p>
         </div>
@@ -56,8 +75,8 @@ function MaskedLine({ value }: { value: string }) {
   return <span className="whitespace-nowrap font-mono text-ink">{value}</span>;
 }
 
-function JoinDetail({ maskedNumber }: { maskedNumber: string | null }) {
-  if (!maskedNumber) {
+function JoinDetail({ maskedNumber, joinNumber }: { maskedNumber: string | null; joinNumber: string | null }) {
+  if (!maskedNumber || !joinNumber) {
     return <>The Santa line is not published on this deploy.</>;
   }
   return (
@@ -66,7 +85,11 @@ function JoinDetail({ maskedNumber }: { maskedNumber: string | null }) {
       <span className="whitespace-nowrap font-mono text-ink" translate="no">
         JOIN
       </span>
-      .
+      . If the button doesn&apos;t open your messages, copy{" "}
+      <span className="whitespace-nowrap font-mono text-ink" translate="no">
+        {joinNumber}
+      </span>{" "}
+      and text JOIN to it yourself.
     </>
   );
 }

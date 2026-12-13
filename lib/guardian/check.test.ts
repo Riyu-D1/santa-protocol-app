@@ -242,6 +242,14 @@ describe('Guardian G2 receiver-specific DM names', () => {
     expect(verdict.verdict).toBe('rewrite');
     expect(verdict.ruleId).toBe('G2');
   });
+
+  test('allows a complete player roster because it does not identify a pair', () => {
+    const verdict = checkOutbound(
+      dmInput('alex', 'Players (4): Alex, May, Jo, Sam'),
+      makeContext(),
+    );
+    expect(verdict.verdict).toBe('allow');
+  });
 });
 
 describe('Guardian G3 recipient giver protection', () => {
@@ -279,16 +287,14 @@ describe('Guardian G3 recipient giver protection', () => {
 });
 
 describe('Guardian G6 reveal messages', () => {
-  test('blocks a non-Santa agent explicitly revealing a receiver before reveal', () => {
+  test('allows exact assignment wording in the correct direct message', () => {
     const verdict = checkOutbound(dmInput('alex', 'Your person is Maya.'), makeContext());
-    expect(verdict.verdict).toBe('block');
-    expect(verdict.ruleId).toBe('G6');
+    expect(verdict.verdict).toBe('allow');
   });
 
-  test('blocks non-Santa inverse reveal wording before reveal', () => {
+  test('allows inverse wording for the correct assignment direct message', () => {
     const verdict = checkOutbound(dmInput('alex', "You are Maya's Santa."), makeContext());
-    expect(verdict.verdict).toBe('block');
-    expect(verdict.ruleId).toBe('G6');
+    expect(verdict.verdict).toBe('allow');
   });
 
   test('allows Santa to reveal the recipient’s own receiver', () => {

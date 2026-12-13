@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
-export const alt = "Santa Protocol. Secret Santa run by AI elves over iMessage.";
+export const alt = "Santa Protocol. Secret Santa run entirely over text messages.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 

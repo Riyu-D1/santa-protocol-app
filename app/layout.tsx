@@ -43,7 +43,7 @@ function metadataBase(): URL | undefined {
   }
 }
 
-const description = "Secret Santa run entirely by AI elves over iMessage. No app, no sign-up: just text JOIN.";
+const description = "Secret Santa run entirely over text messages. No app, no sign-up: just text JOIN. Works on iPhone and Android.";
 
 export const metadata: Metadata = {
   metadataBase: metadataBase(),
@@ -66,6 +66,8 @@ export const metadata: Metadata = {
     description
   }
 };
+
+export const dynamic = "force-dynamic";
 
 export const viewport: Viewport = {
   themeColor: "#ffffff",

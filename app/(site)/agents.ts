@@ -2,17 +2,17 @@ export const steps = [
   {
     numeral: "01",
     title: "Text JOIN",
-    body: "Send JOIN to the Santa line. That opens the round."
+    body: "One person texts JOIN to the Santa line and gets a game code. Everyone else joins by texting JOIN plus the code."
   },
   {
     numeral: "02",
     title: "Answer a few questions",
-    body: "The Interviewer asks what you want. The answers stay in your private messages."
+    body: "Everyone shares a wishlist in private. The host picks the budget and the date by text."
   },
   {
     numeral: "03",
     title: "Santa handles the rest",
-    body: "The draw, the ideas and the reveal. The group never sees the pairs."
+    body: "Names are drawn privately, gift ideas fit the budget, reminders nudge kindly. The group never sees the pairs."
   }
 ] as const;
 
@@ -23,7 +23,7 @@ export const steps = [
 export const elves = [
   {
     name: "Santa",
-    job: "Reveals the pairs when the round is ready.",
+    job: "Keeps the round moving and the group chat friendly.",
     image: "/agents/santa.jpg",
     accent: "#c8102e"
   },
@@ -44,11 +44,5 @@ export const elves = [
     job: "Draws the names. Nobody sees the pairs.",
     image: "/agents/matchmaker.jpg",
     accent: "#6a3d9a"
-  },
-  {
-    name: "Treasurer",
-    job: "Collects each share. One reminder at most.",
-    image: "/agents/treasurer.jpg",
-    accent: "#a6843c"
   }
 ] as const;

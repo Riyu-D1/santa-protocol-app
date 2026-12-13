@@ -20,6 +20,7 @@ import type {
 
 const REVEALED_STATES = new Set(['REVEALED', 'CLOSED']);
 const PRE_DRAW_STATES = new Set(['DRAFT', 'OPEN', 'POLLING', 'LOCKED']);
+const TERMINAL_UNREVEALED_STATES = new Set(['CANCELLED', 'EXPIRED']);
 const ASSIGNMENT_REQUIRED_STATES = new Set([
   'DRAWN',
   'INTERVIEWING',
@@ -27,6 +28,7 @@ const ASSIGNMENT_REQUIRED_STATES = new Set([
   'READY',
   'REVEALED',
   'CLOSED',
+  'FINISHED',
 ]);
 
 function block(ruleId: GuardianRuleId, reason: string): GuardianVerdict {
@@ -150,7 +152,12 @@ function validateInputAndContext(
   }
 
   const state = stateOf(context);
-  if (state && !PRE_DRAW_STATES.has(state) && !ASSIGNMENT_REQUIRED_STATES.has(state)) {
+  if (
+    state &&
+    !PRE_DRAW_STATES.has(state) &&
+    !ASSIGNMENT_REQUIRED_STATES.has(state) &&
+    !TERMINAL_UNREVEALED_STATES.has(state)
+  ) {
     return 'game state is malformed';
   }
 
@@ -254,6 +261,17 @@ function containsRevealLanguage(
   mentions: readonly PersonMention[],
 ): boolean {
   return revealPatternPresent(normalised.text) || directDrawNearPerson(normalised.text, mentions);
+}
+
+function isOwnReceiverReveal(
+  mentions: readonly PersonMention[],
+  recipientId: string,
+  assignments: readonly GuardianAssignment[],
+): boolean {
+  const ownReceiver = assignmentIndexes(assignments).receiverFor.get(recipientId);
+  if (!ownReceiver) return false;
+  return mentions.some((mention) => mention.personId === ownReceiver) &&
+    mentions.every((mention) => mention.personId === recipientId || mention.personId === ownReceiver);
 }
 
 function agentIsSanta(agent: string): boolean {
@@ -390,7 +408,9 @@ function dmVerdict(
   const recipientId = input.recipientPlayerIds[0];
   const { giverFor } = assignmentIndexes(context.assignments);
 
-  if (context.assignments.length > 0) {
+  const mentionedIds = new Set(mentions.map((mention) => mention.personId));
+  const completePlayerRoster = players.length > 1 && players.every((player) => mentionedIds.has(player.playerId));
+  if (context.assignments.length > 0 && !completePlayerRoster) {
     const { giverMentions, otherMentions } = forbiddenDmMentions(
       mentions,
       recipientId,
@@ -432,8 +452,13 @@ function dmVerdict(
     );
   }
 
-  if (!isRevealed(context) && !agentIsSanta(input.agent) && containsRevealLanguage(normalised, mentions)) {
-    return block('G6', 'Only the Santa agent may send reveal wording before the reveal.');
+  if (
+    !isRevealed(context) &&
+    !agentIsSanta(input.agent) &&
+    containsRevealLanguage(normalised, mentions) &&
+    !isOwnReceiverReveal(mentions, recipientId, context.assignments)
+  ) {
+    return block('G6', 'Only an exact assignment DM may contain reveal wording before the reveal.');
   }
 
   return allow();
@@ -469,7 +494,12 @@ function evaluateOutbound(
     if (unauthorisedWish) {
       return block('G5', 'Rewritten text still contains private wish details.');
     }
-    if (!isRevealed(context) && !agentIsSanta(input.agent) && containsRevealLanguage(peopleScan.normalised, peopleScan.mentions)) {
+    if (
+      !isRevealed(context) &&
+      !agentIsSanta(input.agent) &&
+      containsRevealLanguage(peopleScan.normalised, peopleScan.mentions) &&
+      !isOwnReceiverReveal(peopleScan.mentions, recipientId, context.assignments)
+    ) {
       return block('G6', 'Rewritten text still contains reveal wording.');
     }
     return allow();

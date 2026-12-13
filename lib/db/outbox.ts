@@ -50,11 +50,38 @@ async function markSent(id: string, client?: DatabaseClient): Promise<OutboxMess
   return base.update(id, { status: "sent" }, client);
 }
 
-async function markFailed(id: string, client?: DatabaseClient): Promise<OutboxMessage | null> {
+const MAX_OUTBOX_ATTEMPTS = 8;
+
+/** Exponential backoff for outbound retries: 30s, 1m, 2m ... capped at 15 minutes. */
+export function outboxBackoffMs(attempts: number): number {
+  return Math.min(30_000 * 2 ** Math.max(0, attempts - 1), 15 * 60_000);
+}
+
+/**
+ * Records a send failure. The message goes back to `queued` with an
+ * exponentially-backed-off not_before until it exhausts MAX_OUTBOX_ATTEMPTS,
+ * when it becomes `dead` and needs a human. Permanent provider rejections
+ * (4xx other than 429) dead-letter immediately because retrying cannot help.
+ */
+async function markFailed(
+  id: string,
+  client?: DatabaseClient,
+  options: { permanent?: boolean; now?: Date } = {}
+): Promise<OutboxMessage | null> {
   const db = client ?? getDatabaseClient();
   const current = await base.getById(id, db);
   if (!current) return null;
-  return base.update(id, { status: "failed", attempts: current.attempts + 1 }, db);
+  const attempts = current.attempts + 1;
+  if (options.permanent || attempts >= MAX_OUTBOX_ATTEMPTS) {
+    console.error(`outbox.dead id=${id} attempts=${attempts} permanent=${options.permanent === true} alert=dead_letter`);
+    return base.update(id, { status: "dead", attempts }, db);
+  }
+  const retryAt = new Date((options.now ?? new Date()).getTime() + outboxBackoffMs(attempts)).toISOString();
+  return base.update(id, { status: "queued", attempts, not_before: retryAt }, db);
+}
+
+async function countByStatus(status: OutboxMessage["status"], client?: DatabaseClient): Promise<number> {
+  return (client ?? getDatabaseClient()).count("outbox", [{ column: "status", operator: "eq", value: status }]);
 }
 
 export const outbox = {
@@ -62,5 +89,6 @@ export const outbox = {
   enqueue,
   listDue,
   markSent,
-  markFailed
+  markFailed,
+  countByStatus
 };

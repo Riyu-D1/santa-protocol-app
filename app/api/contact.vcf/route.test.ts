@@ -29,7 +29,7 @@ describe("GET /api/contact.vcf", () => {
     expect(body).toContain("N:;Santa;;;\r\n");
     expect(body).toContain("FN:Santa\r\n");
     expect(body).toContain("ORG:Santa Protocol\r\n");
-    expect(body).toContain(`TEL;TYPE=CELL,VOICE:${lineNumber}\r\n`);
+    expect(body).toContain("TEL;TYPE=CELL,VOICE:+447700900999\r\n");
     expect(body).toContain("URL:https://santa.example/\r\n");
     expect(body.endsWith("END:VCARD\r\n")).toBe(true);
     expect(body.replaceAll("\r\n", "")).not.toMatch(/[\r\n]/);
@@ -40,6 +40,7 @@ describe("GET /api/contact.vcf", () => {
   });
 
   it("serialises URL as a URI value rather than escaped text", async () => {
+    vi.stubEnv("MESSAGING_PROVIDER", "linq");
     vi.stubEnv("LINQ_FROM_NUMBER", lineNumber);
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://santa.example/a,b;c?x=1,2;3");
 
@@ -51,6 +52,7 @@ describe("GET /api/contact.vcf", () => {
   });
 
   it("uses the public join number as a fallback and never leaks secret values", async () => {
+    vi.stubEnv("MESSAGING_PROVIDER", "linq");
     vi.stubEnv("LINQ_FROM_NUMBER", "not-a-phone");
     vi.stubEnv("NEXT_PUBLIC_JOIN_NUMBER", "+447700900999");
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://santa.example");
@@ -68,6 +70,7 @@ describe("GET /api/contact.vcf", () => {
   it("returns 503 rather than inventing a phone number", async () => {
     vi.stubEnv("LINQ_FROM_NUMBER", "");
     vi.stubEnv("NEXT_PUBLIC_JOIN_NUMBER", "");
+    vi.stubEnv("MESSAGING_PROVIDER", "linq");
     const response = await GET();
     expect(response.status).toBe(503);
     await expect(response.json()).resolves.toEqual({ error: "santa_line_not_configured" });

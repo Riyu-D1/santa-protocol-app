@@ -18,11 +18,13 @@ describe("GET /api/dashboard/state", () => {
     expect(JSON.stringify(body)).not.toContain("+447700900111");
   });
 
-  it("includes pairs only on the reveal fixture", async () => {
+  it("keeps pairs hidden even on the finished public fixture", async () => {
     const response = await GET(new Request("http://localhost/api/dashboard/state?game=MOCK&moment=reveal"));
     const body = await response.json();
-    expect(body.revealed).toBe(true);
-    expect(body.pairs).toHaveLength(3);
+    expect(body.mock).toBe(true);
+    expect(body.revealed).toBe(false);
+    expect(body.pairs).toBeNull();
+    expect(JSON.stringify(body)).not.toContain("gives to");
   });
 
   it("does not invent a missing game when the database is down", async () => {

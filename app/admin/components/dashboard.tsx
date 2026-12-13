@@ -1,3 +1,4 @@
+import { LegalLinks } from "@/components/legal-links";
 import styles from "../admin.module.css";
 import type { AdminFlash } from "../flash";
 import type { AdminSnapshot } from "../stats";
@@ -5,14 +6,18 @@ import { DemoControls } from "./demo-controls";
 import { OutsideUsers } from "./outside-users";
 import { Referrals } from "./referrals";
 import { AgentRoster } from "./roster";
+import { OperatorPanel } from "./operator";
+import type { OperatorSnapshot } from "../stats";
 
 export function AdminDashboard({
   demoMode,
   snapshot,
+  operator,
   flash
 }: {
   demoMode: boolean;
   snapshot: AdminSnapshot | null;
+  operator: OperatorSnapshot | null;
   flash: AdminFlash | null;
 }) {
   return (
@@ -33,13 +38,14 @@ export function AdminDashboard({
         </div>
       </header>
       <p className={styles.lede}>
-        Start a demo round, step it forward, and keep tester accounts off the outside-user count. Counts are read from the
+        Start a labelled demo round and keep tester accounts off the outside-user count. Counts are read from the
         database.
       </p>
       <div className={styles.columns}>
         <AgentRoster />
         <DemoControls demoMode={demoMode} games={snapshot ? snapshot.demoGames : null} flash={flash} />
         <div className={styles.side}>
+          <OperatorPanel snapshot={operator} />
           <OutsideUsers
             count={snapshot ? snapshot.outsideCount : null}
             countedOn={snapshot ? snapshot.countedOn : null}
@@ -52,6 +58,7 @@ export function AdminDashboard({
           />
         </div>
       </div>
+      <LegalLinks className="mt-8" />
     </main>
   );
 }

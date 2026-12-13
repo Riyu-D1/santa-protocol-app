@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { randomGameCode } from "../game/codes";
 import {
   gameSchema,
   type Game,
@@ -12,7 +13,7 @@ import { createTableHelper } from "./table-helper";
 
 const base = createTableHelper<Game, GameInsert, GameUpdate>("games", gameSchema);
 
-const GAME_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+
 const DEFAULT_UNIQUE_GAME_ATTEMPTS = 8;
 
 export type UniqueGameInsert = Omit<GameInsert, "code" | "ref_code">;
@@ -23,10 +24,8 @@ export interface CreateUniqueGameOptions {
   attempts?: number;
 }
 
-export function randomGameCode(): string {
-  const bytes = randomBytes(4);
-  return Array.from(bytes, (byte) => GAME_CODE_ALPHABET[byte % GAME_CODE_ALPHABET.length]).join("");
-}
+export { randomGameCode };
+
 
 export function randomGameRefCode(): string {
   return randomBytes(18).toString("base64url");

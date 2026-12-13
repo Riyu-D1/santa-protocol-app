@@ -1,11 +1,9 @@
-import { NextResponse } from "next/server";
-import { handleLinqWebhook } from "@/lib/linq/webhook";
+import { handleWebhookRequest } from "@/lib/messaging/route";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function POST(request: Request) {
-  const rawBody = await request.text();
-  const result = await handleLinqWebhook(rawBody, request.headers, { processInline: true });
-  return NextResponse.json(result.body, { status: result.status });
+  return handleWebhookRequest("linq", request);
 }

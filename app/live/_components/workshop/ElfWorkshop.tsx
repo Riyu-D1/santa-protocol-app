@@ -223,7 +223,6 @@ export function ElfWorkshop({
         phase={snapshot.phase}
         leaksBlocked={view.leaksBlocked}
         played={played}
-        replies={view.feed.map((item) => ({ id: item.id, at: item.at }))}
       />
 
       <p className={styles.srOnly} aria-live="polite" data-testid="workshop-caption">

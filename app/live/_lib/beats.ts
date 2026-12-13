@@ -85,7 +85,7 @@ export const TIMELINE_BEAT_MS = 900;
 /** Fixed system line for the reveal beat. Count-free and name-free, so it is always public. */
 export const REVEAL_SUMMARY = "The draw is revealed.";
 
-const LOBBY_STATES: ReadonlySet<GameState> = new Set<GameState>(["DRAFT", "OPEN"]);
+const LOBBY_STATES: ReadonlySet<GameState> = new Set<GameState>(["OPEN"]);
 
 export function isLobbyState(state: GameState): boolean {
   return LOBBY_STATES.has(state);
@@ -149,16 +149,10 @@ const PHASE_BY_KIND: Record<BeatKind, ScenePhase> = {
 };
 
 const PHASE_BY_STATE: Record<GameState, ScenePhase> = {
-  DRAFT: "Lobby",
   OPEN: "Lobby",
-  POLLING: "Budget",
-  LOCKED: "Budget",
   DRAWN: "Draw",
-  INTERVIEWING: "Wishlists",
-  COLLECTING: "Payments",
-  READY: "Payments",
-  REVEALED: "Revealed",
-  CLOSED: "Closed"
+  FINISHED: "Closed",
+  CANCELLED: "Closed"
 };
 
 /**
@@ -229,10 +223,11 @@ export function sceneSnapshot(view: PublicLiveView, played: SceneBeat[]): SceneS
 
   const last = played.at(-1);
   let phase: ScenePhase;
-  if (revealed) phase = view.game.state === "CLOSED" ? "Closed" : "Revealed";
+  if (revealed) phase = "Revealed";
+  else if (view.game.state === "FINISHED" || view.game.state === "CANCELLED") phase = "Closed";
   else if (last) phase = PHASE_BY_KIND[last.kind];
   else if (all.length > 0) phase = "Lobby";
-  else phase = PHASE_BY_STATE[view.game.state];
+  else phase = PHASE_BY_STATE[view.game.state] ?? "Lobby";
 
   return { players, groupCreated, wishCount, searchCount, drawCount, payments, poll, revealed, pairs, phase };
 }
