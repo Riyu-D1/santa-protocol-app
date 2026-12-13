@@ -461,6 +461,20 @@ describe("fast-ack webhooks and job runner", () => {
 
 
 
+  it("dedupes provider redelivery of the same message under a new event id", async () => {
+    const store = new MemoryMessagingStore();
+    const provider = createFakeAdapter();
+    const firstBody = JSON.stringify({ event_id: "first-event", message_id: "same-message", sender: "+15550000001", text: "JOIN" });
+    const retryBody = JSON.stringify({ event_id: "retry-event", message_id: "same-message", sender: "+15550000001", text: "JOIN" });
+
+    const first = await handleProviderWebhook(provider, store, { rawBody: firstBody, headers: new Headers() });
+    const retry = await handleProviderWebhook(provider, store, { rawBody: retryBody, headers: new Headers() });
+
+    expect(first.acceptedEvents).toBe(1);
+    expect(retry.acceptedEvents).toBe(0);
+    expect(store.inboundJobs.size).toBe(1);
+  });
+
   it("rebuilds a missing inbound job when a duplicate webhook claim crashed mid-intake", async () => {
     const store = new MemoryMessagingStore();
     const provider = createFakeAdapter();

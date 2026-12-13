@@ -164,7 +164,7 @@ export function inboundJobForEvent(event: InboundEvent, index = 0, now = new Dat
     status: "queued",
     attempts: 0,
     runAt: now.toISOString(),
-    dedupeKey: `${event.provider}:${event.providerEventId}:${event.providerMessageId ?? index}`,
+    dedupeKey: `${event.provider}:${event.providerMessageId ?? `${event.providerEventId}:${index}`}`,
     createdAt: now.toISOString(),
     updatedAt: now.toISOString()
   };
