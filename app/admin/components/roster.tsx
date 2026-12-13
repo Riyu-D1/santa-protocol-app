@@ -5,7 +5,6 @@ const AGENTS = [
   { name: "Matchmaker", line: "Draws the names and keeps the pairs quiet.", signal: false },
   { name: "Interviewer", line: "Asks what would make them smile.", signal: false },
   { name: "Gift Scout", line: "Finds ideas inside the budget.", signal: false },
-  { name: "Treasurer", line: "Tracks budget signals for the workshop.", signal: false },
   { name: "Guardian", line: "Blocks leaks before they leave the building.", signal: true },
   { name: "Santa", line: "Marks the exchange finished when the host closes it.", signal: false }
 ] as const;
