@@ -242,6 +242,14 @@ describe('Guardian G2 receiver-specific DM names', () => {
     expect(verdict.verdict).toBe('rewrite');
     expect(verdict.ruleId).toBe('G2');
   });
+
+  test('allows a complete player roster because it does not identify a pair', () => {
+    const verdict = checkOutbound(
+      dmInput('alex', 'Players (4): Alex, May, Jo, Sam'),
+      makeContext(),
+    );
+    expect(verdict.verdict).toBe('allow');
+  });
 });
 
 describe('Guardian G3 recipient giver protection', () => {
