@@ -1,5 +1,6 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { redactText } from "../security/redaction";
+import { handleHash } from "../trust/handles";
 import type { AgentName } from "../types";
 import type { MessengerGuardian } from "./guardian";
 import type { MessagingStore, OutboxJob } from "./store";
@@ -197,7 +198,7 @@ function looksLikeRecipientHandle(value: string): boolean {
 }
 
 function recipientKey(handle: string): string {
-  return createHash("sha256").update(normaliseHandle(handle)).digest("hex").slice(0, 24);
+  return handleHash(normaliseHandle(handle)).slice(0, 24);
 }
 
 function errorText(error: unknown): string {
