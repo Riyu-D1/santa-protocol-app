@@ -185,6 +185,10 @@ function potPaymentsEnabled(): boolean {
   return process.env.FEATURE_POT_PAYMENTS === "true";
 }
 
+function budgetVotesEnabled(): boolean {
+  return process.env.FEATURE_BUDGET_VOTE === "true";
+}
+
 function clipReason(text: string): string {
   const clean = text.replace(/\s+/g, " ").trim();
   if (clean.length <= 120) return clean;
@@ -254,7 +258,7 @@ export function toPublicView(records: LiveRecords): PublicLiveView {
       budgetMinor: records.game.budget_minor
     },
     players,
-    polls: records.polls.map((poll) => ({
+    polls: budgetVotesEnabled() ? records.polls.map((poll) => ({
       id: poll.id,
       purpose: poll.purpose,
       options: poll.options_json.map((option) => ({
@@ -264,7 +268,7 @@ export function toPublicView(records: LiveRecords): PublicLiveView {
       })),
       closesAt: poll.closes_at,
       resultOptionId: poll.result_option_id
-    })),
+    })) : [],
     feed,
     blocks,
     leaksBlocked: blocks.length,

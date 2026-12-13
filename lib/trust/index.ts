@@ -7,9 +7,8 @@ export {
   last4,
   phoneKeyIsDefault
 } from "./phone-crypto";
-export { isSuppressed, filterSuppressed, addSuppression, removeSuppression } from "./suppression";
 export { moderateText, checkRateLimit, type ModerationResult, type RateLimitResult } from "./moderation";
-export { erasePersonalDataByPhone, purgeExpiredPersonalData, type EraseResult, type PurgeResult } from "./delete";
+export { erasePersonalDataByPhone, type EraseResult } from "./delete";
 export {
   disclosureLine,
   helpTextFor,
@@ -19,7 +18,6 @@ export {
   rateLimitedText,
   withFirstMessageDisclosure
 } from "./copy";
-export { handleTrustKeyword, type TrustHandlerDependencies } from "./inbound";
 
 export {
   normaliseHandle,

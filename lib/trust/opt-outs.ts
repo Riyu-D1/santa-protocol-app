@@ -33,10 +33,11 @@ async function readRow(handle: string, db?: DatabaseClient): Promise<OptOutRow |
  * handles — so a STOPped number stays blocked even after all their other rows
  * are deleted. `lifted_at` is set when the number texts START.
  *
- * INTEGRATION REQUIREMENT (docs/PRIVACY-INTEGRATION.md): the messaging outbox
- * must call `isOptedOut` (or `filterOptedOut`) before EVERY send — at queue
- * time and again at delivery time. Read failures fail open with a log so a
- * database fault never wedges the game loop; correctness is test-covered.
+ * The production messaging outbox checks suppression again immediately before
+ * every direct delivery through the MessagingStore port; these helpers remain
+ * the typed fallback/admin path. Read failures fail open with a log so a
+ * database fault never wedges the game loop; the durable outbox path is
+ * test-covered separately.
  */
 export async function isOptedOut(handle: string, db?: DatabaseClient): Promise<boolean> {
   const row = await readRow(handle, db);

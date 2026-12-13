@@ -1,7 +1,5 @@
 import { createHash } from "node:crypto";
 
-const e164Pattern = /\+?[1-9]\d{6,14}/g;
-
 export function maskHandle(handle: string): string {
   const trimmed = handle.trim();
   if (trimmed.length <= 4) return "••••";
@@ -9,9 +7,11 @@ export function maskHandle(handle: string): string {
 }
 
 export function redactText(text: string): string {
-  const withoutPhones = text.replace(e164Pattern, (match) => maskHandle(match)).replace(/\s+/g, " ").trim();
-  if (withoutPhones.length <= 12) return `•••• (${withoutPhones.length} chars)`;
-  return `${withoutPhones.slice(0, 6)}…•••…${withoutPhones.slice(-4)}`.slice(0, 160);
+  // Operational records need shape/length for debugging, not content fragments.
+  // Even a few leading/trailing characters can be the sensitive part of a wish
+  // or photo description, so redaction is content-free by design.
+  const length = text.replace(/\s+/g, " ").trim().length;
+  return `[redacted ${length} chars]`;
 }
 
 export function hashText(text: string): string {

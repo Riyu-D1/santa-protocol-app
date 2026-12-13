@@ -141,12 +141,14 @@ const MOCK_STEPS: { id: string; at: string; kind: WorkshopKind; count: number | 
   { id: "00000000-0000-4000-8000-000000000088", at: "2026-12-12T10:02:00.000Z", kind: "wishlist", count: 2 },
   { id: "00000000-0000-4000-8000-000000000089", at: "2026-12-12T10:03:00.000Z", kind: "search", count: 3 },
   { id: "00000000-0000-4000-8000-00000000008a", at: "2026-12-12T10:03:30.000Z", kind: "draw", count: 3 },
-  { id: "00000000-0000-4000-8000-00000000008b", at: "2026-12-12T10:04:00.000Z", kind: "budget", count: null },
-  { id: "00000000-0000-4000-8000-00000000008c", at: "2026-12-12T10:04:30.000Z", kind: "payment", count: 1 }
+  { id: "00000000-0000-4000-8000-00000000008b", at: "2026-12-12T10:04:00.000Z", kind: "budget", count: null }
 ];
 
 export function mockWorkshopEvents(): WorkshopEvent[] {
-  return MOCK_STEPS.map((step) => ({
+  const steps = process.env.FEATURE_POT_PAYMENTS === "true"
+    ? [...MOCK_STEPS, { id: "00000000-0000-4000-8000-00000000008c", at: "2026-12-12T10:04:30.000Z", kind: "payment" as const, count: 1 }]
+    : MOCK_STEPS;
+  return steps.map((step) => ({
     id: step.id,
     at: step.at,
     agent: stationForKind(step.kind),

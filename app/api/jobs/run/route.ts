@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { createConductorJobIntegration } from "@/lib/agents/conductor/messaging-runtime";
 import { runMessagingJobs } from "@/lib/messaging/jobs";
 import { getMessagingRuntime } from "@/lib/messaging/runtime";
-import { purgeExpiredPersonalData, runRetentionSweep } from "@/lib/trust";
+import { runRetentionSweep } from "@/lib/trust";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,26 +48,23 @@ async function run(request: Request) {
   const runtime = getMessagingRuntime();
   const started = Date.now();
   const retentionSchedule = await settled(() => ensureDailyRetentionTask(runtime.store));
-  const [messaging, purge] = await Promise.all([
-    settled(() => {
-      const integration = createConductorJobIntegration(runtime.provider, runtime.store, {
-        "retention.sweep": async () => {
-          await runRetentionSweep();
-        }
-      });
-      return runMessagingJobs({
-        store: runtime.store,
-        provider: runtime.provider,
-        batchSize: 25,
-        deadlineMs: 45_000,
-        processInbound: integration.processInbound,
-        handleScheduledTask: integration.handleScheduledTask
-      });
-    }),
-    settled(() => purgeExpiredPersonalData())
-  ]);
+  const messaging = await settled(() => {
+    const integration = createConductorJobIntegration(runtime.provider, runtime.store, {
+      "retention.sweep": async () => {
+        await runRetentionSweep();
+      }
+    });
+    return runMessagingJobs({
+      store: runtime.store,
+      provider: runtime.provider,
+      batchSize: 25,
+      deadlineMs: 45_000,
+      processInbound: integration.processInbound,
+      handleScheduledTask: integration.handleScheduledTask
+    });
+  });
 
-  const parts = { retentionSchedule, messaging, purge };
+  const parts = { retentionSchedule, messaging };
   const errors = Object.fromEntries(Object.entries(parts).flatMap(([key, value]) => value.error ? [[key, value.error]] : []));
   return NextResponse.json({
     ok: Object.keys(errors).length === 0,

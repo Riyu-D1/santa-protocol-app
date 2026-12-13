@@ -30,8 +30,7 @@ describe("workshop SSE playback", () => {
       "wishlist",
       "search",
       "draw",
-      "budget",
-      "payment"
+      "budget"
     ]);
     const packed = JSON.stringify(played);
     expect(packed).not.toContain("gives to");

@@ -1,7 +1,7 @@
-export const disclosureLine = "Santa Protocol: festive group organising by text. Msg frequency varies. Reply STOP to opt out, HELP for help.";
+export const disclosureLine = "Santa Protocol game texts; msg frequency varies, msg&data rates may apply; reply STOP to opt out or HELP for help.";
 
 export function contactEmail(): string {
-  return process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || "[OPERATOR_CONTACT_EMAIL]";
+  return process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || "the service operator";
 }
 
 /** Spec 2.7: programme name, msg&data rates, STOP instruction, contact email. */

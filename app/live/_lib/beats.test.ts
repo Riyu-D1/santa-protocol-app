@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 // Scene-mechanics tests exercise the payment rendering, so the experimental
 // pot-payments flag (off by default in the product) is enabled here.
 process.env.FEATURE_POT_PAYMENTS = "true";
+process.env.FEATURE_BUDGET_VOTE = "true";
 import { isPublicWorkshopSummary } from "@/lib/workshop/summary";
 import {
   countFromSummary,
