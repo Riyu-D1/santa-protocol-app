@@ -90,8 +90,9 @@ export function createAiIntentPort(options: AiIntentPortOptions = {}): AiIntentP
   const env = options.env ?? process.env;
   const apiKey = env.AI_API_KEY;
   const model = env.AI_MODEL;
-  if (!apiKey || !model) return null;
-  const baseUrl = (env.AI_BASE_URL ?? "https://api.openai.com/v1").replace(/\/$/, "");
+  const configuredBaseUrl = env.AI_BASE_URL;
+  if (!apiKey || !model || !configuredBaseUrl) return null;
+  const baseUrl = configuredBaseUrl.replace(/\/$/, "");
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? 3_000;
 

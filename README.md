@@ -9,7 +9,7 @@ One person texts **JOIN** to the Santa number and becomes the host. The host sha
 - Next.js App Router, React and strict TypeScript
 - Supabase Postgres for domain state, durable inbox/outbox jobs and scheduled tasks
 - Vendor-neutral messaging in `lib/messaging` (`linq`, `twilio`, `fake`, `console`)
-- Optional OpenAI-compatible AI in `lib/ai`; the deterministic game loop does not require AI
+- Optional OpenAI-compatible AI in the conversation engine; the deterministic game loop does not require AI
 - Vitest, fast-check and Playwright
 
 ## Quick start

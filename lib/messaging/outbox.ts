@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { redactText } from "../linq/privacy";
+import { redactText } from "../security/redaction";
 import type { AgentName } from "../types";
 import type { MessengerGuardian } from "./guardian";
 import type { MessagingStore, OutboxJob } from "./store";

@@ -1,58 +1,16 @@
-import { createFakeMessagingProvider, type FakeMessagingProvider } from "./fake";
-import { createLinqMessagingProvider } from "./linq";
-import { messagingProviderName, type MessagingProvider, type MessagingProviderName } from "./provider";
-import { createTwilioMessagingProvider } from "./twilio";
-
-export * from "./provider";
-export { createFakeMessagingProvider } from "./fake";
-export type { FakeMessagingProvider } from "./fake";
-export { createLinqMessagingProvider } from "./linq";
-export { createTwilioMessagingProvider, verifyTwilioWebhookSignature } from "./twilio";
-
-export function createMessagingProvider(name?: MessagingProviderName): MessagingProvider {
-  const selected = name ?? messagingProviderName();
-  if (selected === "twilio") return createTwilioMessagingProvider();
-  if (selected === "fake") return createFakeMessagingProvider();
-  return createLinqMessagingProvider();
-}
-
-let cachedProvider: MessagingProvider | undefined;
-let cachedProviderName: MessagingProviderName | undefined;
-
-export function getMessagingProvider(): MessagingProvider {
-  const selected = messagingProviderName();
-  if (!cachedProvider || cachedProviderName !== selected) {
-    cachedProvider = createMessagingProvider(selected);
-    cachedProviderName = selected;
-  }
-  return cachedProvider;
-}
-
-export function resetMessagingProviderForTest(): void {
-  cachedProvider = undefined;
-  cachedProviderName = undefined;
-}
-
-export function getFakeMessagingProvider(): FakeMessagingProvider {
-  const provider = getMessagingProvider();
-  if (provider.name !== "fake") throw new Error("Fake messaging inbox requires MESSAGING_PROVIDER=fake");
-  return provider as FakeMessagingProvider;
-}
-
-// Final public-v1 messaging boundary. The legacy provider interface above is
-// kept temporarily because the pre-existing conductor/outbox still consume it;
-// new WS-B/WS-C code should use these exact final-spec contracts.
+// Public messaging boundary. Engine and routes consume only these
+// provider-neutral contracts; concrete adapters are constructed by registry.ts.
 export type {
-  MessagingProvider as FinalMessagingProvider,
-  MessagingCapabilities as FinalMessagingCapabilities,
-  MessagingProviderName as FinalMessagingProviderName,
+  MessagingProvider,
+  MessagingCapabilities,
+  MessagingProviderName,
   InboundEvent,
   InboundMedia,
   CreateGroupInput,
   CreateGroupResult,
   CreatePollInput,
   CreatePollResult,
-  MessagingSendResult as FinalMessagingSendResult
+  MessagingSendResult
 } from "./types";
 export { normaliseHandle, maskHandle, MessagingWebhookError } from "./types";
 export {

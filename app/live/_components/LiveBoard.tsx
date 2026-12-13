@@ -40,7 +40,7 @@ export function LiveBoard({
   const freshBlock = latestBlock !== null && latestBlock.id !== initial.blocks[0]?.id;
   const showBlock =
     latestBlock !== null && (moment === "block" || freshBlock) && dismissedBlock !== latestBlock.id;
-  const live = view.game.state !== "CLOSED";
+  const live = view.game.state === "OPEN" || view.game.state === "DRAWN";
 
   return (
     <div className={styles.page}>

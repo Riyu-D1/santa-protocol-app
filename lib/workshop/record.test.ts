@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MockMemoryDatabaseClient } from "../linq/testing/memory-db";
+import { MockMemoryDatabaseClient } from "../db/testing-memory";
 import { agentEvents } from "../db/agent-events";
 import { recordWorkshopEvent } from "./record";
 

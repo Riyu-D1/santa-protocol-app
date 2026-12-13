@@ -23,8 +23,7 @@ function serverEnv(): Record<string, string> {
     "NEXT_PUBLIC_APP_URL",
     "LINQ_API_KEY",
     "LINQ_WEBHOOK_SECRET",
-    "NEBIUS_API_KEY",
-    "OPENAI_API_KEY",
+    "AI_API_KEY",
     "ADMIN_TOKEN",
     "CRON_SECRET"
   ]) {

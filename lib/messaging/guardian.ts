@@ -1,7 +1,7 @@
 import { assignments, games, guardianEvents, players, wishes, type DatabaseClient } from "../db";
 import { getDatabaseClient } from "../db/client";
 import { checkOutbound, type GuardianContext } from "../guardian";
-import { hashText, redactText } from "../linq/privacy";
+import { hashText, redactText } from "../security/redaction";
 import type { AgentName } from "../types";
 import { normaliseHandle } from "./types";
 

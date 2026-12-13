@@ -1,0 +1,19 @@
+{
+  "event_type": "message.received",
+  "data": {
+    "id": "linq-flow-07",
+    "chat": {
+      "id": "chat-p2",
+      "is_group": false
+    },
+    "sender_handle": {
+      "handle": "+15550000002"
+    },
+    "parts": [
+      {
+        "type": "text",
+        "value": "WISH a woolly scarf"
+      }
+    ]
+  }
+}

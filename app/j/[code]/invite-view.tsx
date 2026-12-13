@@ -46,8 +46,7 @@ function playerLabel(count: number): string {
   return count === 1 ? "player" : "players";
 }
 
-function closedJoinCopy(game: InviteGame): string {
-  if (game.state === "DRAFT") return "This game is not open yet.";
+function closedJoinCopy(): string {
   return "This game has already started, so joining is closed.";
 }
 
@@ -106,7 +105,7 @@ export function InvitePageView({
           )
         ) : (
           <p className="mt-8 rounded-full border border-line px-6 py-3 text-base font-medium text-grey" role="note">
-            {closedJoinCopy(game)}
+            {closedJoinCopy()}
           </p>
         )}
 

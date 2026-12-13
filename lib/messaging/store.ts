@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseClient, DbFilter } from "../db/client";
 import { webhookEvents } from "../db/webhook-events";
-import { redactText } from "../linq/privacy";
+import { redactText } from "../security/redaction";
 import { handleHash as trustHandleHash } from "../trust/handles";
 import { isOptedOut as trustIsOptedOut } from "../trust/opt-outs";
 import type { InboundEvent, MessagingProviderName } from "./types";

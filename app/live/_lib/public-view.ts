@@ -13,7 +13,7 @@ import type {
   PlayerState,
   Poll
 } from "@/lib/types";
-import { isMockPayment } from "@/lib/agents/treasurer/view";
+import { isMockPayment } from "@/lib/game/payments";
 import { looksLikeContact } from "./mask";
 import { mockWorkshopEvents, toWorkshopEvent, type WorkshopEvent } from "./workshop";
 
@@ -171,11 +171,8 @@ export function playerLabel(player: Player | undefined, index = 0): string {
   return firstNameOnly(player.display_name, index);
 }
 
-/** Legacy pre-migration states that mean the game is finished. */
-const FINISHED_STATES = new Set(["FINISHED", "REVEALED", "CLOSED"]);
-
 function gameFinished(state: GameState): boolean {
-  return FINISHED_STATES.has(state);
+  return state === "FINISHED";
 }
 
 function showPairsEnabled(game: Game): boolean {

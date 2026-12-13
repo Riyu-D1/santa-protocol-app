@@ -1,7 +1,7 @@
 import "server-only";
 
 import { games, players, type DatabaseClient } from "@/lib/db";
-import { normaliseGameCode } from "@/lib/linq/invite";
+import { normaliseGameCode } from "@/lib/game/invite";
 import type { GameState } from "@/lib/types/enums";
 
 export interface InviteGame {

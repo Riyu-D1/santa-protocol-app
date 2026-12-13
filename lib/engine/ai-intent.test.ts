@@ -24,7 +24,7 @@ describe("constrained AI intent fallback", () => {
       choices: [{ message: { content: "yes, start the draw" } }]
     }), { status: 200 })) as unknown as typeof fetch;
     const port = createAiIntentPort({
-      env: { AI_API_KEY: "test-key", AI_MODEL: "test-model" },
+      env: { AI_API_KEY: "test-key", AI_MODEL: "test-model", AI_BASE_URL: "https://ai.example.test/v1" },
       fetchImpl,
       timeoutMs: 20
     });

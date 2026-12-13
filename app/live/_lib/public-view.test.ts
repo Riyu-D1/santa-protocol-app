@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { mockPublicView, mockRecords } from "./mock-fixture";
 import { assertPublicSafe, emptyReferrals, toPublicView } from "./public-view";
-import { mockPaymentRequestId } from "@/lib/agents/treasurer/view";
+import { mockPaymentRequestId } from "@/lib/game/payments";
 
 const referrals = { ...emptyReferrals, source: "database" as const };
 

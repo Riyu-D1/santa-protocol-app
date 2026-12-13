@@ -37,7 +37,7 @@ export function AdminDashboard({
         </div>
       </header>
       <p className={styles.lede}>
-        Start a demo round, step it forward, and keep tester accounts off the outside-user count. Counts are read from the
+        Start a labelled demo round and keep tester accounts off the outside-user count. Counts are read from the
         database.
       </p>
       <div className={styles.columns}>

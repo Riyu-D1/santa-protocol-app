@@ -23,7 +23,7 @@ export const steps = [
 export const elves = [
   {
     name: "Santa",
-    job: "Reveals the pairs when the round is ready.",
+    job: "Keeps the round moving and the group chat friendly.",
     image: "/agents/santa.jpg",
     accent: "#c8102e"
   },
@@ -44,11 +44,5 @@ export const elves = [
     job: "Draws the names. Nobody sees the pairs.",
     image: "/agents/matchmaker.jpg",
     accent: "#6a3d9a"
-  },
-  {
-    name: "Treasurer",
-    job: "Keeps track of who has bought. One reminder at most.",
-    image: "/agents/treasurer.jpg",
-    accent: "#a6843c"
   }
 ] as const;

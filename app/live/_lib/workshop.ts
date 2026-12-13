@@ -10,7 +10,7 @@ export const WORKSHOP_AGENTS = [
   { id: "interviewer", name: "Interviewer", duty: "Wishlists", color: "#1F7A4D", avatar: "/agents/interviewer.jpg" },
   { id: "giftscout", name: "Gift Scout", duty: "Search", color: "#1F8A8A", avatar: "/agents/giftscout.jpg" },
   { id: "matchmaker", name: "Matchmaker", duty: "Draw", color: "#6E5AA6", avatar: "/agents/matchmaker.jpg" },
-  { id: "treasurer", name: "Treasurer", duty: "Budget", color: "#C4A35A", avatar: "/agents/treasurer.jpg" }
+  { id: "treasurer", name: "Treasurer", duty: "Budget setup", color: "#C4A35A", avatar: "/agents/treasurer.jpg" }
 ] as const;
 
 export type WorkshopAgentId = (typeof WORKSHOP_AGENTS)[number]["id"];

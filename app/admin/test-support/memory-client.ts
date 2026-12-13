@@ -15,7 +15,7 @@ function applyDefaults(table: string, row: RowData): RowData {
   withIds.updated_at ??= now;
 
   if (table === "games") {
-    withIds.state ??= "DRAFT";
+    withIds.state ??= "OPEN";
     withIds.budget_minor ??= 0;
     withIds.currency ??= "usd";
     withIds.rules_json ??= {};

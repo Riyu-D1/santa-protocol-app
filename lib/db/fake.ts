@@ -124,6 +124,7 @@ function withDefaults(table: string, row: Record<string, unknown>): Record<strin
     row.group_chat_id ??= null;
     row.budget_poll_message_id ??= null;
     row.referred_by_game_id ??= null;
+    row.ref_code ??= randomUUID().replaceAll("-", "");
     row.host_handle ??= null;
     row.viewer_token_hash ??= null;
     row.finished_at ??= null;

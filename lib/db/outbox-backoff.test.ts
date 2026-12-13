@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { outbox, outboxBackoffMs } from "./outbox";
-import { MockMemoryDatabaseClient } from "../linq/testing/memory-db";
+import { MockMemoryDatabaseClient } from "../db/testing-memory";
 
 const GAME_ID = "00000000-0000-0000-0000-0000000000aa";
 

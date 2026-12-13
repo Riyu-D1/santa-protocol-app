@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { redactText } from "../linq/privacy";
+import { redactText } from "../security/redaction";
 import { flushOutbox } from "./outbox";
 import type { InboundJob, MessagingStore, ScheduledTask } from "./store";
 import type { InboundEvent, MessagingProvider, MessagingProviderName } from "./types";
