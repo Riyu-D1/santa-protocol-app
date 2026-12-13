@@ -1,11 +1,15 @@
 /**
  * Rate limit for the admin unlock form: 5 attempts per 15 minutes per IP.
  *
- * In-memory, so it is per serverless instance rather than global — an attacker
- * still hits the wall on every instance they touch, and the token comparison
- * itself is constant-time. Documented in docs/DECISIONS.md; a shared store can
- * replace it once the core-data workstream lands one.
+ * The durable counter lives in send_windows so separate serverless instances
+ * share the same budget. IPs are stored only as salted hashes. If the database
+ * is unavailable (notably local UI tests without Supabase), a per-instance
+ * memory fallback still provides protection rather than disabling the limit.
  */
+
+import { getDatabaseClient } from "@/lib/db/client";
+import { createDatabaseMessagingStore } from "@/lib/messaging/store";
+import { handleHash } from "@/lib/trust/handles";
 
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
@@ -20,8 +24,15 @@ export function clientIp(request: Request): string {
   return "unknown";
 }
 
-/** True when the attempt is allowed; false when the IP is over the limit. */
-export function allowUnlockAttempt(ip: string, now = Date.now()): boolean {
+function windowStart(now: number): Date {
+  return new Date(Math.floor(now / WINDOW_MS) * WINDOW_MS);
+}
+
+function keyFor(ip: string): string {
+  return `admin-unlock:${handleHash(`admin-ip:${ip}`)}`;
+}
+
+function allowMemory(ip: string, now: number): boolean {
   const bucket = buckets.get(ip);
   if (!bucket || bucket.resetAt <= now) {
     buckets.set(ip, { count: 1, resetAt: now + WINDOW_MS });
@@ -31,12 +42,35 @@ export function allowUnlockAttempt(ip: string, now = Date.now()): boolean {
   return bucket.count <= MAX_ATTEMPTS;
 }
 
-/** Successful unlocks reset the budget so operators are never locked out by typos then a correct try. */
-export function resetUnlockAttempts(ip: string): void {
-  buckets.delete(ip);
+/** True when the attempt is allowed; false when the IP is over the limit. */
+export async function allowUnlockAttempt(ip: string, now = Date.now()): Promise<boolean> {
+  try {
+    const db = getDatabaseClient();
+    const store = createDatabaseMessagingStore(db);
+    const count = await store.incrementWindow(`recipient:${keyFor(ip)}`, windowStart(now), MAX_ATTEMPTS);
+    return count <= MAX_ATTEMPTS;
+  } catch {
+    return allowMemory(ip, now);
+  }
 }
 
-/** Visible for tests. */
+/** Successful unlocks reset the budget so operators are never locked out by typos then a correct try. */
+export async function resetUnlockAttempts(ip: string, now = Date.now()): Promise<void> {
+  buckets.delete(ip);
+  try {
+    const db = getDatabaseClient();
+    await db.deleteWhere?.("send_windows", [
+      { column: "scope", operator: "eq", value: "recipient" },
+      { column: "key", operator: "eq", value: keyFor(ip) },
+      { column: "window_start", operator: "eq", value: windowStart(now).toISOString() }
+    ]);
+  } catch {
+    // The memory fallback has already been cleared; a stale durable bucket is
+    // safer than weakening the login limit because cleanup failed.
+  }
+}
+
+/** Visible for tests and local diagnostics. */
 export function unlockAttemptsRemaining(ip: string, now = Date.now()): number {
   const bucket = buckets.get(ip);
   if (!bucket || bucket.resetAt <= now) return MAX_ATTEMPTS;

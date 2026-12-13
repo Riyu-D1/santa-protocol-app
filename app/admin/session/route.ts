@@ -36,11 +36,11 @@ export async function POST(request: Request) {
 
   if (intent === "unlock") {
     const ip = clientIp(request);
-    if (!allowUnlockAttempt(ip)) return adminRedirect(request, { error: "rate-limited" });
+    if (!(await allowUnlockAttempt(ip))) return adminRedirect(request, { error: "rate-limited" });
     const token = field(form, "token");
     if (!env.ADMIN_TOKEN) return adminRedirect(request, { error: "no-token" });
     if (!tokensMatch(token, env.ADMIN_TOKEN)) return adminRedirect(request, { error: "denied" });
-    resetUnlockAttempts(ip);
+    await resetUnlockAttempts(ip);
     return adminRedirect(request, { notice: "unlocked" }, { token: env.ADMIN_TOKEN });
   }
 
