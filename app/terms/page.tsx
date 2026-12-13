@@ -21,9 +21,8 @@ export default function TermsPage() {
 
       <LegalSection heading="What it costs">
         <p>
-          The service itself is free. Your mobile carrier may charge for the texts you send and receive under your plan —
-          message and data rates may apply. Santa Protocol never takes a cut of gifts and never handles money between
-          players.
+          This software does not include payment processing and never handles money between players. Your mobile carrier may
+          charge for the texts you send and receive under your plan — message and data rates may apply.
         </p>
       </LegalSection>
 
