@@ -13,9 +13,9 @@ On a clean checkout of `main`/`public-v1` baseline before transformation:
 
 - [x] WS-A core domain/data migration and fake DB conditional helpers
 - [x] WS-B provider abstraction exact to final spec, fast-ack webhooks and job runner (legacy inbound bridge remains until WS-C registers the engine)
-- [ ] WS-C conversation engine, commands, simplified lifecycle, routing and copy
+- [x] WS-C conversation engine, commands, simplified lifecycle, routing and copy
 - [x] WS-D web/privacy/security/admin/design surfaces
-- [ ] WS-E regression/property/concurrency/rehearsal/e2e/CI gates (harness merged; production-engine binding still open)
+- [x] WS-E regression/property/concurrency/rehearsal/e2e/CI gates (production-engine binding rewired; final full verify still pending)
 - [x] Existing workstream PR contents selectively integrated or superseded
 - [ ] Repo cleanup and final docs (started; hackathon files removed/consolidated, vendor/core cleanup still open)
 - [ ] `pnpm verify` green
@@ -76,6 +76,20 @@ No load or latency measurement has been accepted yet. Existing scaffolding measu
 - Added the seeded fake-database public privacy fixture and scan: `/`, `/j/E2EABC`, tokenless/bad-token/valid-token `/live/E2EABC`, `/privacy`, `/terms` and dashboard APIs are checked for seeded handles, participant UUIDs, private DM text, AI descriptions and pair data. Valid-token live/API responses expose only public-safe data.
 - Added migration `20261215101000_outbox_nullable_game.sql` so legally required HELP/STOP/DELETE ME replies can use the durable outbox without inventing a game row; legacy Linq flushing now skips those system-scoped rows.
 - Remaining dependency: WS-C must register the real conversation engine; the current default inbound processor is explicitly a legacy Linq compatibility bridge and errors for other providers.
+
+
+2026-12-13 WS-C production-runtime checkpoint:
+
+- Merged the WS-C engine branch into `public-v1-ws-c-integration`, then completed the missing production integration directly after the WS-C child session stopped on org quota.
+- Added migration `20261215102000_engine_runtime.sql`; locally applied every migration to a throwaway Postgres 16 database through the migration smoke harness: 2 tests passed with `QUALITY_TEST_DATABASE_URL` pointed at the scratch container.
+- Added `PostgresConversationStore` and wired the real engine into fast-ack webhook continuation and `/api/jobs/run`; production no longer depends on the engine memory store.
+- Rewired `tests/harness/binding.ts` away from reference implementations onto FakeDatabaseClient + PostgresConversationStore + real conversation engine + real webhook/job/outbox path + fake provider contract.
+- `pnpm test:quality` passed: 51 passed, 1 skipped in 8 files, including B1/B2/B3 regressions, duplicate/parallel webhook concurrency, outbox idempotency and matchmaker properties.
+- `pnpm rehearse` passed against the production-engine binding: 24/24 assertions, deterministic transcript regenerated in docs/REHEARSAL.md with fake +1555 numbers only.
+- `pnpm test` passed: 978 passed, 1 skipped in 97 files.
+- `pnpm test:e2e` passed: 75 passed, 1 skipped across desktop/mobile, including security headers, seeded public-route privacy scans and Elf Workshop rendering.
+- The rehearsal exposed and fixed a real parser defect: names such as `Player0` were fuzzy-corrected into the PLAYERS command; digits are no longer fuzzy-corrected into command vocabulary.
+- The compressed-time harness initially created artificial stale-claim recovery; crash recovery is disabled in compressed-time pump loops while the underlying webhook/outbox conditional-claim tests continue to exercise parallel runners.
 
 ## Folded WS-A/migration audit notes
 
