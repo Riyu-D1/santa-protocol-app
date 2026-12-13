@@ -16,6 +16,8 @@ export interface EnqueueTextInput {
   provider: MessagingProviderName;
   notBefore?: Date;
   replyingToRecipient?: boolean;
+  /** Legally required final compliance confirmation; bypasses suppression once. */
+  system?: boolean;
   agent?: AgentName;
   guardian?: MessengerGuardian;
 }
@@ -31,6 +33,17 @@ export interface BroadcastInput {
   agent?: AgentName;
   guardian?: MessengerGuardian;
 }
+
+export interface CreateGroupJobInput {
+  gameId: string;
+  title: string;
+  recipients: Array<{ handle: string; playerId?: string }>;
+  openingText: string;
+  idempotencyKey: string;
+  agent?: AgentName;
+  guardian?: MessengerGuardian;
+}
+
 
 const maxAttempts = 8;
 
@@ -56,6 +69,7 @@ export function createOutboxJob(input: EnqueueTextInput, now = new Date()): Outb
     attempts: 0,
     nextAttemptAt: (input.notBefore ?? now).toISOString(),
     replyingToRecipient: input.replyingToRecipient ?? false,
+    system: input.system === true,
     createdAt: nowIso(now),
     updatedAt: nowIso(now)
   };
@@ -136,6 +150,47 @@ export async function broadcast(
   }, now)));
 }
 
+
+export async function enqueueGroupCreate(
+  store: MessagingStore,
+  provider: MessagingProvider,
+  input: CreateGroupJobInput,
+  now = new Date()
+): Promise<EnqueueTextResult> {
+  if (!provider.capabilities.groups || !provider.createGroup) return "blocked";
+  let text = input.openingText;
+  const recipientHandles = input.recipients.map((recipient) => normaliseHandle(recipient.handle));
+  if (input.guardian) {
+    const decision = await input.guardian({
+      gameId: input.gameId,
+      targetType: "group",
+      destination: `game:${input.gameId}`,
+      text: input.openingText,
+      recipientHandles,
+      recipientPlayerIds: input.recipients.flatMap((recipient) => recipient.playerId ? [recipient.playerId] : []),
+      agent: input.agent
+    });
+    if (decision.verdict === "blocked") return "blocked";
+    text = decision.text;
+  }
+  const job = createOutboxJob({
+    gameId: input.gameId,
+    to: `game:${input.gameId}`,
+    text,
+    idempotencyKey: input.idempotencyKey,
+    provider: provider.name,
+    replyingToRecipient: true,
+    agent: input.agent
+  }, now);
+  return store.insertOutbox({
+    ...job,
+    targetType: "group_create",
+    destination: `game:${input.gameId}`,
+    recipientHandle: undefined,
+    groupTitle: input.title,
+    recipientHandles
+  });
+}
 
 function looksLikeRecipientHandle(value: string): boolean {
   return value.includes("@") || value.startsWith("+");
@@ -244,7 +299,7 @@ export async function flushOutbox(options: FlushOutboxOptions): Promise<{ sent: 
         continue;
       }
 
-      if (job.targetType === "direct" && recipient && await store.isOptedOut(recipient)) {
+      if (job.targetType === "direct" && recipient && !job.system && await store.isOptedOut(recipient)) {
         await store.suppressOutbox(job.id, "recipient_opted_out");
         counts.suppressed += 1;
         continue;
@@ -254,6 +309,31 @@ export async function flushOutbox(options: FlushOutboxOptions): Promise<{ sent: 
       if (retryAt > now.getTime()) {
         await store.retryOutbox(job.id, "rate_limited", new Date(retryAt), false);
         counts.retried += 1;
+        continue;
+      }
+
+      if (job.targetType === "group_create") {
+        if (!job.gameId) throw new Error("group_create job is missing gameId");
+        if (!provider.createGroup) throw new Error(`${provider.name} does not support group creation`);
+        const recipientHandles = job.recipientHandles ?? [];
+        const optOutFlags = await Promise.all(recipientHandles.map((handle) => store.isOptedOut(handle)));
+        const recipients = recipientHandles.filter((_handle, index) => !optOutFlags[index]);
+        if (recipients.length === 0) {
+          await store.suppressOutbox(job.id, "all_group_recipients_opted_out");
+          counts.suppressed += 1;
+          continue;
+        }
+        const created = await provider.createGroup({
+          gameId: job.gameId,
+          title: job.groupTitle ?? "Secret Santa",
+          recipients,
+          openingText: job.text,
+          idempotencyKey: job.idempotencyKey
+        });
+        await store.setGameGroupRef?.(job.gameId, created.groupRef);
+        await store.markOutboxSent(job.id, created.providerMessageId ?? job.idempotencyKey);
+        await store.logOutbound?.(job, created.providerMessageId ?? job.idempotencyKey);
+        counts.sent += 1;
         continue;
       }
 
@@ -268,6 +348,26 @@ export async function flushOutbox(options: FlushOutboxOptions): Promise<{ sent: 
       const attempts = job.attempts + 1;
       const delay = retryAfterMs(error) ?? backoffMs(attempts);
       const dead = attempts >= maxAttempts;
+      if (dead && job.targetType === "group_create") {
+        // Native group creation is progressive enhancement, never a hard
+        // dependency. If it exhausts retries, preserve the broadcast by
+        // falling back to durable direct fan-out rows for the same
+        // already-Guardian-screened text.
+        for (const [index, recipient] of (job.recipientHandles ?? []).entries()) {
+          await store.insertOutbox({
+            ...createOutboxJob({
+              gameId: job.gameId,
+              to: recipient,
+              recipientHandle: recipient,
+              text: job.text,
+              idempotencyKey: `${job.idempotencyKey}:fallback:${index}`,
+              provider: job.provider,
+              replyingToRecipient: true
+            }, now),
+            targetType: "direct"
+          });
+        }
+      }
       await store.retryOutbox(job.id, errorText(error), dead ? null : new Date(now.getTime() + delay), true);
       if (dead) counts.dead += 1;
       else counts.retried += 1;

@@ -11,7 +11,7 @@ export type OutboxStatus = "queued" | "sending" | "sent" | "failed" | "dead" | "
 export interface OutboxJob {
   id: string;
   gameId?: string;
-  targetType: "direct" | "group";
+  targetType: "direct" | "group" | "group_create";
   destination: string;
   recipientHandle?: string;
   text: string;
@@ -21,6 +21,10 @@ export interface OutboxJob {
   attempts: number;
   nextAttemptAt: string;
   replyingToRecipient: boolean;
+  /** One legally required final compliance confirmation; bypasses suppression at delivery. */
+  system?: boolean;
+  groupTitle?: string;
+  recipientHandles?: string[];
   lastError?: string;
   createdAt: string;
   updatedAt: string;
@@ -86,6 +90,7 @@ export interface MessagingStore {
   readWindow(key: string, windowStart: Date): Promise<number>;
   incrementWindow(key: string, windowStart: Date, limit?: number): Promise<number>;
   isOptedOut(handle: string): Promise<boolean>;
+  setGameGroupRef?(gameId: string, groupRef: string): Promise<void>;
   logOutbound?(job: OutboxJob, providerMessageId: string): Promise<void>;
 }
 
@@ -131,6 +136,9 @@ function mapOutbox(row: unknown): OutboxJob {
     attempts: Number(r.attempts ?? 0),
     nextAttemptAt: iso(r, "next_attempt_at") || iso(r, "not_before"),
     replyingToRecipient: payload.replying_to_recipient === true,
+    system: payload.system === true,
+    groupTitle: typeof payload.group_title === "string" ? payload.group_title : undefined,
+    recipientHandles: Array.isArray(payload.recipient_handles) ? payload.recipient_handles.map(String) : undefined,
     lastError: typeof payload.last_error === "string" ? payload.last_error : undefined,
     createdAt: iso(r, "created_at"),
     updatedAt: iso(r, "updated_at")
@@ -152,6 +160,9 @@ function outboxRow(job: OutboxJob, recipientHash: (handle: string) => string): R
       recipient_handle: job.recipientHandle ?? null,
       text: job.text,
       replying_to_recipient: job.replyingToRecipient,
+      system: job.system === true,
+      group_title: job.groupTitle ?? null,
+      recipient_handles: job.recipientHandles ?? null,
       last_error: job.lastError ?? null,
       suppressed: job.status === "suppressed"
     },
@@ -602,6 +613,13 @@ export function createDatabaseMessagingStore(db: ConditionalDatabaseClient): Mes
         if (updated) return currentCount + 1;
         // A concurrent flusher won the compare-and-set; reread and retry.
       }
+    },
+
+    async setGameGroupRef(gameId, groupRef) {
+      await db.updateById("games", gameId, {
+        group_ref: groupRef,
+        updated_at: new Date().toISOString()
+      });
     },
 
     async isOptedOut(handle) {

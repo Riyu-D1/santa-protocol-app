@@ -8,7 +8,7 @@ import { createTwilioAdapter } from "./adapters/twilio";
 import { twilioSignature } from "./adapters/twilio-signature";
 import { inboundJobForEvent, runMessagingJobs } from "./jobs";
 import { createMessenger } from "./messenger";
-import { broadcast, createOutboxJob, flushOutbox } from "./outbox";
+import { broadcast, createOutboxJob, enqueueGroupCreate, flushOutbox } from "./outbox";
 import { createFinalMessagingProvider, finalMessagingProviderName } from "./registry";
 import { FakeDatabaseClient } from "../db/fake";
 import { createDatabaseMessagingStore } from "./store";
@@ -259,6 +259,87 @@ describe("durable messaging outbox", () => {
     const jobs = [...store.outboxJobs.values()];
     expect(jobs).toHaveLength(1);
     expect(jobs[0]).toMatchObject({ targetType: "direct", destination: "+15550000002", idempotencyKey: "draw-broadcast:fanout:0" });
+  });
+
+  it("durable group creation is deferred to the outbox and records the group reference", async () => {
+    const store = new MemoryMessagingStore();
+    const provider = createFakeAdapter();
+
+    expect(await enqueueGroupCreate(store, provider, {
+      gameId: "game-1",
+      title: "Secret Santa TEST",
+      recipients: [{ handle: "+15550000001" }, { handle: "+15550000002" }],
+      openingText: "The names are drawn",
+      idempotencyKey: "group-create-1"
+    }, new Date("2026-12-12T12:00:00Z"))).toBe("inserted");
+    expect(await enqueueGroupCreate(store, provider, {
+      gameId: "game-1",
+      title: "Secret Santa TEST",
+      recipients: [{ handle: "+15550000001" }, { handle: "+15550000002" }],
+      openingText: "The names are drawn",
+      idempotencyKey: "group-create-1"
+    }, new Date("2026-12-12T12:00:00Z"))).toBe("duplicate");
+    expect(provider.sent).toHaveLength(0);
+
+    const result = await flushOutbox({ store, providers: { default: provider }, now: () => new Date("2026-12-12T12:00:00Z") });
+
+    expect(result).toMatchObject({ sent: 1, dead: 0 });
+    expect(provider.sent).toHaveLength(1);
+    expect(provider.sent[0]).toMatchObject({ kind: "group", groupRef: "fake-group:game-1", idempotencyKey: "group-create-1" });
+    expect(store.gameGroupRefs.get("game-1")).toBe("fake-group:game-1");
+  });
+
+  it("falls back to durable fan-out if native group creation dead-letters", async () => {
+    const store = new MemoryMessagingStore();
+    const failing = {
+      ...createFakeAdapter(),
+      createGroup: vi.fn(async () => {
+        throw new Error("provider cannot create group");
+      })
+    } satisfies MessagingProvider;
+    const now = new Date("2026-12-12T12:00:00Z");
+    await enqueueGroupCreate(store, failing, {
+      gameId: "game-1",
+      title: "Secret Santa TEST",
+      recipients: [{ handle: "+15550000001" }, { handle: "+15550000002" }],
+      openingText: "The names are drawn",
+      idempotencyKey: "group-create-fallback"
+    }, now);
+    const queued = [...store.outboxJobs.values()][0];
+    store.outboxJobs.set(queued.id, { ...queued, attempts: 7 });
+
+    const result = await flushOutbox({ store, providers: { default: failing }, now: () => now });
+
+    expect(result.dead).toBe(1);
+    const fallback = [...store.outboxJobs.values()].filter((job) => job.idempotencyKey.includes(":fallback:"));
+    expect(fallback).toHaveLength(2);
+    expect(fallback.every((job) => job.targetType === "direct" && job.status === "queued")).toBe(true);
+  });
+
+  it("suppresses ordinary direct sends when the recipient opted out before delivery", async () => {
+    const store = new MemoryMessagingStore();
+    const provider = createFakeAdapter();
+    const job = outboxJob("ordinary-after-stop");
+    store.seedOutboxJob(job);
+    store.optedOut.add(job.recipientHandle ?? "");
+
+    const result = await flushOutbox({ store, providers: { default: provider }, now: () => new Date("2026-12-12T12:00:00Z") });
+
+    expect(result).toMatchObject({ sent: 0, suppressed: 1 });
+    expect(provider.sent).toHaveLength(0);
+  });
+
+  it("allows one system compliance confirmation through suppression", async () => {
+    const store = new MemoryMessagingStore();
+    const provider = createFakeAdapter();
+    const job = { ...outboxJob("stop-confirmation"), system: true };
+    store.seedOutboxJob(job);
+    store.optedOut.add(job.recipientHandle ?? "");
+
+    const result = await flushOutbox({ store, providers: { default: provider }, now: () => new Date("2026-12-12T12:00:00Z") });
+
+    expect(result).toMatchObject({ sent: 1, suppressed: 0 });
+    expect(provider.sent).toHaveLength(1);
   });
 });
 

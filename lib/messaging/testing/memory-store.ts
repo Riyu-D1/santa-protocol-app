@@ -16,6 +16,7 @@ export class MemoryMessagingStore implements MessagingStore {
   readonly windows = new Map<string, number>();
   readonly optedOut = new Set<string>();
   readonly outboundLog: Array<{ job: OutboxJob; providerMessageId: string }> = [];
+  readonly gameGroupRefs = new Map<string, string>();
 
   async claimWebhookEvent(input: { eventId: string; messageId?: string; type: string }) {
     if (this.webhookEvents.has(input.eventId)) return "duplicate" as const;
@@ -237,6 +238,10 @@ export class MemoryMessagingStore implements MessagingStore {
 
   async isOptedOut(handle: string) {
     return this.optedOut.has(handle);
+  }
+
+  async setGameGroupRef(gameId: string, groupRef: string) {
+    this.gameGroupRefs.set(gameId, groupRef);
   }
 
   async logOutbound(job: OutboxJob, providerMessageId: string) {

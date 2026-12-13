@@ -1,11 +1,12 @@
 import { createDatabaseMessengerGuardian, type MessengerGuardian } from "./guardian";
 import type { MessagingStore } from "./store";
-import { broadcast, dm, type BroadcastInput, type EnqueueTextInput, type EnqueueTextResult } from "./outbox";
+import { broadcast, dm, enqueueGroupCreate, type BroadcastInput, type CreateGroupJobInput, type EnqueueTextInput, type EnqueueTextResult } from "./outbox";
 import type { MessagingProvider } from "./types";
 
 export interface Messenger {
   dm(input: Omit<EnqueueTextInput, "provider" | "guardian">): Promise<EnqueueTextResult>;
   broadcast(input: Omit<BroadcastInput, "guardian">): Promise<EnqueueTextResult[]>;
+  createGroup(input: Omit<CreateGroupJobInput, "guardian">): Promise<EnqueueTextResult>;
 }
 
 export interface MessengerOptions {
@@ -21,6 +22,9 @@ export function createMessenger(provider: MessagingProvider, store: MessagingSto
     },
     broadcast(input) {
       return broadcast(store, provider, { ...input, guardian });
+    },
+    createGroup(input) {
+      return enqueueGroupCreate(store, provider, { ...input, guardian });
     }
   };
 }
