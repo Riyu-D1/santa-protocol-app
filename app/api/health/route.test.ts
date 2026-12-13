@@ -23,7 +23,7 @@ afterEach(() => {
 
 describe("checkHealth", () => {
   it("reports ok with a working database and configured provider", async () => {
-    delete process.env.MESSAGING_PROVIDER;
+    process.env.MESSAGING_PROVIDER = "linq";
     process.env.LINQ_API_KEY = "test-key";
     process.env.LINQ_WEBHOOK_SECRET = "test-secret";
     process.env.LINQ_FROM_NUMBER = "+15550001000";
@@ -35,7 +35,17 @@ describe("checkHealth", () => {
     expect(report.gitSha).toBeDefined();
   });
 
-  it("is not ok when provider env is missing", async () => {
+  it("uses console as the explicit no-vendor development fallback", async () => {
+    delete process.env.MESSAGING_PROVIDER;
+    delete process.env.LINQ_API_KEY;
+    delete process.env.LINQ_WEBHOOK_SECRET;
+    const report = await checkHealth({ db: new MockMemoryDatabaseClient() });
+    expect(report.components.provider.ok).toBe(true);
+    expect(report.components.provider.detail).toBe("console");
+  });
+
+  it("is not ok when the selected provider env is missing", async () => {
+    process.env.MESSAGING_PROVIDER = "linq";
     delete process.env.LINQ_API_KEY;
     delete process.env.LINQ_WEBHOOK_SECRET;
     const report = await checkHealth({ db: new MockMemoryDatabaseClient() });
@@ -45,6 +55,7 @@ describe("checkHealth", () => {
   });
 
   it("is not ok when the database errors", async () => {
+    process.env.MESSAGING_PROVIDER = "linq";
     process.env.LINQ_API_KEY = "test-key";
     process.env.LINQ_WEBHOOK_SECRET = "test-secret";
     process.env.LINQ_FROM_NUMBER = "+15550001000";
@@ -58,6 +69,7 @@ describe("checkHealth", () => {
   });
 
   it("surfaces dead letters in the queue detail without failing", async () => {
+    process.env.MESSAGING_PROVIDER = "linq";
     process.env.LINQ_API_KEY = "test-key";
     process.env.LINQ_WEBHOOK_SECRET = "test-secret";
     process.env.LINQ_FROM_NUMBER = "+15550001000";

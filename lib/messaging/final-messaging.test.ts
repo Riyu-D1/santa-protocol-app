@@ -34,6 +34,8 @@ describe("final messaging provider boundary", () => {
     expect(fake.capabilities).toMatchObject({ groups: true, polls: true, perMinuteLimit: 1000 });
     expect(createConsoleAdapter().capabilities.groups).toBe(false);
     expect(finalMessagingProviderName({ MESSAGING_PROVIDER: "console" })).toBe("console");
+    expect(finalMessagingProviderName({ NODE_ENV: "development" })).toBe("console");
+    expect(() => finalMessagingProviderName({ NODE_ENV: "production" })).toThrow("MESSAGING_PROVIDER");
     expect(createFinalMessagingProvider("console").name).toBe("console");
   });
 

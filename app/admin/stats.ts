@@ -108,12 +108,12 @@ export interface OperatorSnapshot {
 }
 
 function messagingProviderHealth(): OperatorSnapshot["provider"] {
-  const name = process.env.MESSAGING_PROVIDER ?? "linq";
+  const name = process.env.MESSAGING_PROVIDER ?? (process.env.NODE_ENV === "production" ? "unconfigured" : "console");
   const configured =
     name === "fake" ||
     name === "console" ||
-    (name === "linq" && Boolean(process.env.LINQ_API_KEY)) ||
-    (name === "twilio" && Boolean(process.env.TWILIO_ACCOUNT_SID) && Boolean(process.env.TWILIO_AUTH_TOKEN));
+    (name === "linq" && Boolean(process.env.LINQ_API_KEY) && Boolean(process.env.LINQ_WEBHOOK_SECRET) && Boolean(process.env.LINQ_FROM_NUMBER || process.env.LINQ_FROM_NUMBERS)) ||
+    (name === "twilio" && Boolean(process.env.TWILIO_ACCOUNT_SID) && Boolean(process.env.TWILIO_AUTH_TOKEN) && Boolean(process.env.TWILIO_FROM_NUMBER || process.env.TWILIO_FROM_NUMBERS));
   return { name, configured };
 }
 
@@ -137,8 +137,8 @@ export async function loadOperatorSnapshot(client?: DatabaseClient): Promise<Ope
     const [outboxQueued, outboxFailed, inboundJobsPending, scheduledTasksPending] = await Promise.all([
       safeCount(db, "outbox", [{ column: "status", value: "queued" }]),
       safeCount(db, "outbox", [{ column: "status", value: "failed" }]),
-      safeCount(db, "inbound_jobs", [{ column: "status", value: "pending" }]),
-      safeCount(db, "scheduled_tasks", [{ column: "status", value: "pending" }])
+      safeCount(db, "inbound_jobs", [{ column: "status", value: "queued" }]),
+      safeCount(db, "scheduled_tasks", [{ column: "status", value: "queued" }])
     ]);
     return { provider, queue: { outboxQueued, outboxFailed, inboundJobsPending, scheduledTasksPending } };
   } catch {

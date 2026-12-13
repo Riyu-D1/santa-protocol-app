@@ -5,7 +5,15 @@ import { createTwilioAdapter } from "./adapters/twilio";
 import type { MessagingProvider, MessagingProviderName } from "./types";
 
 export function finalMessagingProviderName(source: Record<string, string | undefined> = process.env): MessagingProviderName {
-  const value = source.MESSAGING_PROVIDER?.trim().toLowerCase() || "console";
+  const value = source.MESSAGING_PROVIDER?.trim().toLowerCase();
+  if (!value) {
+    // Console is the no-vendor development fallback only. In production a
+    // missing provider must fail loudly rather than silently dropping texts.
+    if ((source.NODE_ENV ?? process.env.NODE_ENV) === "production") {
+      throw new Error("Missing required environment variable: MESSAGING_PROVIDER");
+    }
+    return "console";
+  }
   if (value === "linq" || value === "twilio" || value === "fake" || value === "console") return value;
   throw new Error(`Unsupported MESSAGING_PROVIDER: ${value}`);
 }

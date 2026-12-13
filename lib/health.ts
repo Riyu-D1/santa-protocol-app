@@ -1,4 +1,5 @@
 import { jobs, outbox, type DatabaseClient } from "./db";
+import { finalMessagingProviderName } from "./messaging/registry";
 
 export interface ComponentHealth {
   ok: boolean;
@@ -61,14 +62,20 @@ export async function checkHealth(deps: HealthDependencies = {}): Promise<Health
   // A health check must not place a billable/slow provider call; configuration
   // presence is the right depth here. It also must not leak which secret names
   // are absent on a public route, so the detail is only the selected provider.
-  const selected = (env.MESSAGING_PROVIDER || "linq").toLowerCase();
-  const configured =
-    selected === "fake" || selected === "console"
-      ? true
-      : selected === "twilio"
-        ? Boolean(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && (env.TWILIO_FROM_NUMBER || env.TWILIO_FROM_NUMBERS))
-        : Boolean(env.LINQ_API_KEY && env.LINQ_WEBHOOK_SECRET && (env.LINQ_FROM_NUMBER || env.LINQ_FROM_NUMBERS));
-  const provider: ComponentHealth = configured ? { ok: true, detail: selected } : { ok: false, detail: `${selected}_not_configured` };
+  let selected = "invalid";
+  let provider: ComponentHealth;
+  try {
+    selected = finalMessagingProviderName(env);
+    const configured =
+      selected === "fake" || selected === "console"
+        ? true
+        : selected === "twilio"
+          ? Boolean(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && (env.TWILIO_FROM_NUMBER || env.TWILIO_FROM_NUMBERS))
+          : Boolean(env.LINQ_API_KEY && env.LINQ_WEBHOOK_SECRET && (env.LINQ_FROM_NUMBER || env.LINQ_FROM_NUMBERS));
+    provider = configured ? { ok: true, detail: selected } : { ok: false, detail: `${selected}_not_configured` };
+  } catch {
+    provider = { ok: false, detail: "provider_not_configured" };
+  }
 
   return {
     ok: database.ok && queue.ok && provider.ok,
