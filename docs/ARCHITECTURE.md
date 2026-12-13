@@ -121,10 +121,10 @@ The client uses OpenAI-compatible `/chat/completions` and `/audio/transcriptions
 
 - Viewer tokens are keyed 128-bit pseudorandom secrets shown only in private host messages; only hashes are stored. Derivation from the unique game id lets onboarding retry safely without persisting raw tokens.
 - Public live/dashboard responses pass through explicit public-safe view builders. Unknown code and wrong token share the same not-found behaviour.
-- Admin unlock is rate-limited per IP per instance and POSTs are origin-checked. Handles are masked before display; listings do not expose game codes.
+- Admin unlock is rate-limited per hashed IP in durable `send_windows` (with per-instance memory fallback if the database is unavailable) and POSTs are origin-checked. Handles are masked before display; listings do not expose game codes.
 - Security headers are applied in `proxy.ts` with a per-request CSP nonce. Routes that depend on the nonce are dynamically rendered.
 - STOP suppression is keyed by salted hashes in `opt_outs` and checked both in the engine and the outbox flusher.
-- Thirty-day retention is implemented by `run_retention`; terminal outbox rows are purged, while non-terminal rows are not silently dropped.
+- Thirty-day retention is implemented by `run_retention`; all webhook, inbound and outbox operational rows older than thirty days are purged, including undelivered outbox rows.
 - `DELETE ME` removes or anonymises personal rows after the sender leaves active games; opt-out hashes survive so a deleted STOPped number is not re-texted.
 
 ## Testing architecture

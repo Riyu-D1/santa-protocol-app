@@ -14,6 +14,7 @@ import { createEngineInboundProcessor, type ConversationEngine } from "../../lib
 import { createMessagingSchedulerPort } from "../../lib/agents/conductor/messaging-runtime";
 import { PostgresConversationStore } from "../../lib/engine/postgres-store";
 import type { EngineGame } from "../../lib/engine/types";
+import { generateGameCode } from "../../lib/game/codes";
 
 /**
  * THE single rewiring point for the whole quality harness.
@@ -300,7 +301,17 @@ class RealOutboxPort implements OutboxPort {
 export function createWorld(
   options: { providerLatencyMs?: number; seed?: number } = {}
 ): HarnessWorld {
-  void options.seed; // production ids are cryptographic; property determinism is covered in matchmaker tests
+  const rng = seededRng(options.seed ?? 1);
+  let idCounter = 0;
+  const deterministicIds = {
+    id(): string {
+      idCounter += 1;
+      return `00000000-0000-4000-8000-${idCounter.toString(16).padStart(12, "0")}`;
+    },
+    gameCode(): string {
+      return generateGameCode(rng);
+    }
+  };
   const db = new FakeDatabaseClient();
   const store = createDatabaseMessagingStore(db);
   const provider = new HarnessProvider(options.providerLatencyMs ?? 0);
@@ -312,6 +323,7 @@ export function createWorld(
     store: conversationStore,
     messaging: createMessengerMessagingPort(messenger, provider),
     scheduler: createMessagingSchedulerPort(store),
+    ids: deterministicIds,
     appUrl: null
   });
   const enginePort = new RealEnginePort(conversationStore, db, conversation);

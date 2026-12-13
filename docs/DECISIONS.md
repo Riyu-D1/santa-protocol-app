@@ -16,7 +16,7 @@
 - `outbox.game_id` is nullable. Compliance replies can be legally required before a game exists or after erasure, and inventing a system game would pollute counts and lifecycle logic. The down migration intentionally refuses to restore NOT NULL while null rows exist rather than silently deleting compliance evidence.
 - Production membership lookup uses the joined `engine_list_memberships` RPC when migrated. Portable fallback queries remain for rolling deploys and the fake database. The rejected alternative — requiring the new RPC immediately — would make old application instances fail during rolling deploys.
 - Draw/reopen critical sections use `engine_perform_draw`/`engine_reopen_draw` RPC transactions when available. Portable fallback uses optimistic conditional updates and `games.version`.
-- Retention purges webhook/inbound rows older than 30 days and terminal sent/dead outbox rows older than 30 days. Non-terminal outbox rows are retained rather than silently dropping legally required or game-critical sends; they are operator-visible and retryable. This is a deliberate safety exception to the shortest literal reading of the retention requirement.
+- Retention deletes webhook, inbound-job and outbox rows older than 30 days, including non-terminal outbox rows. A message still undelivered after 30 days is no longer a legitimate game/compliance send, and retaining its recipient/text is worse than dropping it. Thirty days after finish/cancel, terminal games also lose wishes, messages, assignments, exclusions, operational agent events, duplicated host handles, provider chat references and viewer-token hashes while keeping only anonymous aggregate game rows.
 - Database player states are canonicalised to `JOINED`/`LEFT`; the engine port boundary still uses `ACTIVE`/`LEFT` because active membership semantics predate the tightened schema and the store owns the mapping.
 
 ## Web and operations
@@ -25,7 +25,7 @@
 - `sms:` links use `sms:+number?&body=...` because Android parses the query after `?` while iOS reads `&body=`. A visible copy fallback backs it up.
 - Live-board feed entries carry fixed category labels only, never raw message bodies or AI output summaries. Elf Workshop instrumentation stores fixed-category events and counts in `agent_events`; it never stores handles, DM text, pair data or AI descriptions.
 - `/dashboard` requires the admin session rather than being deleted because it is an operator aggregate. `/api/join-info` never returns strangers' open game codes.
-- Admin unlock rate limiting is in-memory per serverless instance (5 attempts / 15 min per IP). This is not global, but every instance an attacker touches still walls them; a shared durable rate limiter remains a possible hardening improvement.
+- Admin unlock rate limiting is durable in `send_windows` (5 attempts / 15 min per hashed IP bucket), so serverless instances share the limit. If the database is unavailable the endpoint falls back to a per-instance memory limiter rather than failing open.
 - Console is not an implicit production provider. Missing/unsupported `MESSAGING_PROVIDER` in production is a configuration error rather than a silent no-op sender.
 - CSP uses a per-request script nonce in Next.js 16 `proxy.ts`. `script-src` is `self` + nonce + `strict-dynamic` (with `unsafe-eval` only in development); `style-src` keeps `unsafe-inline` because React/Next inline style attributes cannot be nonce-bound and the final spec explicitly allows required inline styles. Routes depending on the nonce are dynamically rendered so static HTML never carries a stale nonce.
 - Admin keeps demo controls only behind `DEMO_MODE` and operator authentication; game codes are not exposed in listings. Operator controls include failed-job retry and manual retention sweep.
@@ -42,7 +42,7 @@
 - Existing child PRs #37–#40 were integrated into `public-v1` as a baseline; final integration satisfies the stricter final prompt rather than preserving their older lifecycle assumptions.
 - The reference quality harness was rewired to the production path (`FakeDatabaseClient` + `PostgresConversationStore` + real engine + real webhook/job/outbox path + fake provider). Compressed-time pump loops disable artificial stale-claim recovery while the underlying conditional-claim tests still exercise parallel runners.
 - The compressed-time rehearsal uses fixed fake numbers only and no AI key. Its transcript is deterministic and lives in `docs/REHEARSAL.md`.
-- `canvas-confetti` and `motion` remain because they are used by existing UI/workshop presentation. `@luxorai/sandbox` and the Luxor public surfaces were removed.
+- `canvas-confetti` was removed with the reveal theatrics. `motion` remains because the existing GuardianStrip UI uses `motion/react`. `@luxorai/sandbox` and the Luxor public surfaces were removed.
 
 ## Final hardening decisions
 
@@ -56,3 +56,10 @@
 - Inbound media is fetched only from HTTPS Twilio hosts, the configured Linq API host, or explicit `AI_MEDIA_ALLOWED_HOSTS`; redirects are followed manually and revalidated. Without AI/media understanding, no media fetch is attempted. Bodyless media from a sender with no active game never invokes AI.
 - Optional wishlist structuring compresses messy wishes after deterministic capture rules run. AI failure or malformed output always falls back to the deterministic wish text.
 - Legacy `handleTrustKeyword` and `purgeExpiredPersonalData` implementations were removed because they encoded pre-final semantics (STOP immediately leaving games, a different retention schedule) and had no production callers. The conversation engine and canonical SQL retention sweep are the only production paths.
+
+- STOP writes the durable opt-out before enqueueing the legally required final confirmation. A crash after confirmation but before suppression would otherwise permit further proactive sends.
+- Recipient-rate-limit buckets use the same salted handle hash as opt-outs. Unsalted phone hashes are brute-forceable operational personal data.
+- No-game HELP/STOP/START/DELETE ME replies pass a conservative system-text Guardian gate rather than the game-context gate. This keeps carrier-required replies deliverable while still blocking links or foreign phone-shaped numbers; game-scoped messages continue to use full pair/wishlist screening.
+- The Treasurer character/till is not part of the default workshop cast. Budget confirmation is core game metadata and is attributed to Santa/conductor; payment/pot rows remain experimental data behind flags. This removes the money-handling theatrics without removing the core host BUDGET command.
+- Complete player rosters may be sent in direct messages because every participant is entitled to the PLAYERS/WHO roster and a complete roster does not identify a pair. Pair reveal wording and wishlist ownership rules still apply.
+- Supabase service-role RPC execute grants are explicit and conditional. Revoking PUBLIC/anon/authenticated is not sufficient because the server-side PostgREST role still needs its own EXECUTE grant.

@@ -38,7 +38,7 @@ A photo or voice note with no body text is treated as a wishlist item when the o
 - `FINISHED`: host `CLOSE`, seven days after the exchange date, or sixty days after the draw if no date. Retention then applies. `SHOW PAIRS` is a host-only toggle after finish; pair visibility is hidden by default.
 - Nudges: host reminder once after 48 h with fewer than three players; player name reminder once after 24 h. Nudges are scheduled jobs, never direct webhook side effects.
 
-Payments/pots, budget voting/polls, Treasurer money handling and reveal theatrics are experimental legacy ideas and fully inert behind `FEATURE_POT_PAYMENTS=false` and `FEATURE_BUDGET_VOTE=false` by default. They never block a draw or move money in the default product. Some payment rows may be displayed on a live board only if the payments flag is explicitly enabled; no payment sending flow exists in the default engine.
+Payments/pots, budget voting/polls, Treasurer money handling and reveal theatrics are experimental legacy ideas and fully inert behind `FEATURE_POT_PAYMENTS=false` and `FEATURE_BUDGET_VOTE=false` by default. They never block a draw or move money in the default product. The Treasurer character/till and confetti reveal are absent from the default workshop. Some payment rows may be displayed on a live board only if the payments flag is explicitly enabled; no payment sending flow exists in the default engine.
 
 Currency is inferred from the host handle country code (`+44` GBP, `+1` USD, `+353` EUR, `+61` AUD, `+64` NZD, `+91` INR, `+27` ZAR, `+65` SGD, otherwise USD) and can be overridden by an explicit currency symbol/code in `BUDGET`.
 
@@ -65,7 +65,7 @@ Game mutations use conditional updates plus `games.version`; draw/reopen critica
 
 ## Privacy and retention
 
-Handles are normalised. Global opt-outs are keyed by salted hashes and checked before every send. `HELP` includes programme name, message/data-rate warning, STOP wording and contact email. `DELETE ME` erases personal data after the sender leaves active games. Thirty days after finish/cancel, personal content and identifiers are scrubbed while aggregate counts may remain. Operational webhook/inbound rows older than thirty days are purged. Sent/dead outbox rows older than thirty days are purged; non-terminal rows are retained rather than silently dropping legally required or game-critical sends. Logs never contain full handles, wish text or AI photo descriptions.
+Handles are normalised. Global opt-outs are keyed by salted hashes and checked before every send. `HELP` includes programme name, message/data-rate warning, STOP wording and contact email. `DELETE ME` erases personal data after the sender leaves active games. Thirty days after finish/cancel, personal content and identifiers are scrubbed while aggregate counts may remain. Operational webhook, inbound-job and outbox rows older than thirty days are purged, including any still-undelivered outbox rows. Logs never contain full handles, wish text or AI photo descriptions.
 
 ## AI
 
