@@ -57,6 +57,7 @@ export const envSchema = z.object({
   OPENAI_API_KEY: optionalString,
   OPENAI_MODEL: optionalString,
   OPENAI_TRANSCRIBE_MODEL: optionalString,
+  DATABASE_CLIENT: z.preprocess(emptyToUndefined, z.enum(["supabase", "fake"]).optional()),
   SUPABASE_URL: optionalUrl,
   SUPABASE_ANON_KEY: optionalString,
   SUPABASE_SERVICE_ROLE_KEY: optionalString,
@@ -65,6 +66,7 @@ export const envSchema = z.object({
   NEXT_PUBLIC_JOIN_NUMBER: optionalPhone,
   ADMIN_TOKEN: optionalString,
   CRON_SECRET: optionalString,
+  E2E_SEED_PUBLIC_GAME: z.preprocess((value) => value === "true", z.boolean()),
   DEMO_MODE: z.preprocess(
     (value) => (value === "" || value === undefined ? "false" : value),
     z.enum(["true", "false"]).transform((value) => value === "true")

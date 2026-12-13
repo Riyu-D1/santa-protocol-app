@@ -1,6 +1,8 @@
 import "server-only";
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { e2ePublicSeed } from "./e2e-public-fixture";
+import { FakeDatabaseClient } from "./fake";
 import { requireEnv } from "../config/env";
 
 export type DbFilterOperator = "eq" | "lt" | "lte" | "gt" | "gte" | "not_null" | "is_null" | "neq" | "in";
@@ -171,6 +173,11 @@ export class SupabaseDatabaseClient implements DatabaseClient {
 }
 
 export function createServiceDatabaseClient(): DatabaseClient {
+  // Explicit local/test backend. This is never implicit: production and normal
+  // development use Supabase unless DATABASE_CLIENT=fake is deliberately set.
+  if (process.env.DATABASE_CLIENT === "fake") {
+    return new FakeDatabaseClient(process.env.E2E_SEED_PUBLIC_GAME === "true" ? e2ePublicSeed() : {});
+  }
   const env = requireEnv(["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]);
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
     auth: {

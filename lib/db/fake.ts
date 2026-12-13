@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { DatabaseClient, DbFilter, SelectManyOptions } from "./client";
 
 export class FakeDatabaseClient implements DatabaseClient {
@@ -18,7 +19,7 @@ export class FakeDatabaseClient implements DatabaseClient {
   }
 
   async insert(table: string, values: object): Promise<unknown> {
-    const row = { ...(values as Record<string, unknown>) };
+    const row = withDefaults(table, { ...(values as Record<string, unknown>) });
     this.assertUnique(table, row);
     this.rows(table).push(row);
     return { ...row };
@@ -27,7 +28,7 @@ export class FakeDatabaseClient implements DatabaseClient {
   async insertMany(table: string, values: object[]): Promise<unknown[]> {
     const inserted: Record<string, unknown>[] = [];
     for (const value of values) {
-      const row = { ...(value as Record<string, unknown>) };
+      const row = withDefaults(table, { ...(value as Record<string, unknown>) });
       this.assertUnique(table, row, [...this.rows(table), ...inserted]);
       inserted.push(row);
     }
@@ -97,6 +98,36 @@ export class FakeDatabaseClient implements DatabaseClient {
       }
     }
   }
+}
+
+function withDefaults(table: string, row: Record<string, unknown>): Record<string, unknown> {
+  const now = new Date().toISOString();
+  row.id ??= randomUUID();
+  row.created_at ??= now;
+  row.updated_at ??= now;
+
+  if (table === "games") {
+    row.organiser_player_id ??= null;
+    row.state ??= "OPEN";
+    row.budget_minor ??= 0;
+    row.currency ??= "usd";
+    row.exchange_date ??= null;
+    row.join_deadline ??= null;
+    row.group_chat_id ??= null;
+    row.budget_poll_message_id ??= null;
+    row.referred_by_game_id ??= null;
+    row.host_handle ??= null;
+    row.viewer_token_hash ??= null;
+    row.finished_at ??= null;
+    row.cancelled_at ??= null;
+    row.purged_at ??= null;
+    row.rules_json ??= {};
+    row.is_demo ??= false;
+    row.version ??= 1;
+    row.show_pairs ??= false;
+    row.group_ref ??= null;
+  }
+  return row;
 }
 
 const uniqueKeys: Record<string, string[][]> = {

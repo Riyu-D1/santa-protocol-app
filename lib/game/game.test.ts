@@ -154,6 +154,23 @@ describe("currency inference and budget parsing", () => {
 });
 
 describe("FakeDatabaseClient", () => {
+  it("applies database-like id, timestamp and game defaults on insert", async () => {
+    const db = new FakeDatabaseClient();
+    const row = await db.insert("games", { code: "ABCDEF", ref_code: "r1" }) as Record<string, unknown>;
+    expect(row.id).toEqual(expect.any(String));
+    expect(row.created_at).toEqual(expect.any(String));
+    expect(row.updated_at).toEqual(expect.any(String));
+    expect(row.state).toBe("OPEN");
+    expect(row.currency).toBe("usd");
+    expect(row.budget_minor).toBe(0);
+    expect(row.rules_json).toEqual({});
+    expect(row.is_demo).toBe(false);
+    expect(row.version).toBe(1);
+    expect(row.show_pairs).toBe(false);
+    expect(row.organiser_player_id).toBeNull();
+    expect(row.exchange_date).toBeNull();
+  });
+
   it("enforces unique constraints with a 23505-shaped error", async () => {
     const db = new FakeDatabaseClient();
     await db.insert("games", { id: "g1", code: "ABCDEF", ref_code: "r1" });

@@ -30,6 +30,8 @@ function serverEnv(): Record<string, string> {
   ]) {
     delete env[name];
   }
+  env.DATABASE_CLIENT = "fake";
+  env.E2E_SEED_PUBLIC_GAME = "true";
   env.DEMO_MODE = "true";
   env.ADMIN_TOKEN = e2eAdminToken;
   env.NEXT_PUBLIC_JOIN_NUMBER = e2eJoinNumber;

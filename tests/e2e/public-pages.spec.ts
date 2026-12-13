@@ -10,6 +10,13 @@
 import { expect, test } from "@playwright/test";
 import { gated } from "./integration-gate";
 import { e2eJoinNumber } from "./fixture-env";
+import {
+  e2ePublicGameCode,
+  e2ePublicHandles,
+  e2ePublicIds,
+  e2ePublicViewerToken,
+  e2eSensitiveText
+} from "../../lib/db/e2e-public-fixture";
 
 const E164_PATTERN = /\+\d{7,15}/;
 const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -149,6 +156,66 @@ test.describe("privacy scan of public routes", () => {
       const parsed = body.length ? JSON.parse(body) : {};
       expect(parsed.code ?? parsed.game ?? null).toBeNull();
     });
+  });
+});
+
+function expectNoSeededPrivateMaterial(text: string): void {
+  for (const id of [e2ePublicIds.host, e2ePublicIds.guestA, e2ePublicIds.guestB]) {
+    expect(text).not.toContain(id);
+  }
+  for (const handle of Object.values(e2ePublicHandles)) {
+    expect(text).not.toContain(handle);
+    const last4 = handle.slice(-4).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    expect(new RegExp(`[•*]{2,}\\s*${last4}`).test(text)).toBe(false);
+  }
+  expect(text).not.toContain(e2eSensitiveText.dm);
+  expect(text).not.toContain(e2eSensitiveText.aiDescription);
+  expect(text).not.toContain(e2eSensitiveText.wish);
+  expect(text).not.toContain("Alex Fixture is buying for Maya Fixture");
+  expect(text).not.toContain("giver_id");
+  expect(text).not.toContain("receiver_id");
+}
+
+test.describe("seeded-game privacy scan", () => {
+  const seededRoutes = [
+    "/",
+    `/j/${e2ePublicGameCode}`,
+    `/live/${e2ePublicGameCode}`,
+    `/live/${e2ePublicGameCode}?k=00000000000000000000000000000000`,
+    `/live/${e2ePublicGameCode}?k=${e2ePublicViewerToken}`,
+    "/privacy",
+    "/terms"
+  ];
+
+  for (const route of seededRoutes) {
+    test(`${route} does not expose seeded handles, player ids, DMs, AI descriptions or pairs`, async ({ page }) => {
+      const response = await page.goto(route);
+      expect(response?.status()).toBeLessThan(500);
+      const text = `${await bodyText(page)}\n${await page.content()}`;
+      expectNoSeededPrivateMaterial(text);
+    });
+  }
+
+  test("valid live-board token reveals only public-safe data", async ({ page }) => {
+    const response = await page.goto(`/live/${e2ePublicGameCode}?k=${e2ePublicViewerToken}`);
+    expect(response?.status()).toBe(200);
+    const text = await bodyText(page);
+    expect(text).toContain("E2E privacy fixture");
+    expect(text).toContain("Alex");
+    expect(text).toContain("Maya");
+    expectNoSeededPrivateMaterial(`${text}\n${await page.content()}`);
+  });
+
+  test("dashboard APIs follow the same token rule with seeded data", async ({ request }) => {
+    const unauthenticated = await request.get(`/api/dashboard/state?game=${e2ePublicGameCode}`);
+    expect(unauthenticated.status()).toBe(404);
+    expectNoSeededPrivateMaterial(await unauthenticated.text());
+
+    const authenticated = await request.get(`/api/dashboard/state?game=${e2ePublicGameCode}&k=${e2ePublicViewerToken}`);
+    expect(authenticated.status()).toBe(200);
+    const body = await authenticated.text();
+    expect(body).toContain("E2E privacy fixture");
+    expectNoSeededPrivateMaterial(body);
   });
 });
 
