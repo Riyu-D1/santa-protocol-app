@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { LegalLinks } from "@/components/legal-links";
 import type { InviteGame } from "./invite-data";
 
 function Shell({ children }: { children: ReactNode }) {
@@ -12,6 +13,7 @@ function Shell({ children }: { children: ReactNode }) {
           <p className="font-doto text-sm font-medium uppercase leading-none tracking-normal">Santa Protocol</p>
         </header>
         <div className="flex flex-1 items-center justify-center py-10">{children}</div>
+        <LegalLinks className="pb-1" />
       </div>
     </main>
   );
