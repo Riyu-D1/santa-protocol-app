@@ -46,11 +46,22 @@ export function buildJoinSmsHref(number: string | null | undefined, code: string
   return `sms:${line}?&body=${encodeURIComponent(`JOIN ${normalised}`)}`;
 }
 
+function configuredProviderNumber(): string | undefined {
+  const provider = envValue("MESSAGING_PROVIDER")?.trim().toLowerCase();
+  if (provider === "twilio") {
+    return envValue("TWILIO_FROM_NUMBER") ?? envValue("TWILIO_FROM_NUMBERS")?.split(",")[0]?.trim();
+  }
+  if (provider === "linq") {
+    return envValue("LINQ_FROM_NUMBER") ?? envValue("LINQ_FROM_NUMBERS")?.split(",")[0]?.trim();
+  }
+  return undefined;
+}
+
 export function santaLineNumber(
-  linqNumber: string | null | undefined = envValue("LINQ_FROM_NUMBER"),
+  providerNumber: string | null | undefined = envValue("NEXT_PUBLIC_JOIN_NUMBER") ?? configuredProviderNumber(),
   publicJoinNumber: string | null | undefined = envValue("NEXT_PUBLIC_JOIN_NUMBER")
 ): string | null {
-  for (const candidate of [linqNumber, publicJoinNumber]) {
+  for (const candidate of [providerNumber, publicJoinNumber]) {
     const line = candidate?.trim();
     if (line && E164.test(line)) return line;
   }

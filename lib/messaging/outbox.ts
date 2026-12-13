@@ -342,7 +342,7 @@ export async function flushOutbox(options: FlushOutboxOptions): Promise<{ sent: 
 
       const result = job.targetType === "group"
         ? await provider.sendToGroup?.(job.destination, job.text, job.idempotencyKey)
-        : await provider.sendText(job.destination, job.text, job.idempotencyKey);
+        : await provider.sendText(job.destination, job.text, job.idempotencyKey, { gameId: job.gameId });
       if (!result) throw new Error(`${provider.name} does not support group sends`);
       await store.markOutboxSent(job.id, result.providerMessageId);
       await store.logOutbound?.(job, result.providerMessageId);

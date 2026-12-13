@@ -89,7 +89,7 @@ export interface MessagingProvider {
   name: MessagingProviderName;
   capabilities: MessagingCapabilities;
   normaliseHandle(handle: string): string;
-  sendText(to: string, text: string, idempotencyKey: string): Promise<MessagingSendResult>;
+  sendText(to: string, text: string, idempotencyKey: string, options?: { gameId?: string }): Promise<MessagingSendResult>;
   createGroup?(input: CreateGroupInput): Promise<CreateGroupResult>;
   addToGroup?(groupRef: string, handle: string, idempotencyKey: string): Promise<void>;
   sendToGroup?(groupRef: string, text: string, idempotencyKey: string): Promise<MessagingSendResult>;
