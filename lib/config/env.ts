@@ -48,7 +48,6 @@ export const envSchema = z.object({
     z.enum(["true", "false"]).transform((value) => value === "true")
   ),
   PHONE_ENC_KEY: optionalString,
-  PHONE_HASH_KEY: optionalString,
   HANDLE_HASH_SALT: optionalString,
   NEXT_PUBLIC_CONTACT_EMAIL: optionalString,
   NEBIUS_API_KEY: optionalString,

@@ -24,7 +24,7 @@ const derivedKeys = new Map<string, Buffer>();
 function keyMaterial(envValue: string | undefined, purpose: string): Buffer {
   const configured = envValue && envValue.length > 0 ? envValue : undefined;
   if (!configured && process.env.NODE_ENV === "production") {
-    throw new Error("PHONE_ENC_KEY/PHONE_HASH_KEY must be set in production; refusing the public development fallback");
+    throw new Error("PHONE_ENC_KEY must be set in production; refusing the public development fallback");
   }
   const secret = configured ?? devFallbackKey;
   const cacheKey = `${purpose}:${secret}`;

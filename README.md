@@ -61,7 +61,7 @@ Every variable is documented in [`.env.example`](.env.example) without real valu
 | `MESSAGING_PROVIDER` plus provider credentials | Select and configure Linq, Twilio, fake or console messaging |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL` | Database access; service role is server-only |
 | `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | Optional OpenAI-compatible AI endpoint |
-| `PHONE_ENC_KEY`, `PHONE_HASH_KEY`, `HANDLE_HASH_SALT` | Privacy protection and durable opt-out hashing |
+| `PHONE_ENC_KEY`, `HANDLE_HASH_SALT` | Privacy protection and durable opt-out hashing |
 | `NEXT_PUBLIC_JOIN_NUMBER`, `NEXT_PUBLIC_APP_URL` | Public join instructions and absolute links |
 | `CRON_SECRET`, `ADMIN_TOKEN` | Protect job runner and operator admin |
 | `FEATURE_POT_PAYMENTS`, `FEATURE_BUDGET_VOTE` | Experimental, default-off legacy features |
