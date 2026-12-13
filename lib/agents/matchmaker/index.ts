@@ -118,6 +118,18 @@ function permutationIsValid(
   return players.every((giver, index) => !isBlocked(blocked, giver, receivers[index]));
 }
 
+function isSingleCycle(players: readonly PlayerId[], receivers: readonly PlayerId[]): boolean {
+  const receiverFor = new Map(players.map((giver, index) => [giver, receivers[index]]));
+  let current = players[0];
+  for (let steps = 0; steps < players.length; steps += 1) {
+    const next = receiverFor.get(current);
+    if (next === undefined) return false;
+    current = next;
+    if (current === players[0]) return steps === players.length - 1;
+  }
+  return false;
+}
+
 function hasPerfectMatching(
   givers: readonly PlayerId[],
   receivers: ReadonlySet<PlayerId>,
@@ -234,7 +246,10 @@ export function draw(
   const retryCount = Math.min(2048, Math.max(128, players.length * players.length * 8));
   for (let attempt = 0; attempt < retryCount; attempt += 1) {
     const receivers = shuffled(players, rng);
-    if (permutationIsValid(players, receivers, blocked)) {
+    if (
+      permutationIsValid(players, receivers, blocked) &&
+      (isSingleCycle(players, receivers) || attempt >= retryCount / 2)
+    ) {
       return {
         pairs: players.map((giver, index) => ({ giver, receiver: receivers[index] })),
         seed: resolvedSeed
