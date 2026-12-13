@@ -429,7 +429,7 @@ describe("workshop instrumentation", () => {
     expect(events).toContainEqual(expect.objectContaining({ agent: "conductor", kind: "join", count: 1 }));
     expect(events).toContainEqual(expect.objectContaining({ agent: "conductor", kind: "join", count: 2 }));
     expect(events).toContainEqual(expect.objectContaining({ agent: "interviewer", kind: "wishlist", count: 1 }));
-    expect(events).toContainEqual(expect.objectContaining({ agent: "treasurer", kind: "budget", count: 20 }));
+    expect(events).toContainEqual(expect.objectContaining({ agent: "conductor", kind: "budget", count: 20 }));
     expect(events).toContainEqual(expect.objectContaining({ agent: "matchmaker", kind: "draw", count: 3 }));
     expect(events).toContainEqual(expect.objectContaining({ agent: "giftscout", kind: "search", count: 1 }));
     expect(JSON.stringify(events)).not.toContain("+1555000000");

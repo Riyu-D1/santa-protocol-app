@@ -76,7 +76,7 @@ describe("sceneBeats", () => {
     const beats = sceneBeats(revealed.workshop, revealed);
     const last = beats.at(-1);
     expect(last).toMatchObject({ kind: "reveal", agent: "santa", summary: REVEAL_SUMMARY, seq: beats.length - 1 });
-    expect(last?.handoffFrom).toBe("treasurer");
+    expect(last?.handoffFrom).toBeNull();
     expect(beats.filter((beat) => beat.kind === "reveal")).toHaveLength(1);
   });
 

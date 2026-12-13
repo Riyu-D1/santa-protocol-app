@@ -19,7 +19,7 @@ import styles from "./beats.module.css";
  */
 
 const MAX_TICKETS = 4;
-const till = STATIONS.treasurer.position;
+const till = STATIONS.santa.position;
 const TOP = 1.0;
 /** Clear left part of the till top (the register sits back-right). */
 const ROW_X = till[0] - 0.32;

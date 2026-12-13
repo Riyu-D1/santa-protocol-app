@@ -865,7 +865,7 @@ export class ConversationEngine {
         }
         const currency = command.args.currency ?? game.currency;
         await this.store.updateGame(game.id, { budgetMinor: command.args.amountMinor, currency });
-        await this.recordWorkshop({ gameId: game.id, agent: "treasurer", kind: "budget", count: Math.round(command.args.amountMinor / 100) });
+        await this.recordWorkshop({ gameId: game.id, agent: "conductor", kind: "budget", count: Math.round(command.args.amountMinor / 100) });
         await directToPlayer(copy.budgetSet(command.args.amountMinor, currency), "budget");
         if (game.state === "DRAWN") {
           await this.broadcast({ gameId: game.id, text: copy.budgetChanged(command.args.amountMinor, currency), idempotencyKey: `engine:${game.id}:budget-changed:${command.args.amountMinor}:${currency}:${keySuffix}` }, actions);

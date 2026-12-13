@@ -22,7 +22,6 @@ export const ROSTER = [
   "matchmaker",
   "interviewer",
   "giftscout",
-  "treasurer",
   "guardian",
   "santa"
 ] as const satisfies readonly AgentName[];

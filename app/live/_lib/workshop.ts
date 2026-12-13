@@ -9,11 +9,13 @@ export const WORKSHOP_AGENTS = [
   { id: "santa", name: "Santa", duty: "Conductor", color: "#C8102E", avatar: "/agents/santa.jpg" },
   { id: "interviewer", name: "Interviewer", duty: "Wishlists", color: "#1F7A4D", avatar: "/agents/interviewer.jpg" },
   { id: "giftscout", name: "Gift Scout", duty: "Search", color: "#1F8A8A", avatar: "/agents/giftscout.jpg" },
-  { id: "matchmaker", name: "Matchmaker", duty: "Draw", color: "#6E5AA6", avatar: "/agents/matchmaker.jpg" },
-  { id: "treasurer", name: "Treasurer", duty: "Budget setup", color: "#C4A35A", avatar: "/agents/treasurer.jpg" }
+  { id: "matchmaker", name: "Matchmaker", duty: "Draw", color: "#6E5AA6", avatar: "/agents/matchmaker.jpg" }
 ] as const;
 
-export type WorkshopAgentId = (typeof WORKSHOP_AGENTS)[number]["id"];
+// Treasurer remains only as a legacy/experimental event type. It is deliberately
+// absent from the rendered default workshop because payment theatrics are not
+// part of the public product.
+export type WorkshopAgentId = "santa" | "interviewer" | "giftscout" | "matchmaker" | "treasurer";
 
 export interface WorkshopEvent {
   id: string;
@@ -30,7 +32,7 @@ export function workshopAgent(id: WorkshopAgentId) {
 }
 
 export function stationForAgent(agent: string): WorkshopAgentId | null {
-  if (agent === "conductor") return "santa";
+  if (agent === "conductor" || agent === "treasurer") return "santa";
   if (stationAgents.has(agent)) return agent as WorkshopAgentId;
   return null;
 }
@@ -161,7 +163,7 @@ function stationForKind(kind: WorkshopKind): WorkshopAgentId {
   if (kind === "wishlist") return "interviewer";
   if (kind === "search") return "giftscout";
   if (kind === "draw") return "matchmaker";
-  if (kind === "budget" || kind === "payment") return "treasurer";
+  if (kind === "budget" || kind === "payment") return "santa";
   return "santa";
 }
 
