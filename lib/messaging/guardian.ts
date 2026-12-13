@@ -55,7 +55,18 @@ export function createDatabaseMessengerGuardian(options: { db?: DatabaseClient; 
   let db = options.db;
   return async (input) => {
     db ??= getDatabaseClient();
-    if (!input.gameId) return blocked("missing_game_context");
+    if (!input.gameId) {
+      // Compliance and no-game onboarding texts have no game context to check
+      // pairs or wishlists against, but they still pass through a conservative
+      // content gate: no links and no embedded phone-shaped numbers beyond the
+      // recipient's own handle. This keeps carrier-required HELP/STOP/DELETE ME
+      // replies deliverable without weakening game-scoped screening.
+      const recipientDigits = new Set(input.recipientHandles.map((handle) => normaliseHandle(handle).replace(/\D/g, "")));
+      const phoneShapes = input.text.match(/\+?\d[\d\s().-]{7,}\d/g) ?? [];
+      const foreignNumber = phoneShapes.some((shape) => !recipientDigits.has(shape.replace(/\D/g, "")));
+      if (/https?:\/\//i.test(input.text) || foreignNumber) return blocked("system_text_unsafe");
+      return { verdict: "allow", text: input.text };
+    }
     const [context, gamePlayers] = await Promise.all([
       contextFor(input.gameId, db),
       players.listByGame(input.gameId, db)

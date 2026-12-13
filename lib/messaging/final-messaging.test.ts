@@ -7,6 +7,7 @@ import { createLinqAdapter } from "./adapters/linq";
 import { createTwilioAdapter } from "./adapters/twilio";
 import { twilioSignature } from "./adapters/twilio-signature";
 import { inboundJobForEvent, runMessagingJobs } from "./jobs";
+import { createDatabaseMessengerGuardian } from "./guardian";
 import { createMessenger } from "./messenger";
 import { broadcast, createOutboxJob, enqueueGroupCreate, flushOutbox } from "./outbox";
 import { createFinalMessagingProvider, finalMessagingProviderName } from "./registry";
@@ -352,6 +353,23 @@ describe("WS-A database-backed messaging store", () => {
     };
     const store = createDatabaseMessagingStore(db);
     await expect(store.isOptedOut("+15550000001")).rejects.toThrow("database unavailable");
+  });
+
+
+  it("allows static no-game compliance text while blocking embedded foreign numbers", async () => {
+    const guardian = createDatabaseMessengerGuardian({ db: new FakeDatabaseClient() });
+    await expect(guardian({
+      targetType: "direct",
+      destination: "+15550000001",
+      text: "You've been opted out and won't get any more messages from Santa Protocol. Reply START any time to opt back in.",
+      recipientHandles: ["+15550000001"]
+    })).resolves.toMatchObject({ verdict: "allow" });
+    await expect(guardian({
+      targetType: "direct",
+      destination: "+15550000001",
+      text: "Call +15550000009 for help",
+      recipientHandles: ["+15550000001"]
+    })).resolves.toMatchObject({ verdict: "blocked" });
   });
 
   it("maps the real WS-A outbox schema and refuses to re-claim future retries", async () => {
