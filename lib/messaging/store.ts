@@ -137,6 +137,11 @@ function mapOutbox(row: unknown): OutboxJob {
   };
 }
 
+function isFinalOutboxRow(row: unknown): boolean {
+  const payload = payloadObject((row as Record<string, unknown>).payload_json);
+  return typeof payload.target_type === "string";
+}
+
 function outboxRow(job: OutboxJob, recipientHash: (handle: string) => string): Record<string, unknown> {
   return {
     id: job.id,
@@ -393,7 +398,7 @@ export function createDatabaseMessagingStore(db: ConditionalDatabaseClient): Mes
         orderBy: { column: "next_attempt_at", ascending: true },
         limit
       });
-      return rows.map(mapOutbox);
+      return rows.filter(isFinalOutboxRow).map(mapOutbox);
     },
 
     async recoverStuckOutbox(cutoff, now, limit) {

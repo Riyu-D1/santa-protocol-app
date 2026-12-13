@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { createConsoleAdapter } from "./adapters/console";
@@ -313,6 +314,27 @@ describe("WS-A database-backed messaging store", () => {
     expect(claimed).toMatchObject({ status: "processing", providerEventId: "event-1" });
     await store.completeInboundJob(job.id);
     expect(await store.listDueInboundJobs(now, 10)).toEqual([]);
+  });
+
+  it("does not claim legacy pre-WS-B outbox payload rows", async () => {
+    const db = new FakeDatabaseClient();
+    const store = createDatabaseMessagingStore(db);
+    const now = new Date("2026-12-12T12:00:00Z");
+    await db.insert("outbox", {
+      id: randomUUID(),
+      game_id: randomUUID(),
+      chat_id: "legacy-chat",
+      payload_json: { parts: [{ type: "text", value: "legacy" }], agent: "conductor" },
+      not_before: now.toISOString(),
+      next_attempt_at: now.toISOString(),
+      status: "queued",
+      attempts: 0,
+      idempotency_key: "legacy-owned-row",
+      created_at: now.toISOString(),
+      updated_at: now.toISOString()
+    });
+
+    expect(await store.listDueOutbox(new Date("2026-12-12T12:00:01Z"), 10)).toEqual([]);
   });
 
   it("uses WS-A send_windows counters without consuming extra quota after the cap", async () => {

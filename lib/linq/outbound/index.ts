@@ -366,9 +366,11 @@ export async function flushOutbox(options: {
 
   for (const [rowIndex, row] of due.entries()) {
     if (rateLimited) break;
-    // System-scoped rows are owned by the provider-neutral messaging flusher;
-    // this legacy compatibility path only understands game-scoped Linq work.
+    // Provider-neutral rows are owned by lib/messaging/outbox.ts; this legacy
+    // compatibility path only understands the pre-WS-B parts/effect payload
+    // shape. Never let both flushers interpret the same physical row.
     if (!row.game_id) continue;
+    if (typeof (row.payload_json as { target_type?: unknown }).target_type === "string") continue;
     const gameId = row.game_id;
     const window = await sendWindow(db, now);
     if (window.count >= maxSendsPerMinute) {

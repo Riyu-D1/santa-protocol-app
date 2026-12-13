@@ -211,6 +211,33 @@ describe("[MOCK] outbound.send", () => {
     });
   });
 
+  it("ignores provider-neutral outbox rows owned by the final messaging flusher", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { game } = await seedDmChat(db);
+    const now = new Date("2026-12-12T12:00:00.000Z");
+    const sendMessage = vi.fn().mockResolvedValue({ messageId: "should-not-send" });
+    await outbox.enqueue(
+      {
+        game_id: game.id,
+        chat_id: "+15550000001",
+        payload_json: {
+          target_type: "direct",
+          recipient_handle: "+15550000001",
+          text: "final plain-text row"
+        },
+        idempotency_key: "mock-final-owned-row",
+        not_before: now.toISOString()
+      },
+      db
+    );
+
+    const result = await flushOutbox({ db, linq: { sendMessage }, now: () => now });
+
+    expect(result).toMatchObject({ sent: 0, failed: 0 });
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(db.rows("outbox")[0]).toMatchObject({ status: "queued", idempotency_key: "mock-final-owned-row" });
+  });
+
   it("supports agentpay experience cards without adding text parts", async () => {
     const db = new MockMemoryDatabaseClient();
     const { game } = await seedDmChat(db);
