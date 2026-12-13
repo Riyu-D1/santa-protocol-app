@@ -480,7 +480,9 @@ export class ConversationEngine {
 
     const game = await this.store.findGameByCode(code);
     if (!game || game.state === "FINISHED" || game.state === "CANCELLED") {
-      await this.direct({ gameId: null, playerId: null, toHandle: handle, toChatRef: chatRef, text: copy.gameNotFound, idempotencyKey: `engine:${keyPart(handle)}:missing-game:${code}:${keySuffix}` }, actions);
+      const text = game?.state === "FINISHED" ? copy.joinFinished : copy.gameNotFound;
+      const kind = game?.state === "FINISHED" ? "finished-game" : "missing-game";
+      await this.direct({ gameId: null, playerId: null, toHandle: handle, toChatRef: chatRef, text, idempotencyKey: `engine:${keyPart(handle)}:${kind}:${code}:${keySuffix}` }, actions);
       return { handled: true, intent: "join", gameId: game?.id, actions };
     }
 
