@@ -92,15 +92,19 @@ export function createDatabaseMessengerGuardian(options: { db?: DatabaseClient; 
       verdict = { verdict: "block" as const, ruleId: "G7", reason: "Guardian unavailable; fail closed" };
     }
 
-    await guardianEvents.create({
-      game_id: input.gameId,
-      intended_chat_id: input.destination,
-      intended_text_hash: hashText(input.text),
-      intended_text_redacted: redactText(input.text),
-      rule_id: verdict.ruleId,
-      verdict: verdict.verdict === "allow" ? "allowed" : verdict.verdict === "rewrite" ? "rewritten" : "blocked",
-      reason: verdict.reason
-    }, db);
+    try {
+      await guardianEvents.create({
+        game_id: input.gameId,
+        intended_chat_id: input.destination,
+        intended_text_hash: hashText(input.text),
+        intended_text_redacted: redactText(input.text),
+        rule_id: verdict.ruleId,
+        verdict: verdict.verdict === "allow" ? "allowed" : verdict.verdict === "rewrite" ? "rewritten" : "blocked",
+        reason: verdict.reason
+      }, db);
+    } catch {
+      return blocked("guardian_event_write_failed");
+    }
 
     if (verdict.verdict === "block") return blocked(verdict.reason);
     return { verdict: "allow", text: verdict.verdict === "rewrite" && verdict.safeText ? verdict.safeText : input.text };

@@ -33,16 +33,26 @@ export async function handleProviderWebhook(
   let duplicates = 0;
   const now = new Date();
   for (const [index, event] of events.entries()) {
+    const job = inboundJobForEvent(event, index, now);
     const claim = await store.claimWebhookEvent({
       eventId: event.providerEventId,
       messageId: event.providerMessageId,
       type: event.type
     });
     if (claim === "duplicate") {
-      duplicates += 1;
+      const existingJob = await store.findInboundJobByDedupeKey(job.dedupeKey);
+      if (existingJob) {
+        duplicates += 1;
+        continue;
+      }
+      // A prior process can die after claiming webhook_events but before inserting
+      // inbound_jobs. Rebuild the missing durable job instead of dropping the event.
+      const recovered = await store.insertInboundJob(job);
+      if (recovered === "inserted") accepted += 1;
+      else duplicates += 1;
       continue;
     }
-    const inserted = await store.insertInboundJob(inboundJobForEvent(event, index, now));
+    const inserted = await store.insertInboundJob(job);
     if (inserted === "inserted") accepted += 1;
     else duplicates += 1;
   }

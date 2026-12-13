@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseClient, DbFilter } from "../db/client";
+import { webhookEvents } from "../db/webhook-events";
 import { redactText } from "../linq/privacy";
 import { handleHash as trustHandleHash } from "../trust/handles";
 import { isOptedOut as trustIsOptedOut } from "../trust/opt-outs";
@@ -60,13 +61,16 @@ export interface MessagingStore {
   markWebhookEventProcessed(eventId: string): Promise<void>;
   markWebhookEventFailed(eventId: string, error: string): Promise<void>;
   insertInboundJob(job: InboundJob): Promise<"inserted" | "duplicate">;
+  findInboundJobByDedupeKey(dedupeKey: string): Promise<InboundJob | null>;
   listDueInboundJobs(now: Date, limit: number): Promise<InboundJob[]>;
+  recoverStuckInboundJobs(cutoff: Date, now: Date, limit: number): Promise<number>;
   claimInboundJob(id: string, now: Date): Promise<InboundJob | null>;
   completeInboundJob(id: string): Promise<void>;
   failInboundJob(id: string, error: string, nextRunAt: Date | null): Promise<void>;
 
   insertOutbox(job: OutboxJob): Promise<"inserted" | "duplicate">;
   listDueOutbox(now: Date, limit: number): Promise<OutboxJob[]>;
+  recoverStuckOutbox(cutoff: Date, now: Date, limit: number): Promise<number>;
   claimOutbox(id: string, now: Date): Promise<OutboxJob | null>;
   markOutboxSent(id: string, providerMessageId: string): Promise<void>;
   retryOutbox(id: string, error: string, nextAttemptAt: Date | null, incrementAttempt: boolean): Promise<void>;
@@ -74,6 +78,7 @@ export interface MessagingStore {
 
   insertScheduledTask(task: ScheduledTask): Promise<"inserted" | "duplicate">;
   listDueScheduledTasks(now: Date, limit: number): Promise<ScheduledTask[]>;
+  recoverStuckScheduledTasks(cutoff: Date, now: Date, limit: number): Promise<number>;
   claimScheduledTask(id: string, now: Date): Promise<ScheduledTask | null>;
   completeScheduledTask(id: string): Promise<void>;
   failScheduledTask(id: string, error: string, nextRunAt: Date | null): Promise<void>;
@@ -265,33 +270,22 @@ export function createDatabaseMessagingStore(db: ConditionalDatabaseClient): Mes
   const updateWhere = () => requiredUpdateWhere(db);
   return {
     async claimWebhookEvent(input) {
-      try {
-        await db.insert("webhook_events", {
-          event_id: input.eventId,
-          message_id: input.messageId ?? null,
-          type: input.type,
-          status: "received"
-        });
-        return "claimed";
-      } catch (error) {
-        if (isUnique(error)) return "duplicate";
-        throw error;
-      }
+      const result = await webhookEvents.claim({
+        eventId: input.eventId,
+        messageId: input.messageId ?? null,
+        type: input.type
+      }, db);
+      return result.outcome;
     },
 
     async markWebhookEventProcessed(eventId) {
-      await db.updateByColumn("webhook_events", "event_id", eventId, {
-        status: "processed",
-        processed_at: new Date().toISOString()
-      });
+      await webhookEvents.markProcessed(eventId, db);
     },
 
     async markWebhookEventFailed(eventId, error) {
+      await webhookEvents.markFailed(eventId, db);
       const current = await db.selectOneBy("webhook_events", "event_id", eventId);
-      const attempts = Number((current as Record<string, unknown> | null)?.attempts ?? 0) + 1;
       await db.updateByColumn("webhook_events", "event_id", eventId, {
-        status: "failed",
-        attempts,
         payload_json: mergePayload(current, { last_error: error })
       });
     },
@@ -306,6 +300,11 @@ export function createDatabaseMessagingStore(db: ConditionalDatabaseClient): Mes
       }
     },
 
+    async findInboundJobByDedupeKey(dedupeKey) {
+      const row = await db.selectOneBy("inbound_jobs", "dedupe_key", dedupeKey);
+      return row ? mapInbound(row) : null;
+    },
+
     async listDueInboundJobs(now, limit) {
       const rows = await db.selectMany("inbound_jobs", {
         filters: [
@@ -316,6 +315,35 @@ export function createDatabaseMessagingStore(db: ConditionalDatabaseClient): Mes
         limit
       });
       return rows.map(mapInbound);
+    },
+
+    async recoverStuckInboundJobs(cutoff, now, limit) {
+      const rows = await db.selectMany("inbound_jobs", {
+        filters: [
+          { column: "status", operator: "eq", value: "claimed" },
+          { column: "updated_at", operator: "lt", value: cutoff.toISOString() }
+        ],
+        orderBy: { column: "updated_at", ascending: true },
+        limit
+      });
+      let recovered = 0;
+      for (const row of rows) {
+        const r = row as Record<string, unknown>;
+        const attempts = Number(r.attempts ?? 0) + 1;
+        const dead = attempts >= 8;
+        const updated = await updateWhere()("inbound_jobs", {
+          status: dead ? "dead" : "queued",
+          attempts,
+          run_at: now.toISOString(),
+          last_error: "runner_crashed_or_stale_claim",
+          updated_at: now.toISOString()
+        }, [
+          { column: "id", operator: "eq", value: String(r.id) },
+          { column: "status", operator: "eq", value: "claimed" }
+        ]);
+        recovered += updated;
+      }
+      return recovered;
     },
 
     async claimInboundJob(id, now) {
@@ -365,6 +393,36 @@ export function createDatabaseMessagingStore(db: ConditionalDatabaseClient): Mes
         limit
       });
       return rows.map(mapOutbox);
+    },
+
+    async recoverStuckOutbox(cutoff, now, limit) {
+      const rows = await db.selectMany("outbox", {
+        filters: [
+          { column: "status", operator: "eq", value: "sending" },
+          { column: "claimed_at", operator: "lt", value: cutoff.toISOString() }
+        ],
+        orderBy: { column: "claimed_at", ascending: true },
+        limit
+      });
+      let recovered = 0;
+      for (const row of rows) {
+        const r = row as Record<string, unknown>;
+        const attempts = Number(r.attempts ?? 0) + 1;
+        const dead = attempts >= 8;
+        const updated = await updateWhere()("outbox", {
+          status: dead ? "dead" : "queued",
+          attempts,
+          not_before: now.toISOString(),
+          next_attempt_at: now.toISOString(),
+          payload_json: mergePayload(row, { last_error: "runner_crashed_or_stale_claim" }),
+          updated_at: now.toISOString()
+        }, [
+          { column: "id", operator: "eq", value: String(r.id) },
+          { column: "status", operator: "eq", value: "sending" }
+        ]);
+        recovered += updated;
+      }
+      return recovered;
     },
 
     async claimOutbox(id, now) {
@@ -430,6 +488,35 @@ export function createDatabaseMessagingStore(db: ConditionalDatabaseClient): Mes
         limit
       });
       return rows.map(mapTask);
+    },
+
+    async recoverStuckScheduledTasks(cutoff, now, limit) {
+      const rows = await db.selectMany("scheduled_tasks", {
+        filters: [
+          { column: "status", operator: "eq", value: "claimed" },
+          { column: "updated_at", operator: "lt", value: cutoff.toISOString() }
+        ],
+        orderBy: { column: "updated_at", ascending: true },
+        limit
+      });
+      let recovered = 0;
+      for (const row of rows) {
+        const r = row as Record<string, unknown>;
+        const attempts = Number(r.attempts ?? 0) + 1;
+        const dead = attempts >= 8;
+        const updated = await updateWhere()("scheduled_tasks", {
+          status: dead ? "dead" : "queued",
+          attempts,
+          run_at: now.toISOString(),
+          last_error: "runner_crashed_or_stale_claim",
+          updated_at: now.toISOString()
+        }, [
+          { column: "id", operator: "eq", value: String(r.id) },
+          { column: "status", operator: "eq", value: "claimed" }
+        ]);
+        recovered += updated;
+      }
+      return recovered;
     },
 
     async claimScheduledTask(id, now) {

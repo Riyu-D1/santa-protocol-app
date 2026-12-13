@@ -46,12 +46,32 @@ export class MemoryMessagingStore implements MessagingStore {
     return "inserted" as const;
   }
 
+  async findInboundJobByDedupeKey(dedupeKey: string) {
+    const job = [...this.inboundJobs.values()].find((candidate) => candidate.dedupeKey === dedupeKey);
+    return job ? clone(job) : null;
+  }
+
   async listDueInboundJobs(now: Date, limit: number) {
     return [...this.inboundJobs.values()]
       .filter((job) => job.status === "queued" && job.runAt <= now.toISOString())
       .sort((a, b) => a.runAt.localeCompare(b.runAt))
       .slice(0, limit)
       .map(clone);
+  }
+
+  async recoverStuckInboundJobs(cutoff: Date, now: Date, limit: number) {
+    let recovered = 0;
+    for (const job of this.inboundJobs.values()) {
+      if (recovered >= limit) break;
+      if (job.status !== "processing" || job.updatedAt >= cutoff.toISOString()) continue;
+      job.attempts += 1;
+      job.status = job.attempts >= 8 ? "dead" : "queued";
+      job.runAt = now.toISOString();
+      job.lastError = "runner_crashed_or_stale_claim";
+      job.updatedAt = now.toISOString();
+      recovered += 1;
+    }
+    return recovered;
   }
 
   async claimInboundJob(id: string, now = new Date()) {
@@ -94,6 +114,21 @@ export class MemoryMessagingStore implements MessagingStore {
       .sort((a, b) => a.nextAttemptAt.localeCompare(b.nextAttemptAt))
       .slice(0, limit)
       .map(clone);
+  }
+
+  async recoverStuckOutbox(cutoff: Date, now: Date, limit: number) {
+    let recovered = 0;
+    for (const job of this.outboxJobs.values()) {
+      if (recovered >= limit) break;
+      if (job.status !== "sending" || job.updatedAt >= cutoff.toISOString()) continue;
+      job.attempts += 1;
+      job.status = job.attempts >= 8 ? "dead" : "queued";
+      job.nextAttemptAt = now.toISOString();
+      job.lastError = "runner_crashed_or_stale_claim";
+      job.updatedAt = now.toISOString();
+      recovered += 1;
+    }
+    return recovered;
   }
 
   async claimOutbox(id: string, now = new Date()) {
@@ -144,6 +179,21 @@ export class MemoryMessagingStore implements MessagingStore {
       .sort((a, b) => a.runAt.localeCompare(b.runAt))
       .slice(0, limit)
       .map(clone);
+  }
+
+  async recoverStuckScheduledTasks(cutoff: Date, now: Date, limit: number) {
+    let recovered = 0;
+    for (const task of this.scheduledTasks.values()) {
+      if (recovered >= limit) break;
+      if (task.status !== "processing" || task.updatedAt >= cutoff.toISOString()) continue;
+      task.attempts += 1;
+      task.status = task.attempts >= 8 ? "dead" : "queued";
+      task.runAt = now.toISOString();
+      task.lastError = "runner_crashed_or_stale_claim";
+      task.updatedAt = now.toISOString();
+      recovered += 1;
+    }
+    return recovered;
   }
 
   async claimScheduledTask(id: string, now = new Date()) {

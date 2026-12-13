@@ -52,9 +52,10 @@ export function createLinqAdapter(options: LinqAdapterOptions = {}): MessagingPr
     async createGroup(input: CreateGroupInput) {
       const from = env.LINQ_FROM_NUMBER?.trim();
       if (!from) throw new Error("Missing required environment variable: LINQ_FROM_NUMBER");
+      if (input.recipients.length + 1 > capabilities.maxGroupSize) throw new Error(`Linq group exceeds maxGroupSize ${capabilities.maxGroupSize}`);
       const result = await linq().createChat({
         from,
-        to: input.recipients,
+        to: input.recipients.map(normaliseHandle),
         message: {
           parts: [{ type: "text", value: input.openingText }],
           idempotency_key: input.idempotencyKey

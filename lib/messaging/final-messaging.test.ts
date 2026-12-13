@@ -6,6 +6,7 @@ import { createLinqAdapter } from "./adapters/linq";
 import { createTwilioAdapter } from "./adapters/twilio";
 import { twilioSignature } from "./adapters/twilio-signature";
 import { inboundJobForEvent, runMessagingJobs } from "./jobs";
+import { createMessenger } from "./messenger";
 import { broadcast, createOutboxJob, flushOutbox } from "./outbox";
 import { createFinalMessagingProvider, finalMessagingProviderName } from "./registry";
 import { FakeDatabaseClient } from "../db/fake";
@@ -163,6 +164,57 @@ describe("durable messaging outbox", () => {
     expect(Date.parse(delayed?.nextAttemptAt ?? "")).toBeGreaterThan(Date.parse("2026-12-12T12:00:00Z"));
   });
 
+
+  it("runs the Guardian before enqueueing and stores rewritten text only", async () => {
+    const store = new MemoryMessagingStore();
+    const provider = createFakeAdapter();
+    const messenger = createMessenger(provider, store, {
+      guardian: async () => ({ verdict: "allow", text: "rewritten safe text" })
+    });
+
+    await expect(messenger.dm({
+      gameId: "game-1",
+      to: "+15550000001",
+      text: "unsafe original",
+      idempotencyKey: "guardian-key"
+    })).resolves.toBe("inserted");
+
+    expect([...store.outboxJobs.values()][0].text).toBe("rewritten safe text");
+
+    const blockedMessenger = createMessenger(provider, store, {
+      guardian: async () => ({ verdict: "blocked", reason: "test block" })
+    });
+    await expect(blockedMessenger.dm({
+      gameId: "game-1",
+      to: "+15550000001",
+      text: "secret leak",
+      idempotencyKey: "blocked-key"
+    })).resolves.toBe("blocked");
+    expect([...store.outboxJobs.values()].some((job) => job.idempotencyKey === "blocked-key")).toBe(false);
+  });
+
+
+  it("uses games.group_ref as the native group destination when provider groups exist", async () => {
+    const store = new MemoryMessagingStore();
+    const provider = createFakeAdapter({ groups: true });
+
+    const results = await broadcast(store, provider, {
+      gameId: "game-1",
+      groupRef: "provider-group-ref-1",
+      recipients: [{ handle: "+15550000001" }],
+      text: "Names are drawn",
+      idempotencyKey: "group-broadcast",
+      guardian: async () => ({ verdict: "allow", text: "Names are drawn" })
+    });
+
+    expect(results).toEqual(["inserted"]);
+    expect([...store.outboxJobs.values()][0]).toMatchObject({
+      targetType: "group",
+      destination: "provider-group-ref-1",
+      idempotencyKey: "group-broadcast"
+    });
+  });
+
   it("broadcast fans out portable direct texts when native groups are unavailable", async () => {
     const store = new MemoryMessagingStore();
     const provider = createFakeAdapter({ groups: false });
@@ -274,6 +326,54 @@ describe("fast-ack webhooks and job runner", () => {
     expect(second.acceptedEvents).toBe(0);
     expect(store.inboundJobs.size).toBe(1);
     expect([...store.inboundJobs.values()][0].status).toBe("queued");
+  });
+
+
+
+  it("rebuilds a missing inbound job when a duplicate webhook claim crashed mid-intake", async () => {
+    const store = new MemoryMessagingStore();
+    const provider = createFakeAdapter();
+    const body = JSON.stringify({ event_id: "event-crash", message_id: "message-crash", sender: "+15550000001", text: "JOIN" });
+    await store.claimWebhookEvent({ eventId: "event-crash", messageId: "message-crash", type: "message.received" });
+
+    const result = await handleProviderWebhook(provider, store, { rawBody: body, headers: new Headers() });
+
+    expect(result.acceptedEvents).toBe(1);
+    expect(store.inboundJobs.size).toBe(1);
+  });
+
+  it("recovers stale atomic claims back into the due queue", async () => {
+    const store = new MemoryMessagingStore();
+    const now = new Date();
+    await store.insertOutbox({
+      id: "stuck-1",
+      targetType: "direct",
+      destination: "+15550000001",
+      recipientHandle: "+15550000001",
+      text: "hello",
+      provider: "fake",
+      idempotencyKey: "stuck-key",
+      status: "queued",
+      attempts: 0,
+      nextAttemptAt: now.toISOString(),
+      replyingToRecipient: false,
+      createdAt: now.toISOString(),
+      updatedAt: now.toISOString()
+    });
+    const claimed = await store.claimOutbox("stuck-1", now);
+    expect(claimed?.status).toBe("sending");
+    store.outboxJobs.get("stuck-1")!.updatedAt = new Date(now.getTime() - 3 * 60_000).toISOString();
+
+    const counts = await runMessagingJobs({
+      store,
+      provider: createFakeAdapter(),
+      now: () => now,
+      processInbound: async () => undefined
+    });
+
+    expect(counts.outboxRecovered).toBe(1);
+    expect(counts.outboxSent).toBe(1);
+    expect(store.outboxJobs.get("stuck-1")?.status).toBe("sent");
   });
 
   it("processes inbound jobs through the registered engine hook and flushes outbox work", async () => {

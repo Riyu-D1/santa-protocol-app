@@ -22,9 +22,13 @@ The merged `outbox.game_id` column is still `NOT NULL`. The final product needs 
 
 Register a conversation-engine `processInbound` implementation with `runMessagingJobs`. The default is a compatibility bridge that replays only legacy Linq raw payloads through the old processor; it is not the final engine and deliberately errors for other providers. The engine should consume `InboundEvent` values from `lib/messaging/types.ts` directly and emit game messages only through `createMessenger(...).dm/broadcast`.
 
-The Guardian integration boundary is still owned by WS-C: existing outbound traffic remains Guardian-checked in `lib/linq/outbound`, while the new engine must run the same fail-closed Guardian check before calling the final messenger. Do not bypass `createMessenger` with direct provider calls.
+`createMessenger` runs the Guardian before durable enqueue by default through `createDatabaseMessengerGuardian`: game/player/assignment/wish context is loaded through WS-A helpers, missing context fails closed, rewritten text is what enters the outbox, and decisions are recorded in `guardian_events`. Tests may inject a deterministic Guardian override, but production WS-C code must not bypass `createMessenger` or call providers directly. Legacy outbound traffic remains separately Guardian-checked in `lib/linq/outbound` until WS-C replaces it.
 
 `MessagingStore.insertScheduledTask` is the scheduler write API for nudges, auto-finish and other future game work. Register task kinds with `createScheduledTaskHandler`; unknown kinds fail safely instead of being silently dropped.
+
+## Group references
+
+`groupRef` in the provider interface and `BroadcastInput` is exactly the value persisted in `games.group_ref` by WS-C. It is provider-neutral: for Linq it holds the Linq chat id, for fan-out providers it is absent/null and broadcast degrades to direct messages. Do not write new messaging state to the legacy Linq-only `games.group_chat_id`; that column is only a pre-launch compatibility input.
 
 ## Operational notes
 

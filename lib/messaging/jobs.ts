@@ -42,18 +42,22 @@ export interface RunMessagingJobsOptions {
   now?: () => Date;
   batchSize?: number;
   deadlineMs?: number;
+  staleClaimMs?: number;
 }
 
 export interface MessagingJobCounts {
+  inboundRecovered: number;
   inboundClaimed: number;
   inboundProcessed: number;
   inboundRetried: number;
   inboundDead: number;
+  outboxRecovered: number;
   outboxClaimed: number;
   outboxSent: number;
   outboxRetried: number;
   outboxDead: number;
   outboxSuppressed: number;
+  tasksRecovered: number;
   tasksClaimed: number;
   tasksProcessed: number;
   tasksRetried: number;
@@ -66,20 +70,28 @@ export async function runMessagingJobs(options: RunMessagingJobsOptions): Promis
   const batchSize = options.batchSize ?? 10;
   const processInbound = options.processInbound ?? legacyLinqInboundProcessor;
   const counts: MessagingJobCounts = {
+    inboundRecovered: 0,
     inboundClaimed: 0,
     inboundProcessed: 0,
     inboundRetried: 0,
     inboundDead: 0,
+    outboxRecovered: 0,
     outboxClaimed: 0,
     outboxSent: 0,
     outboxRetried: 0,
     outboxDead: 0,
     outboxSuppressed: 0,
+    tasksRecovered: 0,
     tasksClaimed: 0,
     tasksProcessed: 0,
     tasksRetried: 0,
     tasksDead: 0
   };
+
+  const staleCutoff = new Date(now.getTime() - (options.staleClaimMs ?? 2 * 60_000));
+  counts.inboundRecovered = await options.store.recoverStuckInboundJobs(staleCutoff, now, batchSize);
+  counts.outboxRecovered = await options.store.recoverStuckOutbox(staleCutoff, now, batchSize);
+  counts.tasksRecovered = await options.store.recoverStuckScheduledTasks(staleCutoff, now, batchSize);
 
   const dueInbound = await options.store.listDueInboundJobs(now, batchSize);
   for (const due of dueInbound) {
