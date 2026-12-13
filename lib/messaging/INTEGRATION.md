@@ -10,7 +10,7 @@ This branch implements the final messaging boundary against the WS-A schema now 
 - `outbox`: `chat_id`, `idempotency_key`, `attempts`, `not_before`, `next_attempt_at`, `claimed_at`, `provider` and `recipient_hash` map directly. Final-message fields (`target_type`, text, recipient handle, reply state, provider message id and last error) are stored in `payload_json` because the WS-A physical outbox is intentionally generic.
 - `scheduled_tasks`: kind, `dedupe_key`, `run_at`, attempts, `payload_json` and `last_error` map directly with the same `claimed/done` status mapping as inbound jobs.
 - `send_windows`: counter rows use `(scope, key, window_start)`. Claims use conditional count compare-and-set updates; callers pass a limit so over-limit reservations do not consume extra quota.
-- `opt_outs`: checked through the canonical `lib/trust/opt-outs` helper before every direct send. The legacy `suppression_list` is also checked temporarily for rows written before the privacy migration.
+- `opt_outs`: checked through the canonical `lib/trust/opt-outs` helper before every direct send.
 
 `DatabaseClient.updateWhere` is required and used for due-aware atomic `queued -> claimed/sending` transitions. The claim includes `run_at/next_attempt_at <= now`, so a row requeued for backoff cannot be immediately reclaimed by a parallel worker.
 

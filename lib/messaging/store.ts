@@ -3,7 +3,6 @@ import type { DatabaseClient, DbFilter } from "../db/client";
 import { redactText } from "../linq/privacy";
 import { handleHash as trustHandleHash } from "../trust/handles";
 import { isOptedOut as trustIsOptedOut } from "../trust/opt-outs";
-import { hashPhone } from "../trust/phone-crypto";
 import type { InboundEvent, MessagingProviderName } from "./types";
 
 export type OutboxStatus = "queued" | "sending" | "sent" | "failed" | "dead" | "suppressed";
@@ -500,12 +499,7 @@ export function createDatabaseMessagingStore(db: ConditionalDatabaseClient): Mes
     },
 
     async isOptedOut(handle) {
-      if (await trustIsOptedOut(handle, db)) return true;
-      // Transitional compatibility with the pre-privacy suppression table; the
-      // canonical final table is opt_outs above.
-      const suppressionHash = hashPhone(handle);
-      const suppression = await db.selectOneBy("suppression_list", "handle_hash", suppressionHash).catch(() => null) as { removed_at?: string | null } | null;
-      return Boolean(suppression && !suppression.removed_at);
+      return trustIsOptedOut(handle, db);
     },
 
     async logOutbound(job, providerMessageId) {
