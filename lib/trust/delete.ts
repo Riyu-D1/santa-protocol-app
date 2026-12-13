@@ -32,10 +32,15 @@ export async function erasePersonalDataByPhone(phone: string, db?: DatabaseClien
   const gamesTouched = new Set<string>();
   let playersErased = 0;
 
-  const playerRows = (await client.selectMany("players", {
+  const byHandle = (await client.selectMany("players", {
     filters: [{ column: "handle", operator: "eq", value: phone }],
     limit: 500
   })) as Array<{ id: string; game_id: string }>;
+  const byNormalised = (await client.selectMany("players", {
+    filters: [{ column: "handle_normalised", operator: "eq", value: phone }],
+    limit: 500
+  })) as Array<{ id: string; game_id: string }>;
+  const playerRows = [...new Map([...byHandle, ...byNormalised].map((row) => [row.id, row])).values()];
 
   for (const player of playerRows) {
     gamesTouched.add(player.game_id);
