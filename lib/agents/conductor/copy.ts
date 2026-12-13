@@ -1,36 +1,79 @@
+import type { GameState } from "../../types";
+
 export const allowedEmoji = ["🎅", "🎁", "🤫", "✅", "🎄"] as const;
 
 export const copy = {
-  welcome:
-    "Santa Protocol · Conductor\nRight, you're in, and what a jolly start. I'll keep the secret bits in this DM; text STOP any time to leave.",
-  alreadyJoined:
-    "Santa Protocol · Conductor\nYou're already in, and I'm glad of the company. I'll keep the secret bits in this DM; text STOP any time to leave.",
-  joinUnknown: "I couldn't find that game, I'm afraid. Text JOIN to start your own.",
+  welcome: (code: string) =>
+    `Santa Protocol · Conductor\nYou're in Secret Santa ${code}. I'll guide you one step at a time here; text STOP any time to leave. 🎅`,
+  joinNextSteps:
+    "Nothing to reply yet. Vote once when the budget poll appears; the draw happens when everyone votes, or after 10 minutes.",
+  alreadyJoined: (code: string) =>
+    `Santa Protocol · Conductor\nYou're already in Secret Santa ${code}. I'll send the next step here when it's time; text STOP to leave.`,
+  joinUnknown: "I couldn't find that game. Check the code and text JOIN CODE, or text JOIN to start your own.",
   zeroSignupWelcome: (code: string) =>
-    `Santa Protocol · Conductor\nYou're hosting Secret Santa ${code}, and it's a jolly one. Friends text JOIN ${code} to this number; text STOP to leave. 🎅`,
+    `Santa Protocol · Conductor\nYou're hosting Secret Santa ${code}. Tell friends to text JOIN ${code} to this number; text STOP to leave. 🎅`,
+  zeroSignupNextSteps:
+    "You need three players including you. Once they join, I'll open the group chat and budget poll; the draw happens when everyone votes, or after 10 minutes.",
   joinReminder: (code: string) =>
-    `You're already in ${code}, and I'm glad of it. Friends join by texting JOIN ${code} to this number; text STOP to leave.`,
-  liveBoard: (url: string) => `The live board awaits: ${url}\nText STOP to leave.`,
+    `You're already in ${code}; nothing to reply yet. Friends text JOIN ${code} here; the draw happens when everyone votes, or after 10 minutes.`,
+  liveBoard: (url: string) => `Follow each step on the live board: ${url}\nText STOP to leave.`,
   stopped: "You're out, with my thanks. No more Santa Protocol messages. 🎄",
-  groupOpening: "Santa Protocol · Conductor\nThe crew is assembled, and I'm delighted. Budget poll is next; text STOP to leave.",
-  pollIntro: "Pick a budget cap, my friends. I'll close the poll at the deadline; text STOP to leave.",
-  pollClosed: "The budget is locked, and a fine one it is. Names are being drawn quietly. 🤫",
-  namesDrawn: "The names are drawn, my dears. Check your DMs and don't tell a soul. 🤫",
-  interviewsStarted: "Interviews are open in your DMs, and I'm all ears. Tell me what you like; text STOP to leave.",
-  collecting: "The gift ideas are in, splendid. The pot card follows in your DM; text STOP to leave.",
-  ready: "Everything is ready, and the tree is up. Santa is on his way. 🎄",
+  groupOpening:
+    "Santa Protocol · Conductor\nWelcome to your Secret Santa group. Step 1: vote once in the budget poll I'm about to send.",
+  pollIntro: "Vote once now. The draw happens as soon as everyone has voted, or when this poll closes in 10 minutes.",
+  pollClosed: "Budget locked. Step 2: I'm drawing the Secret Santa names now, quietly. 🤫",
+  namesDrawn:
+    "The draw is done: everyone has one person, but the names stay secret for now. Next, answer the Interviewer's private questions. 🤫",
+  interviewsStarted:
+    "Step 3: the Interviewer is messaging you privately now. Answer there; short replies are fine and your answers stay secret.",
+  collecting: "All wishlists are in. Step 4: Gift Scout is finding ideas; next you'll hear about the pot in your DM.",
+  ready: "Everything is ready. Step 5: Santa will reveal the matches in this group right now. 🎄",
   guardianBlock: "Nice try. I can't say who has whom.",
-  santaTease: "The secrets are polished and ready, my friends. Hold tight. 🎅",
-  santaGroupReveal: "Ho ho ho. The truth is out: every gift has found its maker. 🎅",
+  santaTease: "Final step: gifts and payments are ready. Santa is revealing the matches now. 🎅",
+  santaGroupReveal: "Ho ho ho, the matches are out and the gift exchange is complete. Check your DM for your person. 🎅",
   shareHook: (url: string) => `Fancy running one for your own merry lot? Start yours here: ${url} 🎁`,
   santaRevealDm: (receiverName: string) => `Your person was ${receiverName} all along, and I'm so pleased. 🎅`
 } as const;
 
+export function joinClosedCopy(state: GameState): string {
+  if (state === "DRAFT") return "That game is not open yet. Text JOIN to start your own instead.";
+  if (state === "REVEALED" || state === "CLOSED") {
+    return "That gift exchange is complete, so joining is closed. Text JOIN to start your own.";
+  }
+  if (state === "LOCKED") return "Voting has closed for that game, so joining is closed. Text JOIN to start your own.";
+  return "The draw is done for that game, so joining is closed. Text JOIN to start your own.";
+}
+
+export function dmStageCopy(state: GameState): string | null {
+  switch (state) {
+    case "DRAFT":
+    case "OPEN":
+      return "We're at the joining stage. Nothing to reply yet; once three players are in, I'll open the budget poll.";
+    case "POLLING":
+      return "We're at the budget-vote stage. Vote once in the group; the draw happens when everyone votes, or after 10 minutes.";
+    case "LOCKED":
+      return "We're at the draw stage. Names are being drawn quietly; the Interviewer will DM you next.";
+    case "DRAWN":
+      return "The draw just finished. The Interviewer will message you here shortly; nothing to reply yet.";
+    case "INTERVIEWING":
+      return null;
+    case "COLLECTING":
+      return "Wish interviews are done. We're at the gift-ideas and payment stage; Santa reveals once payments are complete.";
+    case "READY":
+      return "We're at the final stage. Santa is revealing the matches now.";
+    case "REVEALED":
+    case "CLOSED":
+      return "The gift exchange is complete. Matches were sent privately; no reply is needed.";
+  }
+}
+
 export const fixedCopyValues = [
-  copy.welcome,
-  copy.alreadyJoined,
+  copy.welcome("ABCD"),
+  copy.joinNextSteps,
+  copy.alreadyJoined("ABCD"),
   copy.joinUnknown,
   copy.zeroSignupWelcome("ABCD"),
+  copy.zeroSignupNextSteps,
   copy.joinReminder("ABCD"),
   copy.liveBoard("https://example.com/live/ABCD"),
   copy.stopped,
@@ -45,5 +88,9 @@ export const fixedCopyValues = [
   copy.santaTease,
   copy.santaGroupReveal,
   copy.shareHook("https://example.com/?ref=0123456789abcdef0123456789abcdef"),
-  copy.santaRevealDm("Alex")
+  copy.santaRevealDm("Alex"),
+  joinClosedCopy("DRAFT"),
+  joinClosedCopy("LOCKED"),
+  joinClosedCopy("REVEALED"),
+  ...(["OPEN", "DRAFT", "POLLING", "LOCKED", "DRAWN", "COLLECTING", "READY", "REVEALED", "CLOSED"] as const).map((state) => dmStageCopy(state) ?? "")
 ] as const;

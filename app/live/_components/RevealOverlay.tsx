@@ -2,20 +2,16 @@
 
 import confetti from "canvas-confetti";
 import { useEffect } from "react";
-import type { PublicPair } from "../_lib/public-view";
 import styles from "../live.module.css";
 
 const COLOURS = ["#C8102E", "#FFFFFF", "#A3A3A3", "#6B6B6B"];
 
-export function RevealOverlay({
-  open,
-  pairs,
-  onClose
-}: {
-  open: boolean;
-  pairs: PublicPair[];
-  onClose: () => void;
-}) {
+/**
+ * Completion overlay. Pairs are never shown here or anywhere on the board:
+ * matches go out in private Santa DMs, so this card only announces that the
+ * gift exchange is complete.
+ */
+export function RevealOverlay({ open, onClose }: { open: boolean; onClose: () => void }) {
   useEffect(() => {
     if (!open) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -40,18 +36,10 @@ export function RevealOverlay({
   if (!open) return null;
 
   return (
-    <div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Reveal">
+    <div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Gift exchange complete">
       <div className={styles.overlayCard}>
-        <p className={styles.revealWord}>Revealed</p>
-        <p>The draw is no longer secret.</p>
-        <div>
-          {pairs.map((pair) => (
-            <p key={`${pair.giverLabel}-${pair.receiverLabel}`} className={`${styles.pair} ${styles.pairIn}`}>
-              <span>{pair.giverLabel}</span>
-              <span className={styles.muted}>gives to {pair.receiverLabel}</span>
-            </p>
-          ))}
-        </div>
+        <p className={styles.revealWord}>Gift exchange complete</p>
+        <p>Matches were sent privately. No pairs are shown on this board.</p>
         <button type="button" className={styles.button} onClick={onClose}>
           Show the board
         </button>

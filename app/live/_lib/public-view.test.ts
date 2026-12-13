@@ -69,17 +69,43 @@ describe("public live view", () => {
     ]);
   });
 
-  it("shows pairs only after reveal", () => {
+  it("never exposes pairs, even after reveal", () => {
     const hidden = toPublicView(mockRecords("board", referrals));
     expect(hidden.pairs).toBeNull();
     const revealed = mockPublicView("reveal", referrals);
     assertPublicSafe(revealed);
     expect(revealed.revealed).toBe(true);
-    expect(revealed.pairs).toEqual([
-      { giverLabel: "Ada", receiverLabel: "Ben" },
-      { giverLabel: "Ben", receiverLabel: "Chi" },
-      { giverLabel: "Chi", receiverLabel: "Ada" }
-    ]);
+    expect(revealed.pairs).toBeNull();
+    // Count-only draw information may remain.
+    expect(revealed.assignmentCount).toBe(3);
+    const json = JSON.stringify(revealed);
+    expect(json).not.toContain("gives to");
+    expect(json).not.toContain("giverLabel");
+    expect(json).not.toContain("receiverLabel");
+  });
+
+  it("never exposes pairs for a closed game either", () => {
+    const records = mockRecords("reveal", referrals);
+    records.game = { ...records.game, state: "CLOSED" };
+    const closed = toPublicView(records);
+    assertPublicSafe(closed);
+    expect(closed.revealed).toBe(true);
+    expect(closed.game.state).toBe("CLOSED");
+    expect(closed.pairs).toBeNull();
+    expect(closed.assignmentCount).toBe(3);
+    const json = JSON.stringify(closed);
+    expect(json).not.toContain("gives to");
+    expect(json).not.toContain("+447700900111");
+  });
+
+  it("assertPublicSafe rejects any pairs, before or after reveal", () => {
+    const pair = [{ giverLabel: "Ada", receiverLabel: "Ben" }];
+    const hidden = { ...mockPublicView("board", referrals), pairs: pair };
+    expect(() => assertPublicSafe(hidden)).toThrow(/pairs/);
+    const revealed = { ...mockPublicView("reveal", referrals), pairs: pair };
+    expect(() => assertPublicSafe(revealed)).toThrow(/pairs/);
+    const empty = { ...mockPublicView("reveal", referrals), pairs: [] };
+    expect(() => assertPublicSafe(empty)).toThrow(/pairs/);
   });
 
   it("labels demo payments as mock without inventing a referral count", () => {

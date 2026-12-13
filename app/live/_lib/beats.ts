@@ -48,7 +48,20 @@ export interface ScenePoll {
   options: { id: string; text: string; votes: number }[];
 }
 
-export type ScenePhase = "Lobby" | "Group chat" | "Wishlists" | "Gift search" | "Draw" | "Budget" | "Payments" | "Revealed" | "Closed";
+/**
+ * The one source of truth for board phase labels. Plain English, no jargon:
+ * a first-time viewer should know what is happening without knowing the rules.
+ */
+export type ScenePhase =
+  | "Waiting for players"
+  | "Group chat open"
+  | "Collecting wishlists"
+  | "Finding gift ideas"
+  | "Names drawn secretly"
+  | "Choosing the budget"
+  | "Collecting payments"
+  | "Gift exchange complete"
+  | "Game complete";
 
 export interface SceneSnapshot {
   /** Players visible in the scene so far (joined). */
@@ -61,7 +74,7 @@ export interface SceneSnapshot {
   payments: ScenePayment[];
   poll: ScenePoll | null;
   revealed: boolean;
-  /** Pairs only after reveal, otherwise null. */
+  /** Always null: pairs never appear on the board, even after reveal. Matches go out in private DMs. */
   pairs: PublicPair[] | null;
   phase: ScenePhase;
 }
@@ -83,7 +96,7 @@ export const SCENE_BEAT_MS: Record<BeatKind, number> = {
 export const TIMELINE_BEAT_MS = 900;
 
 /** Fixed system line for the reveal beat. Count-free and name-free, so it is always public. */
-export const REVEAL_SUMMARY = "The draw is revealed.";
+export const REVEAL_SUMMARY = "The gift exchange is complete; matches were sent privately.";
 
 const LOBBY_STATES: ReadonlySet<GameState> = new Set<GameState>(["DRAFT", "OPEN"]);
 
@@ -137,32 +150,33 @@ function latest(played: SceneBeat[], kind: BeatKind): SceneBeat | null {
 }
 
 const PHASE_BY_KIND: Record<BeatKind, ScenePhase> = {
-  join: "Lobby",
-  group_created: "Group chat",
-  player_added: "Group chat",
-  wishlist: "Wishlists",
-  search: "Gift search",
-  draw: "Draw",
-  budget: "Budget",
-  payment: "Payments",
-  reveal: "Revealed"
+  join: "Waiting for players",
+  group_created: "Group chat open",
+  player_added: "Group chat open",
+  wishlist: "Collecting wishlists",
+  search: "Finding gift ideas",
+  draw: "Names drawn secretly",
+  budget: "Choosing the budget",
+  payment: "Collecting payments",
+  reveal: "Gift exchange complete"
 };
 
 const PHASE_BY_STATE: Record<GameState, ScenePhase> = {
-  DRAFT: "Lobby",
-  OPEN: "Lobby",
-  POLLING: "Budget",
-  LOCKED: "Budget",
-  DRAWN: "Draw",
-  INTERVIEWING: "Wishlists",
-  COLLECTING: "Payments",
-  READY: "Payments",
-  REVEALED: "Revealed",
-  CLOSED: "Closed"
+  DRAFT: "Waiting for players",
+  OPEN: "Waiting for players",
+  POLLING: "Choosing the budget",
+  LOCKED: "Choosing the budget",
+  DRAWN: "Names drawn secretly",
+  INTERVIEWING: "Collecting wishlists",
+  COLLECTING: "Collecting payments",
+  READY: "Collecting payments",
+  REVEALED: "Gift exchange complete",
+  CLOSED: "Game complete"
 };
 
 /**
- * What the scene shows after the played beats. Counts only: never who has whom before reveal.
+ * What the scene shows after the played beats. Counts only: never who has whom, not even after
+ * the reveal — matches go out in private Santa DMs and this board stays pair-free.
  * Live games without stored events still show their real players and state, with no invented beats.
  */
 export function sceneSnapshot(view: PublicLiveView, played: SceneBeat[]): SceneSnapshot {
@@ -225,13 +239,14 @@ export function sceneSnapshot(view: PublicLiveView, played: SceneBeat[]): SceneS
       : null;
 
   const revealed = view.revealed && (playedKind("reveal") || all.length === 0);
-  const pairs = revealed ? (view.pairs ?? null) : null;
+  // Pairs never reach the scene, whatever the view carries: the board stays pair-free even after reveal.
+  const pairs: PublicPair[] | null = null;
 
   const last = played.at(-1);
   let phase: ScenePhase;
-  if (revealed) phase = view.game.state === "CLOSED" ? "Closed" : "Revealed";
+  if (revealed) phase = view.game.state === "CLOSED" ? "Game complete" : "Gift exchange complete";
   else if (last) phase = PHASE_BY_KIND[last.kind];
-  else if (all.length > 0) phase = "Lobby";
+  else if (all.length > 0) phase = "Waiting for players";
   else phase = PHASE_BY_STATE[view.game.state];
 
   return { players, groupCreated, wishCount, searchCount, drawCount, payments, poll, revealed, pairs, phase };

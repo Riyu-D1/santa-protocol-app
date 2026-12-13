@@ -73,6 +73,10 @@ export interface PublicPoll {
   resultOptionId: string | null;
 }
 
+/**
+ * Shape of a drawn pair. The public board never carries these: matches go out in
+ * private Santa DMs only, so `pairs` is null in every public view, even after reveal.
+ */
 export interface PublicPair {
   giverLabel: string;
   receiverLabel: string;
@@ -107,6 +111,7 @@ export interface PublicLiveView {
   payments: PublicPayment[];
   assignmentCount: number;
   revealed: boolean;
+  /** Always null: pairs are never shown on this board, even after reveal. Count-only via assignmentCount. */
   pairs: PublicPair[] | null;
   referrals: PublicReferrals;
   agents: PublicAgent[];
@@ -205,13 +210,6 @@ export function toPublicView(records: LiveRecords): PublicLiveView {
 
   const activeAgents = new Set(feed.map((item) => item.agent));
 
-  const pairs = revealed
-    ? records.assignments.map((assignment) => ({
-        giverLabel: playerLabel(byId.get(assignment.giver_id)),
-        receiverLabel: playerLabel(byId.get(assignment.receiver_id))
-      }))
-    : null;
-
   return {
     mock: records.game.is_demo && records.game.code.toUpperCase() === "MOCK",
     game: {
@@ -250,7 +248,8 @@ export function toPublicView(records: LiveRecords): PublicLiveView {
     }),
     assignmentCount: records.assignments.length,
     revealed,
-    pairs,
+    // Never the pairing: matches are only ever sent in private Santa DMs.
+    pairs: null,
     referrals: records.referrals,
     agents: ROSTER.map((name) => ({
       name,
@@ -281,8 +280,8 @@ function workshopFrom(records: LiveRecords): WorkshopEvent[] {
 }
 
 export function assertPublicSafe(view: PublicLiveView): void {
-  if (!view.revealed && view.pairs !== null) {
-    throw new Error("assignments were included before reveal");
+  if (view.pairs !== null) {
+    throw new Error("pairs must never appear in the public view, even after reveal");
   }
   const walk = (node: unknown): void => {
     if (!node || typeof node !== "object") return;

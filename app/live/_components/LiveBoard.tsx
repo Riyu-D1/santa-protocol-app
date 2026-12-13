@@ -47,7 +47,7 @@ export function LiveBoard({
           {view.mock ? <span className={`${styles.chip} ${styles.chipMock}`}>Mock</span> : null}
           {!view.mock && view.game.isDemo ? <span className={`${styles.chip} ${styles.chipMock}`}>Demo</span> : null}
           <h1 className={styles.gameName}>{view.game.name}</h1>
-          {live ? <span className={styles.liveDot} role="img" aria-label="Live" /> : <span className={styles.muted}>Closed</span>}
+          {live ? <span className={styles.liveDot} role="img" aria-label="Live" /> : <span className={styles.muted}>Game complete</span>}
         </div>
       </header>
 

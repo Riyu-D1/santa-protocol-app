@@ -3,7 +3,7 @@ import { createInterviewer, handleDm as interviewerHandleDm } from "../agents/in
 import { onPaymentSucceeded as treasurerOnPaymentSucceeded } from "../agents/treasurer";
 import { games, messages, payments, players, polls, type DatabaseClient } from "../db";
 import type { Game, InternalEvent, Player } from "../types";
-import { copy } from "../agents/conductor/copy";
+import { copy, dmStageCopy, joinClosedCopy } from "../agents/conductor/copy";
 import type { AiReplyResult, ConductorAiTelemetry } from "../agents/conductor/ai-reply";
 import { send, sendSystemText } from "./outbound";
 import { createLinqClient, type LinqClient } from "./client";
@@ -116,6 +116,13 @@ async function handleJoin(
 ): Promise<void> {
   const db = deps.db;
 
+  if (
+    event.messageId &&
+    (await messages.listByGame(game.id, db)).some((row) => row.direction === "in" && row.linq_message_id === event.messageId)
+  ) {
+    return;
+  }
+
   if (refCode && !game.referred_by_game_id) {
     const referrer = await games.getByRefCode(refCode, db);
     if (referrer && referrer.id !== game.id) await games.update(game.id, { referred_by_game_id: referrer.id }, db);
@@ -123,6 +130,12 @@ async function handleJoin(
 
   let player = await players.getByGameAndHandle(game.id, event.senderHandle, db);
   const created = !player;
+  const joinOpen = game.state === "OPEN" || game.state === "POLLING";
+  if (created && !joinOpen) {
+    await logInbound(game, null, event, db);
+    await sendSystemReply(event, joinClosedCopy(game.state), "join-closed", deps);
+    return;
+  }
   if (!player) {
     player = await players.create(
       {
@@ -152,19 +165,41 @@ async function handleJoin(
   await logInbound(game, player, event, db);
 
   if (created) {
+    const isOrganiser = !game.organiser_player_id;
     await (deps.outboundSend ?? send)(
       {
         gameId: game.id,
         chatId: event.chatId,
-        parts: [{ type: "text", value: copy.welcome }],
+        parts: [{ type: "text", value: isOrganiser ? copy.zeroSignupWelcome(game.code) : copy.welcome(game.code) }],
         idempotencyKey: `game:${game.id}:conductor:join:${player.id}`,
         agent: "conductor"
       },
       { db }
     );
+    await (deps.outboundSend ?? send)(
+      {
+        gameId: game.id,
+        chatId: event.chatId,
+        parts: [{ type: "text", value: isOrganiser ? copy.zeroSignupNextSteps : copy.joinNextSteps }],
+        idempotencyKey: `game:${game.id}:conductor:join-next:${player.id}`,
+        agent: "conductor"
+      },
+      { db }
+    );
 
-    if (!game.organiser_player_id) await games.update(game.id, { organiser_player_id: player.id }, db);
+    if (isOrganiser) await games.update(game.id, { organiser_player_id: player.id }, db);
     await invokeConductor({ type: "player.joined", game_id: game.id, player_id: player.id }, deps);
+  } else {
+    await (deps.outboundSend ?? send)(
+      {
+        gameId: game.id,
+        chatId: event.chatId,
+        parts: [{ type: "text", value: copy.alreadyJoined(game.code) }],
+        idempotencyKey: `game:${game.id}:conductor:already-joined:${player.id}:${inboundMessageKey(event)}`,
+        agent: "conductor"
+      },
+      { db }
+    );
   }
 }
 
@@ -174,6 +209,25 @@ function inboundMessageKey(event: NormalisedMessageEvent): string {
 
 function systemReplyIdempotencyKey(event: NormalisedMessageEvent, purpose: string): string {
   return `linq:inbound:${inboundMessageKey(event)}:system:${purpose}`;
+}
+
+async function sendSystemReply(
+  event: NormalisedMessageEvent,
+  text: string,
+  purpose: string,
+  deps: ProcessWebhookDependencies
+): Promise<void> {
+  const input = {
+    chatId: event.chatId,
+    text,
+    idempotencyKey: systemReplyIdempotencyKey(event, purpose)
+  };
+  if (deps.systemTextSend) {
+    await deps.systemTextSend(input);
+    return;
+  }
+  const linq = deps.linq?.sendMessage ? (deps.linq as Pick<LinqClient, "sendMessage">) : undefined;
+  await sendSystemText(input, { linq });
 }
 
 async function sendUnknownJoinReply(
@@ -201,17 +255,7 @@ async function sendUnknownJoinReply(
     return;
   }
 
-  const input = {
-    chatId: event.chatId,
-    text: copy.joinUnknown,
-    idempotencyKey: systemReplyIdempotencyKey(event, "unknown-join")
-  };
-  if (deps.systemTextSend) {
-    await deps.systemTextSend(input);
-    return;
-  }
-  const linq = deps.linq?.sendMessage ? (deps.linq as Pick<LinqClient, "sendMessage">) : undefined;
-  await sendSystemText(input, { linq });
+  await sendSystemReply(event, copy.joinUnknown, "unknown-join", deps);
 }
 
 function liveBoardUrl(game: Game, deps: ProcessWebhookDependencies): string | null {
@@ -238,6 +282,17 @@ async function sendZeroSignupMessages(
       chatId: event.chatId,
       parts: [{ type: "text", value: copy.zeroSignupWelcome(game.code) }],
       idempotencyKey: `game:${game.id}:conductor:zero-signup-welcome:${player.id}`,
+      agent: "conductor"
+    },
+    { db: deps.db }
+  );
+
+  await outboundSend(
+    {
+      gameId: game.id,
+      chatId: event.chatId,
+      parts: [{ type: "text", value: copy.zeroSignupNextSteps }],
+      idempotencyKey: `game:${game.id}:conductor:zero-signup-next:${player.id}`,
       agent: "conductor"
     },
     { db: deps.db }
@@ -411,14 +466,28 @@ async function processInboundMessage(event: NormalisedMessageEvent, deps: Proces
   }
 
   const { game, player } = existingContext;
-  if (!player.dm_chat_id) await players.update(player.id, { dm_chat_id: event.chatId }, db);
+  if (player.dm_chat_id !== event.chatId) await players.update(player.id, { dm_chat_id: event.chatId }, db);
   await logInbound(game, player, event, db);
 
   let wishUpdated = false;
-  try {
-    wishUpdated = Boolean(await runInterviewerDm(game.id, player.id, event.text, event.media, deps));
-  } catch (error) {
-    if (!isNotImplemented(error)) throw error;
+  const stageCopy = dmStageCopy(game.state);
+  if (stageCopy) {
+    await (deps.outboundSend ?? send)(
+      {
+        gameId: game.id,
+        chatId: event.chatId,
+        parts: [{ type: "text", value: stageCopy }],
+        idempotencyKey: `game:${game.id}:conductor:dm-stage:${player.id}:${inboundMessageKey(event)}`,
+        agent: "conductor"
+      },
+      { db }
+    );
+  } else {
+    try {
+      wishUpdated = Boolean(await runInterviewerDm(game.id, player.id, event.text, event.media, deps));
+    } catch (error) {
+      if (!isNotImplemented(error)) throw error;
+    }
   }
   await invokeConductor(
     {

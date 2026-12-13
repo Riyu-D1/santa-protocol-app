@@ -18,11 +18,18 @@ describe("GET /api/dashboard/state", () => {
     expect(JSON.stringify(body)).not.toContain("+447700900111");
   });
 
-  it("includes pairs only on the reveal fixture", async () => {
+  it("keeps pairs null on the reveal fixture too", async () => {
     const response = await GET(new Request("http://localhost/api/dashboard/state?game=MOCK&moment=reveal"));
     const body = await response.json();
     expect(body.revealed).toBe(true);
-    expect(body.pairs).toHaveLength(3);
+    // Pairs are never on the board, even after reveal: matches go out in private Santa DMs.
+    expect(body.pairs).toBeNull();
+    expect(body.assignmentCount).toBe(3);
+    const json = JSON.stringify(body);
+    expect(json).not.toContain("gives to");
+    expect(json).not.toContain("giverLabel");
+    expect(json).not.toContain("receiverLabel");
+    expect(json).not.toContain("+447700900111");
   });
 
   it("does not invent a missing game when the database is down", async () => {
