@@ -1,10 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { closeDuePolls, recoverOpenGames } from "@/lib/agents/conductor";
-import { runDueJobs } from "@/lib/jobs";
-import "@/lib/jobs/handlers";
-import { flushOutbox as flushLegacyOutbox } from "@/lib/linq/outbound";
-import { reprocessStaleWebhookEvents } from "@/lib/linq/reaper";
 import { createConductorJobIntegration } from "@/lib/agents/conductor/messaging-runtime";
 import { runMessagingJobs } from "@/lib/messaging/jobs";
 import { getMessagingRuntime } from "@/lib/messaging/runtime";
@@ -53,7 +48,7 @@ async function run(request: Request) {
   const runtime = getMessagingRuntime();
   const started = Date.now();
   const retentionSchedule = await settled(() => ensureDailyRetentionTask(runtime.store));
-  const [messaging, legacyOutbox, legacyJobs, closedPolls, recoveredOpenGames, webhookReaper, purge] = await Promise.all([
+  const [messaging, purge] = await Promise.all([
     settled(() => {
       const integration = createConductorJobIntegration(runtime.provider, runtime.store, {
         "retention.sweep": async () => {
@@ -69,15 +64,10 @@ async function run(request: Request) {
         handleScheduledTask: integration.handleScheduledTask
       });
     }),
-    settled(() => flushLegacyOutbox({ limit: 30 })),
-    settled(() => runDueJobs()),
-    settled(() => closeDuePolls()),
-    settled(() => recoverOpenGames()),
-    settled(() => reprocessStaleWebhookEvents()),
     settled(() => purgeExpiredPersonalData())
   ]);
 
-  const parts = { retentionSchedule, messaging, legacyOutbox, legacyJobs, closedPolls, recoveredOpenGames, webhookReaper, purge };
+  const parts = { retentionSchedule, messaging, purge };
   const errors = Object.fromEntries(Object.entries(parts).flatMap(([key, value]) => value.error ? [[key, value.error]] : []));
   return NextResponse.json({
     ok: Object.keys(errors).length === 0,
