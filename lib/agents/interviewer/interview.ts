@@ -208,6 +208,12 @@ function preservesCriticalMeaning(draft: string, candidate: string): boolean {
     }
   }
 
+  if (normalisedDraft.includes("already got your list")) {
+    if (!passes(normalisedCandidate.includes("list") && /\b(private|secret|safe)\b/.test(normalisedCandidate))) {
+      return false;
+    }
+  }
+
   if (normalisedDraft.includes("couldn't read that")) {
     if (!passes(/\b(couldn't|could not|unable)\b/.test(normalisedCandidate) && normalisedCandidate.includes("read"))) {
       return false;

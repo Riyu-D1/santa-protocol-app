@@ -142,7 +142,18 @@ const NONCOMMITTAL_PHRASES = new Set([
   "easy",
   "maybe",
   "perhaps",
-  "possibly"
+  "possibly",
+  "maybe not",
+  "i guess",
+  "i guess so",
+  "i think",
+  "i think so",
+  "i suppose",
+  "i suppose so",
+  "kind of",
+  "sort of",
+  "kinda",
+  "sorta"
 ]);
 
 const UNCERTAIN_WITH_TRAILING =

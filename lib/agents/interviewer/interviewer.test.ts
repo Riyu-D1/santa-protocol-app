@@ -247,7 +247,10 @@ describe("[MOCK] interviewer", () => {
       "up to you",
       "no preference",
       "don't mind",
-      "meh"
+      "meh",
+      "I guess",
+      "kind of",
+      "maybe not"
     ];
 
     for (const answer of answers) {
