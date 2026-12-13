@@ -27,7 +27,7 @@ describe("duplicate webhook delivery", () => {
 
     expect(world.engine.allGames()).toHaveLength(1);
     const welcomes = world.provider.sent.filter(
-      (m) => m.to === HOST && m.text.includes("Your game code")
+      (m) => m.to === HOST && m.text.includes("What should we call you?")
     );
     expect(welcomes).toHaveLength(1);
   });

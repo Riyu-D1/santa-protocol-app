@@ -151,7 +151,7 @@ describe("B1: joiners after the third player are full participants", () => {
     await drawGame(world);
     expect(world.engine.gameByCode(code)?.state).toBe("OPEN");
     const explanation = world.provider.sent.filter(
-      (m) => m.to === HOST && m.text.includes("at least 3")
+      (m) => m.to === HOST && /at least (3|three)/.test(m.text)
     );
     expect(explanation).toHaveLength(1);
   });

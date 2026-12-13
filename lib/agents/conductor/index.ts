@@ -581,3 +581,5 @@ export async function handleEvent(event: InternalEvent, deps: ConductorDependenc
     if (game?.state === "READY") await (deps.reveal ?? santaReveal)(event.game_id, { db: deps.db, send: deps.outboundSend });
   }
 }
+
+export { createConductorConversationEngine } from "./conversation";

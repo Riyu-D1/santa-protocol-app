@@ -11,6 +11,7 @@ export { enforceGiftMessage, formatGiftIdeasMessage, formatPrice } from "./forma
 export { composeGiftScoutMessage } from "./message";
 export { clearReplyTelemetry, giftScoutReply, lastReplyTelemetry, NEBIUS_REPLY_TIMEOUT_MS } from "./reply";
 export type { ScoutIdea } from "./types";
+export { createAiGiftIdeaProvider, createEngineGiftScout, deterministicGiftFallback, type EngineGiftIdeaRequest, type EngineGiftScoutOptions } from "./engine";
 
 export class GiftScoutError extends Error {
   constructor(message: string) {

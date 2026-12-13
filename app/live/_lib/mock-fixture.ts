@@ -61,6 +61,9 @@ const players: Player[] = [
     joined_via: "sms_link",
     handle_normalised: null,
     name_set_at: null,
+    last_interaction_at: AT,
+    left_at: null,
+    reminded_no_name_at: null,
     created_at: AT,
     updated_at: AT
   },
@@ -76,6 +79,9 @@ const players: Player[] = [
     joined_via: "sms_link",
     handle_normalised: null,
     name_set_at: null,
+    last_interaction_at: AT,
+    left_at: null,
+    reminded_no_name_at: null,
     created_at: AT,
     updated_at: AT
   },
@@ -91,6 +97,9 @@ const players: Player[] = [
     joined_via: "manual",
     handle_normalised: null,
     name_set_at: null,
+    last_interaction_at: AT,
+    left_at: null,
+    reminded_no_name_at: null,
     created_at: AT,
     updated_at: AT
   }

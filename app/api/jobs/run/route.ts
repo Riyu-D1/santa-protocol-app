@@ -5,7 +5,8 @@ import { runDueJobs } from "@/lib/jobs";
 import "@/lib/jobs/handlers";
 import { flushOutbox as flushLegacyOutbox } from "@/lib/linq/outbound";
 import { reprocessStaleWebhookEvents } from "@/lib/linq/reaper";
-import { createScheduledTaskHandler, runMessagingJobs } from "@/lib/messaging/jobs";
+import { createConductorJobIntegration } from "@/lib/agents/conductor/messaging-runtime";
+import { runMessagingJobs } from "@/lib/messaging/jobs";
 import { getMessagingRuntime } from "@/lib/messaging/runtime";
 import { purgeExpiredPersonalData, runRetentionSweep } from "@/lib/trust";
 
@@ -46,12 +47,6 @@ async function ensureDailyRetentionTask(store: ReturnType<typeof getMessagingRun
   });
 }
 
-const scheduledTaskHandler = createScheduledTaskHandler({
-  "retention.sweep": async () => {
-    await runRetentionSweep();
-  }
-});
-
 async function run(request: Request) {
   if (!authorised(request)) return NextResponse.json({ ok: false, error: "unauthorised" }, { status: 401 });
 
@@ -59,13 +54,21 @@ async function run(request: Request) {
   const started = Date.now();
   const retentionSchedule = await settled(() => ensureDailyRetentionTask(runtime.store));
   const [messaging, legacyOutbox, legacyJobs, closedPolls, recoveredOpenGames, webhookReaper, purge] = await Promise.all([
-    settled(() => runMessagingJobs({
-      store: runtime.store,
-      provider: runtime.provider,
-      batchSize: 25,
-      deadlineMs: 45_000,
-      handleScheduledTask: scheduledTaskHandler
-    })),
+    settled(() => {
+      const integration = createConductorJobIntegration(runtime.provider, runtime.store, {
+        "retention.sweep": async () => {
+          await runRetentionSweep();
+        }
+      });
+      return runMessagingJobs({
+        store: runtime.store,
+        provider: runtime.provider,
+        batchSize: 25,
+        deadlineMs: 45_000,
+        processInbound: integration.processInbound,
+        handleScheduledTask: integration.handleScheduledTask
+      });
+    }),
     settled(() => flushLegacyOutbox({ limit: 30 })),
     settled(() => runDueJobs()),
     settled(() => closeDuePolls()),

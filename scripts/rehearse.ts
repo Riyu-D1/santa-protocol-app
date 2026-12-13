@@ -14,6 +14,7 @@
  *
  * All phone numbers use the fictional +1555 range.
  */
+import "./server-only-shim";
 import { writeFileSync } from "node:fs";
 import { createWorld, inboundEvent } from "../tests/harness/binding";
 

@@ -39,7 +39,7 @@ describe("parallel webhooks for one game", () => {
     // Each joiner got exactly one welcome, not zero, not two.
     for (const handle of joiners) {
       const welcomes = world.provider.sent.filter(
-        (m) => m.to === handle && m.text.includes("You're in!")
+        (m) => m.to === handle && m.text.includes("What should we call you?")
       );
       expect(welcomes).toHaveLength(1);
     }
