@@ -1111,8 +1111,11 @@ export class ConversationEngine {
           : safeParsedCommand;
 
     if (command.intent === "stop") {
-      await this.direct({ gameId: null, playerId: null, toHandle: handle, toChatRef: input.chatRef, text: stoppedText, idempotencyKey: `engine:${keyPart(handle)}:stop:${keySuffix}`, system: true }, actions);
+      // Persist the legal opt-out before attempting the one allowed final
+      // confirmation. If outbound enqueueing fails, the redelivered job can
+      // retry the confirmation while suppression is already active.
       await this.store.optOut(handle);
+      await this.direct({ gameId: null, playerId: null, toHandle: handle, toChatRef: input.chatRef, text: stoppedText, idempotencyKey: `engine:${keyPart(handle)}:stop:${keySuffix}`, system: true }, actions);
       return { handled: true, intent: "stop", actions };
     }
     if (command.intent === "start") {
