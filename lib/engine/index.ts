@@ -5,6 +5,7 @@ export { copy, formatMoney } from "./copy";
 export { inferCurrencyFromHandle, normaliseHandle, parseExchangeDate } from "./values";
 export { createAiIntentPort, type AiIntentPortOptions } from "./ai-intent";
 export { ConversationEngineHarnessAdapter, type HarnessGameSnapshot, type HarnessInboundEvent, type HarnessTextSender } from "./harness-adapter";
-export { createProviderMessagingPort } from "./messaging-adapter";
+export { createMessengerMessagingPort } from "./messaging-adapter";
+export { createEngineInboundProcessor, engineInputFromInboundEvent } from "./inbound";
 export type * from "./types";
 export type * from "./ports";

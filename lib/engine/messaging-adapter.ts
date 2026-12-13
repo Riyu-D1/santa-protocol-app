@@ -1,73 +1,79 @@
-import type { MessagingProvider } from "../messaging/provider";
+import type { Messenger } from "../messaging/messenger";
+import type { MessagingProvider } from "../messaging/types";
 import type { MessagingPort } from "./ports";
 import type { BroadcastRequest, DirectMessageRequest } from "./types";
 
-function textPart(text: string) {
-  return [{ type: "text" as const, value: text }];
-}
-
-function recipientsOf(message: BroadcastRequest) {
-  return (message.recipients ?? []).map((recipient) => ({
-    handle: recipient.handle,
-    displayName: recipient.name ?? undefined
-  }));
-}
-
 /**
- * WS-B adapter: maps the engine's deliberately small messaging port onto the
- * vendor-neutral MessagingProvider interface. Native/fanout group creation is
- * owned here so provider details never enter the conversation engine; the
- * returned provider-neutral group id is persisted by the engine as groupRef.
- * Production wiring must still put WS-B's durable outbox, rate limiting and
- * retry policy in front of the provider; this class is only the protocol
- * translation boundary, not a queueing layer.
+ * Bridges WS-C's small messaging port onto WS-B's final Messenger boundary.
+ * All ordinary text goes through Messenger.dm/broadcast (and therefore the
+ * durable outbox). A provider group can only be created through the final
+ * provider contract because Messenger intentionally exposes text sending, not
+ * group provisioning; the creation message is the already-Guardian-screened
+ * draw broadcast and uses the same idempotency key. WS-B should replace that
+ * provisioning edge with a durable outbox job if it adds one.
  */
-export function createProviderMessagingPort(provider: MessagingProvider): MessagingPort {
-  const groups = provider.capabilities.nativeGroups || provider.capabilities.fanoutGroups;
+export function createMessengerMessagingPort(
+  messenger: Messenger,
+  provider?: Pick<MessagingProvider, "capabilities" | "createGroup">
+): MessagingPort {
+  const groupCapabilities = provider?.capabilities;
   return {
-    capabilities: { groups, maxGroupSize: Number.MAX_SAFE_INTEGER },
+    capabilities: {
+      groups: groupCapabilities?.groups ?? false,
+      maxGroupSize: groupCapabilities?.maxGroupSize ?? 0
+    },
 
     async sendDirect(message: DirectMessageRequest) {
-      await provider.sendDirect({
+      await messenger.dm({
         gameId: message.gameId ?? undefined,
-        to: message.toHandle,
-        parts: textPart(message.text),
-        idempotencyKey: message.idempotencyKey
+        to: message.toChatRef ?? message.toHandle,
+        recipientHandle: message.toHandle,
+        recipientPlayerId: message.playerId ?? undefined,
+        text: message.text,
+        idempotencyKey: message.idempotencyKey,
+        replyingToRecipient: true,
+        agent: "conductor"
       });
     },
 
     async broadcast(message: BroadcastRequest) {
-      const recipients = recipientsOf(message);
-      if (!groups || recipients.length === 0) {
-        for (const [index, recipient] of recipients.entries()) {
-          await provider.sendDirect({
+      const recipients = (message.recipients ?? []).map((recipient) => ({
+        handle: recipient.handle,
+        playerId: recipient.playerId
+      }));
+      const maxGroupSize = groupCapabilities?.maxGroupSize ?? 0;
+      const canUseNativeGroup = Boolean(
+        groupCapabilities?.groups &&
+        provider?.createGroup &&
+        recipients.length > 0 &&
+        (maxGroupSize === 0 || recipients.length + 1 <= maxGroupSize)
+      );
+
+      if (!message.groupRef && canUseNativeGroup && provider?.createGroup) {
+        try {
+          const created = await provider.createGroup({
             gameId: message.gameId,
-            to: recipient.handle,
-            parts: textPart(message.text),
-            idempotencyKey: `${message.idempotencyKey}:fanout:${index}`
+            title: `Secret Santa ${message.gameCode ?? ""}`.trim(),
+            recipients: recipients.map((recipient) => recipient.handle),
+            openingText: message.text,
+            idempotencyKey: message.idempotencyKey
           });
+          return { groupRef: created.groupRef };
+        } catch {
+          // Fall back to durable fan-out below when group provisioning is unavailable.
         }
-        return { groupRef: message.groupRef ?? null };
       }
 
-      const input = {
+      await messenger.broadcast({
         gameId: message.gameId,
-        code: message.gameCode ?? "",
+        groupRef: message.groupRef ?? undefined,
         recipients,
-        openingText: message.text,
-        idempotencyKey: message.idempotencyKey
-      };
-      if (!message.groupRef) {
-        const created = await provider.createGroup(input);
-        return { groupRef: created.groupId };
-      }
-
-      await provider.sendGroup({
-        ...input,
-        groupId: message.groupRef,
-        parts: textPart(message.text)
+        text: message.text,
+        idempotencyKey: message.idempotencyKey,
+        replyingToRecipient: true,
+        agent: "conductor"
       });
-      return { groupRef: message.groupRef };
+      return { groupRef: message.groupRef ?? null };
     }
   };
 }

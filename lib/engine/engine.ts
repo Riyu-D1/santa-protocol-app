@@ -218,13 +218,15 @@ export class ConversationEngine {
       actions.push({ type: "blocked", gameId: request.gameId ?? undefined, toHandle: request.toHandle, detail: "recipient-opted-out" });
       return;
     }
+    const recipientPlayer = request.playerId ? await this.store.getPlayer(request.playerId) : null;
+    const addressed = recipientPlayer?.dmChatId && !request.toChatRef ? { ...request, toChatRef: recipientPlayer.dmChatId } : request;
     const context = await this.contextFor(request.gameId);
-    const decision = await this.guardian.screenDirect(request, context).catch(() => ({ verdict: "block" as const, text: request.text, reason: "guardian-error" }));
+    const decision = await this.guardian.screenDirect(addressed, context).catch(() => ({ verdict: "block" as const, text: addressed.text, reason: "guardian-error" }));
     if (decision.verdict === "block") {
       actions.push({ type: "blocked", gameId: request.gameId ?? undefined, toHandle: request.toHandle, detail: decision.reason });
       return;
     }
-    const safe = { ...request, text: decision.verdict === "rewrite" ? decision.text : request.text };
+    const safe = { ...addressed, text: decision.verdict === "rewrite" ? decision.text : addressed.text };
     await this.messaging.sendDirect(safe);
     actions.push({ type: "direct", gameId: safe.gameId ?? undefined, toHandle: safe.toHandle, text: safe.text });
   }
@@ -312,8 +314,11 @@ export class ConversationEngine {
     return isGameCommand(command.intent) ? "which-game" : sorted[0];
   }
 
-  private async touch(entry: { game: EngineGame; player: EnginePlayer }, at: Date): Promise<EnginePlayer> {
-    return (await this.store.updatePlayer(entry.player.id, { lastInteractionAt: iso(at) })) ?? entry.player;
+  private async touch(entry: { game: EngineGame; player: EnginePlayer }, at: Date, chatRef?: string): Promise<EnginePlayer> {
+    return (await this.store.updatePlayer(entry.player.id, {
+      lastInteractionAt: iso(at),
+      ...(chatRef && entry.player.dmChatId !== chatRef ? { dmChatId: chatRef } : {})
+    })) ?? entry.player;
   }
 
   private async replyUnknownWithoutGame(handle: string, actions: EngineAction[], now: Date): Promise<void> {
@@ -329,7 +334,7 @@ export class ConversationEngine {
     await this.store.recordHelpReply(handle, iso(now));
   }
 
-  private async handleJoin(handle: string, command: ParsedCommand, actions: EngineAction[], now: Date): Promise<EngineResult> {
+  private async handleJoin(handle: string, command: ParsedCommand, actions: EngineAction[], now: Date, chatRef?: string): Promise<EngineResult> {
     const code = command.args.code;
     if (!code) {
       const hosted = (await this.store.listHostedGames(handle)).filter((game) => game.state === "OPEN" || game.state === "DRAWN");
@@ -382,6 +387,7 @@ export class ConversationEngine {
         id: this.ids.id("player"),
         gameId: game.id,
         handle,
+        dmChatId: chatRef ?? null,
         name: null,
         state: "ACTIVE",
         isHost: true,
@@ -437,11 +443,12 @@ export class ConversationEngine {
     }
 
     const player = existing
-      ? (await this.store.updatePlayer(existing.id, { state: "ACTIVE", leftAt: null, lastInteractionAt: iso(now) })) ?? existing
+      ? (await this.store.updatePlayer(existing.id, { state: "ACTIVE", leftAt: null, lastInteractionAt: iso(now), ...(chatRef ? { dmChatId: chatRef } : {}) })) ?? existing
       : await this.store.createPlayer({
           id: this.ids.id("player"),
           gameId: game.id,
           handle,
+          dmChatId: chatRef ?? null,
           name: null,
           state: "ACTIVE",
           isHost: false,
@@ -968,7 +975,7 @@ export class ConversationEngine {
     }
 
     if (command.intent === "join") {
-      return this.handleJoin(handle, command, actions, now);
+      return this.handleJoin(handle, command, actions, now, input.chatRef);
     }
 
     const memberships = await this.memberships(handle, command.intent === "showPairs" || command.intent === "status");
@@ -1025,7 +1032,7 @@ export class ConversationEngine {
       return { handled: true, intent: command.intent, actions };
     }
 
-    const player = await this.touch(selected, now);
+    const player = await this.touch(selected, now, input.chatRef);
     const entry = { game: selected.game, player };
     await this.gameCommand(entry, command, actions, now);
     return { handled: true, intent: command.intent, gameId: selected.game.id, actions };

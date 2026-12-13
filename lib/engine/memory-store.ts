@@ -209,7 +209,7 @@ export class InMemoryConversationStore implements ConversationStore {
 
   async deleteHandleData(handle: string): Promise<void> {
     for (const player of [...this.players.values()].filter((entry) => entry.handle === handle)) {
-      this.players.set(player.id, { ...player, handle: "deleted", name: "deleted" });
+      this.players.set(player.id, { ...player, handle: "deleted", dmChatId: null, name: "deleted" });
       this.wishlists.delete(player.id);
     }
     this.pendingRoutes.delete(handle);

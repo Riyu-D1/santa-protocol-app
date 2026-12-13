@@ -64,7 +64,8 @@ export const copy = {
       date ? `exchange date ${date}` : null,
       wishes ? `their wishlist: ${wishes}` : "no wishlist yet; I will forward it when it arrives"
     ].filter(Boolean).join("; ");
-    return `You're buying for ${receiver}. ${details[0]?.toUpperCase() ?? ""}${details.slice(1)}; text HELP for help or LEAVE to leave.`;
+    const detailText = details ? details.charAt(0).toUpperCase() + details.slice(1) : "";
+    return `You're buying for ${receiver}. ${detailText}; text HELP for help or LEAVE to leave.`;
   },
   reopened: `The draw has been reopened before anyone was told. You can change details and DRAW again.`,
   reopenTooLate: `The draw cannot be reopened because the results have already been sent.`,

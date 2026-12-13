@@ -29,6 +29,8 @@ export interface EnginePlayer {
   id: string;
   gameId: string;
   handle: string;
+  /** Provider direct-chat reference; maps to players.dm_chat_id and is never a group reference. */
+  dmChatId: string | null;
   name: string | null;
   state: EnginePlayerState;
   isHost: boolean;
@@ -56,6 +58,7 @@ export interface EngineInboundMessage {
   handle: string;
   text: string;
   providerMessageId?: string;
+  chatRef?: string;
   receivedAt?: string;
 }
 
@@ -63,6 +66,8 @@ export interface DirectMessageRequest {
   gameId: string | null;
   playerId: string | null;
   toHandle: string;
+  /** Provider direct-chat reference when one is known; `toHandle` remains the canonical person. */
+  toChatRef?: string | null;
   text: string;
   idempotencyKey: string;
   /** Legally required final compliance confirmation; bypasses suppression once. */
