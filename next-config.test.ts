@@ -10,27 +10,14 @@ describe("security headers", () => {
     return new Map(rule.headers.map((header) => [header.key, header.value]));
   }
 
-  it("sets the required headers on every route", async () => {
+  it("sets the required non-CSP headers on every route", async () => {
     const headers = await headersFor("/");
     expect(headers.get("X-Frame-Options")).toBe("DENY");
     expect(headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
     expect(headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect(headers.get("Permissions-Policy")).toContain("camera=()");
     expect(headers.get("Strict-Transport-Security")).toContain("max-age=");
+    // CSP is intentionally absent here: proxy.ts sets a per-request nonce.
+    expect(headers.has("Content-Security-Policy")).toBe(false);
   });
-
-  it("CSP allows no third-party scripts, frames or connections", async () => {
-    const csp = headersValue(await headersFor("/live"));
-    expect(csp).toContain("default-src 'self'");
-    expect(csp).toContain("frame-src 'none'");
-    expect(csp).toContain("object-src 'none'");
-    expect(csp).toContain("connect-src 'self'");
-    expect(csp).not.toMatch(/https?:\/\//); // no external origins anywhere
-  });
-
-  function headersValue(headers: Map<string, string>): string {
-    const value = headers.get("Content-Security-Policy");
-    if (!value) throw new Error("missing CSP");
-    return value;
-  }
 });

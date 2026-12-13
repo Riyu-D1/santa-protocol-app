@@ -60,6 +60,13 @@ No load or latency measurement has been accepted yet. Existing scaffolding measu
 - Migration smoke requires a scratch Postgres server. A local Docker attempt in the orchestrator environment was rate-limited by Docker Hub, so SQL verification currently relies on the WS-A/WS-E child-session scratch-container reports plus CI.
 - Final remaining gates: full `pnpm verify`, seeded public-route privacy scan, provider fixture rehearsals, repo cleanup/docs refresh, final report and one draft `public-v1 -> main` PR.
 
+2026-12-13 orchestrator hardening checkpoint:
+
+- Migration smoke CI passed after adding the exact pre-mapping state backup migration (`migrations: preserve exact pre-mapping states` run succeeded on GitHub Actions).
+- `pnpm test` passed after removing obsolete pre-final integration scaffolding: 613 tests passed, 1 skipped in 81 files.
+- `pnpm build` passed with the per-request CSP nonce implementation.
+- `pnpm test:e2e` passed: 57 passed, 1 skipped across desktop/mobile, including the security-header and Elf Workshop specs. This is evidence that the stricter nonce CSP does not break the 3D scene, but still not a final `pnpm verify` pass.
+
 ## Folded WS-A/migration audit notes
 
 The scratch-Postgres migration audit found and fixed four real pre-launch defects: the tightened `games.state` check conflicted with the legacy `DRAFT` default; `opt_outs` had duplicate re-enable columns; `suppression_list` duplicated `opt_outs`; and the two retention sweeps disagreed about retryable outbox rows and anonymisation format. The canonical implementation is now `run_retention`, with `privacy_retention_sweep` as a wrapper. The audit also verified trigger-name uniqueness, final `opt_outs` shape, terminal-game retention behaviour and repeat-run no-op behaviour on scratch Postgres. Vanilla Postgres requires Supabase's `anon`/`authenticated` roles for the privacy migration; CI and the quality harness mirror those roles because Supabase is the deployment target.
