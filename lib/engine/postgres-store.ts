@@ -547,10 +547,16 @@ export class PostgresConversationStore implements ConversationStore {
       }
     }
 
-    const players = await this.db.selectMany("players", {
-      filters: [{ column: "handle_normalised", operator: "eq", value: normalised }]
+    const byNormalised = await this.db.selectMany("players", {
+      filters: [{ column: "handle_normalised", operator: "eq", value: normalised }],
+      limit: 500
     });
-    for (const row of asRows(players)) {
+    const byHandle = await this.db.selectMany("players", {
+      filters: [{ column: "handle", operator: "eq", value: normalised }],
+      limit: 500
+    });
+    const players = [...new Map([...asRows(byNormalised), ...asRows(byHandle)].map((row) => [String(row.id), row])).values()];
+    for (const row of players) {
       const playerId = String(row.id);
       await this.db.updateById("players", playerId, {
         handle: `deleted:${playerId}`,
@@ -560,11 +566,19 @@ export class PostgresConversationStore implements ConversationStore {
         state: "LEFT"
       });
       await this.clearWishlist(playerId);
-      await this.deleteWhere("assignments", [
-        { column: "giver_id", operator: "eq", value: playerId }
+      await this.deleteWhere("messages", [
+        { column: "player_id", operator: "eq", value: playerId }
       ]);
-      await this.deleteWhere("assignments", [
+      for (const column of ["giver_id", "receiver_id", "player_a", "player_b"]) {
+        await this.deleteWhere(column.startsWith("player_") ? "exclusions" : "assignments", [
+          { column, operator: "eq", value: playerId }
+        ]);
+      }
+      await this.db.updateWhere?.("gift_ideas", { title: "[deleted]", why: "[deleted]", url: null }, [
         { column: "receiver_id", operator: "eq", value: playerId }
+      ]);
+      await this.db.updateWhere?.("gift_ideas", { title: "[deleted]", why: "[deleted]", url: null }, [
+        { column: "giver_id", operator: "eq", value: playerId }
       ]);
     }
     await this.clearPendingRoute(normalised);
