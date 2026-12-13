@@ -26,6 +26,7 @@ export const envSchema = z.object({
   FAKE_FROM_NUMBERS: optionalStringList,
   FAKE_MESSAGING_INBOX_URL: optionalUrl,
   FAKE_WEBHOOK_SECRET: optionalString,
+  FAKE_PROVIDER_HTTP: z.preprocess((value) => value === "true", z.boolean()),
   FAKE_NATIVE_GROUPS: z.preprocess(
     (value) => (value === "" || value === undefined ? undefined : value),
     z.enum(["true", "false"]).optional()

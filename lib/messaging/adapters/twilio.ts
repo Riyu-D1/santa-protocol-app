@@ -60,7 +60,7 @@ export function createTwilioAdapter(options: TwilioAdapterOptions = {}): Messagi
         headers: {
           Authorization: `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString("base64")}`,
           "Content-Type": "application/x-www-form-urlencoded",
-          "X-Twilio-Idempotency-Key": idempotencyKey
+          "Idempotency-Key": idempotencyKey
         },
         body
       });

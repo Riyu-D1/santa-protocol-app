@@ -10,7 +10,7 @@ Implement Programmable Messaging SMS against documented API behaviour with fixtu
 
 ## Fake
 
-In-memory deterministic provider for tests and rehearsal. It records every outbound message, supports scripted inbound events, groups and poll capability flags, and must never perform network access.
+In-memory deterministic provider for tests and rehearsal. It records every outbound message, supports scripted inbound events, groups and poll capability flags, and must never perform network access. `/api/webhooks/fake` accepts the same JSON event shape in local/integration environments. In production it is hidden unless `FAKE_PROVIDER_HTTP=true` is deliberately set; always set `FAKE_WEBHOOK_SECRET` in that case.
 
 ## Console
 

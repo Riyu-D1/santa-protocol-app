@@ -54,7 +54,7 @@ describe("final messaging provider boundary", () => {
     expect(body.get("To")).toBe("+15550000001");
     expect(body.get("From")).toBe("+15550001000");
     expect(body.get("Body")).toBe("hello");
-    expect((init.headers as Record<string, string>)["X-Twilio-Idempotency-Key"]).toBe("idem-1");
+    expect((init.headers as Record<string, string>)["Idempotency-Key"]).toBe("idem-1");
   });
 
   it("verifies and normalises a form-encoded Twilio inbound fixture", async () => {
