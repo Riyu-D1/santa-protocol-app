@@ -15,6 +15,7 @@ export interface EngineGame {
   playerCap: number;
   viewerTokenHash: string | null;
   showPairs: boolean;
+  groupRef: string | null;
   version: number;
   drawAnnouncedAt: string | null;
   drawnAt: string | null;
@@ -70,9 +71,16 @@ export interface DirectMessageRequest {
 
 export interface BroadcastRequest {
   gameId: string;
+  gameCode?: string;
   text: string;
   idempotencyKey: string;
+  groupRef?: string | null;
   recipients?: Array<{ playerId: string; handle: string; name: string | null }>;
+}
+
+export interface BroadcastResult {
+  /** Existing or newly created provider-neutral group identifier. */
+  groupRef?: string | null;
 }
 
 export type CommandIntent =

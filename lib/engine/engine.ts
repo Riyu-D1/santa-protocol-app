@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { draw as drawAssignments, NoValidDrawError } from "../agents/matchmaker";
 import { randomGameCode } from "../game/codes";
 import { appendWishItem, normaliseWishText } from "../agents/interviewer/wishes";
-import { contactEmail as configuredContactEmail, deletedText, restartText, stoppedText } from "../trust/copy";
+import { contactEmail as configuredContactEmail, deleteMeMustLeaveFirstText, deletedText, restartText, stoppedText } from "../trust/copy";
+import { handleHash } from "../trust/handles";
 import { classifyTrustKeyword } from "../trust/keywords";
 import { extractGameCodes, normaliseCommandText, parseCommand } from "./commands";
 import { copy, formatMoney, helpCopy } from "./copy";
@@ -101,6 +102,10 @@ function redactUnmatched(text: string): string {
   return text.replace(/\+?\d[\d\s().-]{5,}\d/g, "[number]").slice(0, 120);
 }
 
+function keyPart(text: string): string {
+  return handleHash(text).slice(0, 24);
+}
+
 function shortHash(text: string): string {
   let hash = 2166136261;
   for (let index = 0; index < text.length; index += 1) {
@@ -162,6 +167,7 @@ export class ConversationEngine {
   private readonly senderNumber: string;
   private readonly contactEmail: string;
   private readonly appUrl: string | null;
+  private inboundQueue: Promise<void> = Promise.resolve();
 
   constructor(options: ConversationEngineOptions) {
     this.store = options.store ?? new InMemoryConversationStore();
@@ -235,7 +241,7 @@ export class ConversationEngine {
       actions.push({ type: "blocked", gameId: request.gameId, detail: "all-recipients-opted-out" });
       return;
     }
-    const addressedRequest = { ...request, recipients };
+    const addressedRequest = { ...request, recipients, gameCode: request.gameCode ?? context.game.code, groupRef: request.groupRef ?? context.game.groupRef };
     const decision = await this.guardian.screenBroadcast(addressedRequest, {
       game: context.game,
       players: context.players,
@@ -247,21 +253,29 @@ export class ConversationEngine {
       return;
     }
     const safe = { ...addressedRequest, text: decision.verdict === "rewrite" ? decision.text : addressedRequest.text };
-    await this.messaging.broadcast(safe);
+    const result = await this.messaging.broadcast(safe);
+    if (result?.groupRef && result.groupRef !== context.game.groupRef) {
+      await this.store.updateGame(request.gameId, { groupRef: result.groupRef });
+    }
     actions.push({ type: "broadcast", gameId: safe.gameId, text: safe.text });
   }
 
   private async parse(text: string): Promise<ParsedCommand> {
     const deterministic = parseCommand(text);
     if (deterministic.intent !== "unknown" || !this.ai) return deterministic;
+    let timer: ReturnType<typeof setTimeout> | null = null;
     try {
       const classified = await Promise.race([
         this.ai.classify(text),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), AI_CLASSIFY_TIMEOUT_MS))
+        new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), AI_CLASSIFY_TIMEOUT_MS);
+        })
       ]);
       return classified ?? deterministic;
     } catch {
       return deterministic;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
 
@@ -310,7 +324,7 @@ export class ConversationEngine {
       playerId: null,
       toHandle: handle,
       text: copy.unknownNoGame,
-      idempotencyKey: `engine:${handle}:unknown-help:${iso(now).slice(0, 13)}`
+      idempotencyKey: `engine:${keyPart(handle)}:unknown-help:${iso(now).slice(0, 13)}`
     }, actions);
     await this.store.recordHelpReply(handle, iso(now));
   }
@@ -325,12 +339,12 @@ export class ConversationEngine {
           playerId: null,
           toHandle: handle,
           text: copy.alreadyHosting(hosted[0].code),
-          idempotencyKey: `engine:${hosted[0].id}:already-host:${handle}`
+          idempotencyKey: `engine:${hosted[0].id}:already-host:${keyPart(handle)}`
         }, actions);
         return { handled: true, intent: "join", gameId: hosted[0].id, actions };
       }
       if (hosted.length >= HOST_GAME_LIMIT) {
-        await this.direct({ gameId: null, playerId: null, toHandle: handle, text: copy.tooManyGames, idempotencyKey: `engine:${handle}:host-limit` }, actions);
+        await this.direct({ gameId: null, playerId: null, toHandle: handle, text: copy.tooManyGames, idempotencyKey: `engine:${keyPart(handle)}:host-limit` }, actions);
         return { handled: true, intent: "join", actions };
       }
 
@@ -358,6 +372,7 @@ export class ConversationEngine {
         playerCap: DEFAULT_PLAYER_CAP,
         viewerTokenHash: viewerLink?.tokenHash ?? null,
         showPairs: false,
+        groupRef: null,
         drawAnnouncedAt: null,
         drawnAt: null,
         finishedAt: null,
@@ -382,13 +397,6 @@ export class ConversationEngine {
         text: copy.hostWelcome,
         idempotencyKey: `engine:${game.id}:host-welcome`
       }, actions);
-      await this.direct({
-        gameId: game.id,
-        playerId: player.id,
-        toHandle: handle,
-        text: copy.hostShare(game.code, this.senderNumber, this.appUrl ? `${this.appUrl.replace(/\/$/, "")}/j/${game.code}` : null),
-        idempotencyKey: `engine:${game.id}:host-share`
-      }, actions);
       if (viewerLink) {
         await this.direct({
           gameId: game.id,
@@ -409,7 +417,7 @@ export class ConversationEngine {
 
     const game = await this.store.findGameByCode(code);
     if (!game || game.state === "FINISHED" || game.state === "CANCELLED") {
-      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: copy.gameNotFound, idempotencyKey: `engine:${handle}:missing-game:${code}` }, actions);
+      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: copy.gameNotFound, idempotencyKey: `engine:${keyPart(handle)}:missing-game:${code}` }, actions);
       return { handled: true, intent: "join", gameId: game?.id, actions };
     }
 
@@ -419,12 +427,12 @@ export class ConversationEngine {
       return { handled: true, intent: "join", gameId: game.id, actions };
     }
     if (game.state !== "OPEN") {
-      await this.direct({ gameId: game.id, playerId: existing?.id ?? null, toHandle: handle, text: copy.joinClosed, idempotencyKey: `engine:${game.id}:closed-join:${handle}` }, actions);
+      await this.direct({ gameId: game.id, playerId: existing?.id ?? null, toHandle: handle, text: copy.joinClosed, idempotencyKey: `engine:${game.id}:closed-join:${keyPart(handle)}` }, actions);
       return { handled: true, intent: "join", gameId: game.id, actions };
     }
     const players = await this.store.listPlayers(game.id);
     if (!existing && players.filter(active).length >= game.playerCap) {
-      await this.direct({ gameId: game.id, playerId: null, toHandle: handle, text: copy.gameFull, idempotencyKey: `engine:${game.id}:full:${handle}` }, actions);
+      await this.direct({ gameId: game.id, playerId: null, toHandle: handle, text: copy.gameFull, idempotencyKey: `engine:${game.id}:full:${keyPart(handle)}` }, actions);
       return { handled: true, intent: "join", gameId: game.id, actions };
     }
 
@@ -496,7 +504,7 @@ export class ConversationEngine {
 
   private async forwardWishIfDrawn(game: EngineGame, player: EnginePlayer, wish: string, actions: EngineAction[]): Promise<void> {
     const receiverName = player.name ?? "Your receiver";
-    await this.forwardReceiverUpdateIfDrawn(game, player, copy.forwardedWish(receiverName, wish), shortHash(wish), actions);
+    await this.forwardReceiverUpdateIfDrawn(game, player, copy.forwardedWish(receiverName, wish), keyPart(wish), actions);
   }
 
   private async forwardWishClearIfDrawn(game: EngineGame, player: EnginePlayer, actions: EngineAction[]): Promise<void> {
@@ -510,6 +518,42 @@ export class ConversationEngine {
 
   private async wishPromptOpen(gameId: string, playerId: string): Promise<boolean> {
     return (await this.store.getGameFlag(gameId, `wish-prompt:${playerId}`)) === "open";
+  }
+
+  private async announceDraw(
+    game: EngineGame,
+    assignments: EngineAssignment[],
+    players: EnginePlayer[],
+    actions: EngineAction[],
+    now: Date
+  ): Promise<void> {
+    const activePlayers = players.filter(active);
+    const byId = new Map(activePlayers.map((player) => [player.id, player]));
+    const directActionsBefore = actions.filter((action) => action.type === "direct").length;
+    for (const assignment of assignments) {
+      const giver = byId.get(assignment.giverId);
+      const receiver = byId.get(assignment.receiverId);
+      if (!giver || !receiver) continue;
+      const wishes = await this.wishlistFor(receiver.id);
+      const budget = game.budgetMinor === null ? null : formatMoney(game.budgetMinor, game.currency);
+      const date = game.exchangeDate ? formatExchangeDate(game.exchangeDate) : null;
+      await this.direct({
+        gameId: game.id,
+        playerId: giver.id,
+        toHandle: giver.handle,
+        text: copy.assignment(receiver.name ?? "your receiver", budget, wishes.length ? wishes.join("; ") : null, date),
+        idempotencyKey: `engine:${game.id}:assignment:${giver.id}`
+      }, actions);
+    }
+    const directActionsAfter = actions.filter((action) => action.type === "direct").length;
+    if (directActionsAfter > directActionsBefore) await this.store.updateGame(game.id, { drawAnnouncedAt: iso(now) });
+    await this.broadcast({ gameId: game.id, text: copy.drawnBroadcast, idempotencyKey: `engine:${game.id}:drawn-broadcast` }, actions);
+    await this.schedule({
+      gameId: game.id,
+      kind: "auto-finish",
+      runAt: autoFinishRunAt(game, now),
+      dedupeKey: `auto-finish:${game.id}:${game.exchangeDate ?? "draw-plus-60"}`
+    }, actions);
   }
 
   private async executeDraw(game: EngineGame, players: EnginePlayer[], actions: EngineAction[], now: Date): Promise<void> {
@@ -551,6 +595,12 @@ export class ConversationEngine {
     }));
     const drawn = await this.store.performDraw(game.id, assignments, iso(now));
     if (!drawn) {
+      const current = await this.store.getGame(game.id);
+      const persistedAssignments = await this.store.listAssignments(game.id);
+      if (current?.state === "DRAWN" && !current.drawAnnouncedAt && persistedAssignments.length > 0) {
+        await this.announceDraw(current, persistedAssignments, activePlayers, actions, now);
+        return;
+      }
       const host = activePlayers.find((player) => player.isHost);
       if (host) {
         await this.direct({ gameId: game.id, playerId: host.id, toHandle: host.handle, text: copy.drawAlready, idempotencyKey: `engine:${game.id}:draw-race:${host.id}` }, actions);
@@ -558,32 +608,7 @@ export class ConversationEngine {
       return;
     }
 
-    const byId = new Map(activePlayers.map((player) => [player.id, player]));
-    const directActionsBefore = actions.filter((action) => action.type === "direct").length;
-    for (const assignment of assignments) {
-      const giver = byId.get(assignment.giverId);
-      const receiver = byId.get(assignment.receiverId);
-      if (!giver || !receiver) continue;
-      const wishes = await this.wishlistFor(receiver.id);
-      const budget = drawn.budgetMinor === null ? null : formatMoney(drawn.budgetMinor, drawn.currency);
-      const date = drawn.exchangeDate ? formatExchangeDate(drawn.exchangeDate) : null;
-      await this.direct({
-        gameId: game.id,
-        playerId: giver.id,
-        toHandle: giver.handle,
-        text: copy.assignment(receiver.name ?? "your receiver", budget, wishes.length ? wishes.join("; ") : null, date),
-        idempotencyKey: `engine:${game.id}:assignment:${giver.id}`
-      }, actions);
-    }
-    const directActionsAfter = actions.filter((action) => action.type === "direct").length;
-    if (directActionsAfter > directActionsBefore) await this.store.updateGame(game.id, { drawAnnouncedAt: iso(now) });
-    await this.broadcast({ gameId: game.id, text: copy.drawnBroadcast, idempotencyKey: `engine:${game.id}:drawn-broadcast` }, actions);
-    await this.schedule({
-      gameId: game.id,
-      kind: "auto-finish",
-      runAt: autoFinishRunAt(drawn, now),
-      dedupeKey: `auto-finish:${game.id}:${drawn.exchangeDate ?? "draw-plus-60"}`
-    }, actions);
+    await this.announceDraw(drawn, assignments, activePlayers, actions, now);
   }
 
   private async remindPlayers(game: EngineGame, players: EnginePlayer[], actions: EngineAction[], now: Date): Promise<void> {
@@ -608,6 +633,18 @@ export class ConversationEngine {
     await this.store.setGameFlag(game.id, "last-remind-at", iso(now));
     const host = players.find((player) => player.isHost && active(player));
     if (host) await this.direct({ gameId: game.id, playerId: host.id, toHandle: host.handle, text: copy.reminded, idempotencyKey: `engine:${game.id}:reminded:${iso(now).slice(0, 10)}` }, actions);
+  }
+
+  private async sendHostOnboarding(game: EngineGame, player: EnginePlayer, actions: EngineAction[]): Promise<void> {
+    if (!player.isHost || await this.store.getGameFlag(game.id, "host-onboarding-sent")) return;
+    await this.direct({
+      gameId: game.id,
+      playerId: player.id,
+      toHandle: player.handle,
+      text: copy.hostShare(game.code, this.senderNumber, this.appUrl ? `${this.appUrl.replace(/\/$/, "")}/j/${game.code}` : null),
+      idempotencyKey: `engine:${game.id}:host-share`
+    }, actions);
+    await this.store.setGameFlag(game.id, "host-onboarding-sent", "sent");
   }
 
   private async gameCommand(
@@ -646,6 +683,7 @@ export class ConversationEngine {
         player = (await this.store.updatePlayer(player.id, { name: command.args.name, nameSetAt: iso(now) })) ?? player;
         await this.setWishPrompt(game.id, player.id, true);
         await directToPlayer(copy.nameSet(command.args.name), "name");
+        await this.sendHostOnboarding(game, player, actions);
         return;
       }
       case "wish": {
@@ -732,6 +770,10 @@ export class ConversationEngine {
       }
       case "exclude":
       case "include": {
+        if (game.state !== "OPEN") {
+          await directToPlayer(copy.exclusionsAfterDraw, "exclusions-after-draw");
+          return;
+        }
         if (!command.args.firstName || !command.args.secondName) {
           await directToPlayer(command.intent === "exclude" ? copy.exclusionMissing : copy.includeMissing, "pair-missing");
           return;
@@ -769,6 +811,13 @@ export class ConversationEngine {
         await this.remindPlayers(game, players, actions, now);
         return;
       case "draw":
+        if (game.state === "DRAWN" && !game.drawAnnouncedAt) {
+          const assignments = await this.store.listAssignments(game.id);
+          if (assignments.length > 0) {
+            await this.announceDraw(game, assignments, players, actions, now);
+            return;
+          }
+        }
         if (game.state !== "OPEN") {
           await directToPlayer(copy.drawAlready, "draw-already");
           return;
@@ -874,31 +923,44 @@ export class ConversationEngine {
   }
 
   async handleInbound(input: EngineInboundMessage): Promise<EngineResult> {
+    const trustKeyword = classifyTrustKeyword(input.text);
+    const parsedCommand = await this.parse(input.text);
+    const run = this.inboundQueue.then(() => this.handleInboundSerialised(input, parsedCommand, trustKeyword));
+    this.inboundQueue = run.then(() => undefined, () => undefined);
+    return run;
+  }
+
+  private async handleInboundSerialised(
+    input: EngineInboundMessage,
+    parsedCommand: ParsedCommand,
+    trustKeyword: ReturnType<typeof classifyTrustKeyword>
+  ): Promise<EngineResult> {
     const actions: EngineAction[] = [];
     const handle = normaliseHandle(input.handle);
     const now = input.receivedAt ? new Date(input.receivedAt) : this.now();
-    const trustKeyword = classifyTrustKeyword(input.text);
-    const parsedCommand = await this.parse(input.text);
+    const safeParsedCommand = parsedCommand.confidence === "ai" && ["stop", "start", "deleteMe"].includes(parsedCommand.intent)
+      ? { ...parsedCommand, intent: "unknown" as const, args: { ...parsedCommand.args, raw: input.text } }
+      : parsedCommand;
     let command: ParsedCommand = trustKeyword === "stop"
       ? { ...parsedCommand, intent: "stop" }
       : trustKeyword === "start"
         ? { ...parsedCommand, intent: "start" }
         : trustKeyword === "delete_me"
           ? { ...parsedCommand, intent: "deleteMe" }
-          : parsedCommand;
+          : safeParsedCommand;
 
     if (command.intent === "stop") {
       const activeMemberships = await this.memberships(handle);
       for (const membership of activeMemberships) {
         await this.store.updatePlayer(membership.player.id, { state: "LEFT", leftAt: iso(now) });
       }
-      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: stoppedText, idempotencyKey: `engine:${handle}:stop` }, actions);
+      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: stoppedText, idempotencyKey: `engine:${keyPart(handle)}:stop` }, actions);
       await this.store.optOut(handle);
       return { handled: true, intent: "stop", actions };
     }
     if (command.intent === "start") {
       await this.store.optIn(handle);
-      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: restartText, idempotencyKey: `engine:${handle}:start` }, actions);
+      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: restartText, idempotencyKey: `engine:${keyPart(handle)}:start` }, actions);
       return { handled: true, intent: "start", actions };
     }
     if (await this.store.isOptedOut(handle)) {
@@ -921,13 +983,13 @@ export class ConversationEngine {
           gameId: entry.game.id,
           playerId: entry.player.id,
           toHandle: handle,
-          text: copy.deleteWhileActive,
+          text: deleteMeMustLeaveFirstText,
           idempotencyKey: `engine:${entry.game.id}:delete-refused:${entry.player.id}`
         }, actions);
         return { handled: true, intent: "deleteMe", gameId: entry.game.id, actions };
       }
       await this.store.deleteHandleData(handle);
-      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: deletedText, idempotencyKey: `engine:${handle}:deleted`, system: true }, actions);
+      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: deletedText, idempotencyKey: `engine:${keyPart(handle)}:deleted`, system: true }, actions);
       return { handled: true, intent: "deleteMe", actions };
     }
     if (command.intent === "routeGame" && command.args.code) {
@@ -951,7 +1013,7 @@ export class ConversationEngine {
     const selected = await this.selectMembership(handle, command, memberships);
     if (!selected) {
       if (command.intent === "help") {
-        await this.direct({ gameId: null, playerId: null, toHandle: handle, text: helpCopy(false, this.contactEmail), idempotencyKey: `engine:${handle}:help` }, actions);
+        await this.direct({ gameId: null, playerId: null, toHandle: handle, text: helpCopy(false, this.contactEmail), idempotencyKey: `engine:${keyPart(handle)}:help` }, actions);
       } else {
         await this.replyUnknownWithoutGame(handle, actions, now);
         if (command.intent !== "unknown") await this.store.logUnmatchedPhrase(redactUnmatched(command.args.raw ?? input.text), null);
@@ -959,7 +1021,7 @@ export class ConversationEngine {
       return { handled: command.intent !== "unknown", intent: command.intent, actions };
     }
     if (selected === "which-game") {
-      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: copy.whichGame, idempotencyKey: `engine:${handle}:which-game` }, actions);
+      await this.direct({ gameId: null, playerId: null, toHandle: handle, text: copy.whichGame, idempotencyKey: `engine:${keyPart(handle)}:which-game` }, actions);
       return { handled: true, intent: command.intent, actions };
     }
 
@@ -971,6 +1033,12 @@ export class ConversationEngine {
 
   /** Entry point for WS-B's scheduled-task runner once it materialises tasks by kind. */
   async handleScheduledTask(task: ScheduledTaskRequest): Promise<EngineResult> {
+    const run = this.inboundQueue.then(() => this.handleScheduledTaskSerialised(task));
+    this.inboundQueue = run.then(() => undefined, () => undefined);
+    return run;
+  }
+
+  private async handleScheduledTaskSerialised(task: ScheduledTaskRequest): Promise<EngineResult> {
     const actions: EngineAction[] = [];
     const now = this.now();
     const game = await this.store.getGame(task.gameId);
@@ -1025,6 +1093,12 @@ export class ConversationEngine {
 
   /** Sweep hook for the job runner; individual scheduled tasks remain the primary path. */
   async runAutoFinishSweep(): Promise<number> {
+    const run = this.inboundQueue.then(() => this.runAutoFinishSweepSerialised());
+    this.inboundQueue = run.then(() => undefined, () => undefined);
+    return run;
+  }
+
+  private async runAutoFinishSweepSerialised(): Promise<number> {
     const actions: EngineAction[] = [];
     let finished = 0;
     for (const game of await this.store.listActiveGames()) {

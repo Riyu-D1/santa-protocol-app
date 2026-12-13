@@ -1,5 +1,6 @@
 import type {
   BroadcastRequest,
+  BroadcastResult,
   DirectMessageRequest,
   EngineAssignment,
   EngineExclusion,
@@ -26,8 +27,12 @@ import type {
  * - opt-outs survive row deletion and are keyed by the deployment's salted handle hash;
  * - viewerTokenHash maps to games.viewer_token_hash and the raw viewer token is never persisted;
  * - showPairs maps to games.show_pairs, defaults false, and may only become true after FINISHED;
+ * - groupRef maps to games.group_ref and is owned by the messaging adapter once a native/fanout group exists;
  * - interaction and pending-route rows may be implementation details, but must be shared
- *   across webhook workers so multi-game routing is stable.
+ *   across webhook workers so multi-game routing is stable;
+ * - all game-mutating work for one game is serialised with the Postgres advisory lock or
+ *   versioned conditional updates plus retries; the engine's in-process queue is only a
+ *   single-worker convenience, not a distributed consistency mechanism.
  *
  * WS-B messaging requirements:
  * - sendDirect and broadcast are durable/idempotent by idempotencyKey;
@@ -98,7 +103,7 @@ export interface MessagingPort {
     maxGroupSize: number;
   };
   sendDirect(message: DirectMessageRequest): Promise<void>;
-  broadcast(message: BroadcastRequest): Promise<void>;
+  broadcast(message: BroadcastRequest): Promise<BroadcastResult | void>;
 }
 
 export interface GuardianPort {

@@ -10,17 +10,20 @@ function copyStrings(): Array<[string, string]> {
   ];
   return generated.concat(Object.entries(copy).map(([key, value]) => {
     if (typeof value === "function") {
-      const samples: unknown[] = key === "playersList" || key === "statusOpen"
-        ? [2, ["Alice", "Bob"]]
-        : key === "assignment"
-          ? ["Alice", "£20", "books; tea", "24 December 2026"]
-          : key === "wishesList"
-            ? [["books", "tea"]]
-            : key === "budgetSet" || key === "budgetChanged"
-              ? [2500, "GBP"]
-              : key === "forwardedWish"
-                ? ["Alice", "a paperback"]
-                : ["Sample"];
+      const samples: unknown[] = {
+        hostShare: ["ABC234", "+15550001000", null],
+        playersList: [2, ["Alice", "Bob"]],
+        statusOpen: [["Alice", "Bob"]],
+        assignment: ["Alice", "£20", "books; tea", "24 December 2026"],
+        wishesList: [["books", "tea"]],
+        budgetSet: [2500, "GBP"],
+        budgetChanged: [2500, "GBP"],
+        forwardedWish: ["Alice", "a paperback"],
+        forwardedWishClear: ["Alice"],
+        exclusionSet: ["Alice", "Bob"],
+        exclusionRemoved: ["Alice", "Bob"],
+        viewerLink: ["https://example.test/live/ABC234?k=abc123"]
+      }[key] ?? ["Sample"];
       return [key, (value as (...args: never[]) => string)(...(samples as never[]))];
     }
     return [key, value];

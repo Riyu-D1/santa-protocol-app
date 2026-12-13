@@ -9,15 +9,15 @@ function money(amountMinor: number, currency: string): string {
 
 export const copy = {
   help: `I can help you join, name players, collect wishes and run the draw. ${HELP_OR_LEAVE}`,
-  hostHelp: `You can set BUDGET, DATE, EXCLUDE two names, REMIND, DRAW or CANCEL. ${HELP_OR_LEAVE}`,
-  unknownNoGame: `Text JOIN to start a Secret Santa or JOIN followed by a code to join one. Reply HELP for help or STOP to opt out.`,
+  hostHelp: `You can set BUDGET, DATE, EXCLUDE two names, REMIND, DRAW, CANCEL or CLOSE. ${HELP_OR_LEAVE}`,
+  unknownNoGame: `Text JOIN to start a Secret Santa or JOIN <CODE> to join one. Reply HELP for help, STOP to opt out.`,
   gameNotFound: `I couldn't find that game. Check the code and text JOIN followed by the code.`,
   alreadyHosting: (code: string) => `You already have a game on the go: ${code}. Text HELP for host commands or LEAVE to leave it.`,
   tooManyGames: `You already have three active games, so I cannot start another just now. Finish or cancel one first.`,
   hostWelcome: `Welcome to Santa Protocol 🎅 What should we call you?`,
   hostShare: (code: string, numberCopy: string, inviteLink: string | null) => {
     const invite = inviteLink ? `, or send them ${inviteLink}` : "";
-    return `Share this: text JOIN ${code} to ${numberCopy}${invite}. Your private live board link is only for you.`;
+    return `Share this: text JOIN ${code} to ${numberCopy}${invite}. Your private live board link is only for you; text HELP for help or LEAVE to leave.`;
   },
   viewerLink: (url: string) => `Your private live board: ${url}. Keep it secret and text HELP for help or LEAVE to leave.`,
   guestWelcome: `You are in 🎁 What should we call you?`,
@@ -30,16 +30,14 @@ export const copy = {
   nameNeeded: `What should we call you?`,
   wishAdded: `Added to your wishlist. Text WISHES to see it or CLEAR WISHES to start again.`,
   wishesEmpty: `Your wishlist is empty. Text WISH followed by something you would like.`,
-  wishesList: (items: readonly string[]) => `Your wishlist: ${items.join("; ")}. Text CLEAR WISHES to start again.`,
+  wishesList: (items: readonly string[]) => `Your wishlist: ${items.join("; ")}. Text CLEAR WISHES to start again, HELP for help or LEAVE to leave.`,
   wishesCleared: `Your wishlist is clear. Text WISH followed by something new.`,
   playersList: (count: number, names: readonly string[]) => `${count} player${count === 1 ? "" : "s"}: ${names.join(", ")}. ${HELP_OR_LEAVE}`,
   statusOpen: (missing: readonly string[]) => `The game is open; ${missing.length ? `still needed: ${missing.join(", ")}` : "it is ready for the host to draw"}. ${HELP_OR_LEAVE}`,
-  statusDrawn: `The names are drawn; check your direct messages 🤫 Text HELP for help or LEAVE to leave.`,
+  statusDrawn: `The names are drawn; check your direct messages 🤫. Text HELP for help or LEAVE to leave.`,
   statusFinished: `This game is finished. Text JOIN to start a new one.`,
   statusCancelled: `This game was cancelled. Text JOIN to start a new one.`,
   leftGame: `You have left this game. Text JOIN followed by the code to rejoin while it is open.`,
-  deleteWhileActive: `Please leave the game first, then text DELETE ME. ${HELP_OR_LEAVE}`,
-  deleted: `Your Santa Protocol details have been deleted. Text START if you ever opt out and want back in.`,
   hostOnly: `Only the host can do that. Text HELP for the commands you can use.`,
   budgetSet: (amountMinor: number, currency: string) => `Budget set to ${money(amountMinor, currency)}. Text HELP for host commands.`,
   budgetBad: `I could not read that budget. Try BUDGET 20 or BUDGET £25.`,
@@ -59,14 +57,14 @@ export const copy = {
   drawUnnamed: `Everyone needs a name before the draw. Text REMIND to nudge them.`,
   drawImpossible: `Those exclusions make a valid draw impossible. Include at least one pair and try again.`,
   drawAlready: `The names are already drawn. Check your direct messages 🤫`,
-  drawnBroadcast: `The names are drawn, check your direct messages 🤫`,
+  drawnBroadcast: `The names are drawn, check your DMs 🤫`,
   assignment: (receiver: string, budget: string | null, wishes: string | null, date: string | null) => {
     const details = [
       budget ? `budget ${budget}` : null,
       date ? `exchange date ${date}` : null,
       wishes ? `their wishlist: ${wishes}` : "no wishlist yet; I will forward it when it arrives"
     ].filter(Boolean).join("; ");
-    return `You are buying for ${receiver}. ${details[0]?.toUpperCase() ?? ""}${details.slice(1)}.`;
+    return `You're buying for ${receiver}. ${details[0]?.toUpperCase() ?? ""}${details.slice(1)}; text HELP for help or LEAVE to leave.`;
   },
   reopened: `The draw has been reopened before anyone was told. You can change details and DRAW again.`,
   reopenTooLate: `The draw cannot be reopened because the results have already been sent.`,
@@ -82,9 +80,10 @@ export const copy = {
   forwardedWish: (receiver: string, wish: string) => `${receiver} added to their wishlist: ${wish}. Text HELP for help or LEAVE to leave.`,
   forwardedWishClear: (receiver: string) => `${receiver} cleared their wishlist. Text HELP for help or LEAVE to leave.`,
   exclusionNotFound: `Those two players were not excluded. Text HELP for host commands.`,
+  exclusionsAfterDraw: `Exclusions cannot be changed after the draw. Text HELP for host commands.`,
   budgetChanged: (amountMinor: number, currency: string) => `The host changed the budget to ${money(amountMinor, currency)}. Text HELP for help or LEAVE to leave.`,
   dateChanged: (date: string) => `The host changed the exchange date to ${date}. Text HELP for help or LEAVE to leave.`,
-  whichGame: `You are in more than one game. Reply with the game code you mean.`,
+  whichGame: `Which game? Reply with the code.`,
   routeRemembered: (code: string) => `I will use game ${code} for your next reply. Text HELP for help or LEAVE to leave.`,
   hostNudge: (code: string) => `Your game ${code} still needs three players. Share the code when you are ready.`,
   nameNudge: `A quick nudge: what should we call you? Text HELP for help or LEAVE to leave.`,
@@ -97,7 +96,7 @@ export function formatMoney(amountMinor: number, currency: string): string {
 
 export function helpCopy(host: boolean, contactEmail: string): string {
   const capability = host
-    ? "You can set BUDGET, DATE, EXCLUDE two names, REMIND, DRAW or CANCEL"
+    ? "You can set BUDGET, DATE, EXCLUDE two names, REMIND, DRAW, CANCEL or CLOSE"
     : "I can help you join, name players, collect wishes and run the draw";
   return `${capability}. Santa Protocol game messages; msg&data rates may apply, contact ${contactEmail}; reply STOP to opt out or LEAVE to leave.`;
 }

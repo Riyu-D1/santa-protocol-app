@@ -27,8 +27,7 @@ const intents = [
   "confirmCancel",
   "renameGame",
   "close",
-  "showPairs",
-  "routeGame"
+  "showPairs"
 ] as const;
 
 const responseSchema = z.object({
@@ -65,6 +64,7 @@ function extractJson(text: string): unknown {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
   if (start === -1 || end <= start) throw new SyntaxError("not-json");
+  if (text.slice(0, start).trim() || text.slice(end + 1).trim()) throw new SyntaxError("prose-around-json");
   return JSON.parse(text.slice(start, end + 1));
 }
 

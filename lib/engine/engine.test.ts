@@ -136,11 +136,12 @@ describe("entry and multi-game routing", () => {
     const game = [...store.games.values()][0];
     expect(game.state).toBe("OPEN");
     expect(game.code).toMatch(/^[A-HJ-NP-Z2-9]{6}$/);
-    expect(messaging.textsFor(HOST)[0]).toContain("What should we call you?");
+    expect(messaging.textsFor(HOST)).toEqual([copy.hostWelcome]);
 
     await engine.handleInbound({ handle: HOST, text: "Harriet" });
     const hostPlayer = [...store.players.values()].find((player) => player.handle === HOST);
     expect(hostPlayer?.name).toBe("Harriet");
+    expect(messaging.textsFor(HOST).some((text) => text.startsWith("Share this: text JOIN "))).toBe(true);
 
     await engine.handleInbound({ handle: HOST, text: "JOIN" });
     expect(store.games.size).toBe(1);
@@ -193,6 +194,19 @@ describe("lifecycle and permissions", () => {
     expect(messaging.broadcasts.map((message) => message.text)).toEqual([copy.drawnBroadcast]);
   });
 
+  it("can resume assignment fan-out idempotently when a draw was persisted before announcement", async () => {
+    const { engine, store, messaging, game } = await seedNamedGame(3);
+    await engine.handleInbound({ handle: HOST, text: "DRAW" });
+    await store.updateGame(game.id, { drawAnnouncedAt: null });
+    messaging.direct.length = 0;
+    messaging.broadcasts.length = 0;
+
+    await engine.handleInbound({ handle: HOST, text: "DRAW" });
+    const assignmentMessages = messaging.direct.filter((message) => message.idempotencyKey.includes(":assignment:"));
+    expect(assignmentMessages).toHaveLength(3);
+    expect(messaging.broadcasts.map((message) => message.text)).toEqual([copy.drawnBroadcast]);
+  });
+
   it("honours exclusions in the persisted draw", async () => {
     const { engine, store, game } = await seedNamedGame(3);
     await engine.handleInbound({ handle: HOST, text: "EXCLUDE Alice Bob" });
@@ -208,7 +222,7 @@ describe("lifecycle and permissions", () => {
   });
 
   it("uses budget and exchange date in assignment messages and broadcasts post-draw changes", async () => {
-    const { engine, messaging, game } = await seedNamedGame(3);
+    const { engine, messaging } = await seedNamedGame(3);
     await engine.handleInbound({ handle: HOST, text: "BUDGET £25" });
     await engine.handleInbound({ handle: HOST, text: "DATE 24 December" });
     await engine.handleInbound({ handle: HOST, text: "DRAW" });
@@ -291,6 +305,21 @@ describe("compliance commands and scheduling", () => {
     const gameTasks = scheduler.tasks.filter((task) => task.kind === "open-game-host-nudge");
     expect(gameTasks).toHaveLength(1);
     expect(Date.parse(gameTasks[0].runAt) - Date.parse("2026-12-01T12:00:00.000Z")).toBe(48 * 60 * 60 * 1000);
+  });
+
+  it("does not let AI prose trigger compliance keywords", async () => {
+    const base = harness();
+    const classify = vi.fn(async () => ({ ...parseCommand("STOP"), confidence: "ai" as const }));
+    const engine = createConversationEngine({
+      store: base.store,
+      messaging: base.messaging,
+      ai: { classify },
+      clock: { now: () => new Date("2026-12-01T12:00:00.000Z") },
+      ids: new TestIds()
+    });
+    await engine.handleInbound({ handle: HOST, text: "please stop this nonsense" });
+    expect(await base.store.isOptedOut(HOST)).toBe(false);
+    expect(base.messaging.textsFor(HOST)).toEqual([copy.unknownNoGame]);
   });
 
   it("uses optional constrained AI only after deterministic parsing misses", async () => {
