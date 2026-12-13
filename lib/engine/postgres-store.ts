@@ -182,13 +182,19 @@ export class PostgresConversationStore implements ConversationStore {
   }
 
   async updateGame(gameId: string, patch: Partial<EngineGame>): Promise<EngineGame | null> {
-    const current = await this.getGame(gameId);
-    if (!current) return null;
-    const changed = await this.updateWhere("games", gamePatch(patch, current.version + 1), [
-      { column: "id", operator: "eq", value: gameId },
-      { column: "version", operator: "eq", value: current.version }
-    ]);
-    return changed === 1 ? this.getGame(gameId) : null;
+    // Optimistic concurrency with a short retry budget: two serverless workers
+    // may read the same version before either writes. Retrying the patch is
+    // safe because game patches here are absolute values, not increments.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const current = await this.getGame(gameId);
+      if (!current) return null;
+      const changed = await this.updateWhere("games", gamePatch(patch, current.version + 1), [
+        { column: "id", operator: "eq", value: gameId },
+        { column: "version", operator: "eq", value: current.version }
+      ]);
+      if (changed === 1) return this.getGame(gameId);
+    }
+    return null;
   }
 
   async transitionGame(
@@ -197,14 +203,17 @@ export class PostgresConversationStore implements ConversationStore {
     next: EngineGameState,
     patch: Partial<EngineGame> = {}
   ): Promise<EngineGame | null> {
-    const current = await this.getGame(gameId);
-    if (!current) return null;
-    const changed = await this.updateWhere("games", gamePatch({ ...patch, state: next }, current.version + 1), [
-      { column: "id", operator: "eq", value: gameId },
-      { column: "state", operator: "eq", value: expected },
-      { column: "version", operator: "eq", value: current.version }
-    ]);
-    return changed === 1 ? this.getGame(gameId) : null;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const current = await this.getGame(gameId);
+      if (!current || current.state !== expected) return null;
+      const changed = await this.updateWhere("games", gamePatch({ ...patch, state: next }, current.version + 1), [
+        { column: "id", operator: "eq", value: gameId },
+        { column: "state", operator: "eq", value: expected },
+        { column: "version", operator: "eq", value: current.version }
+      ]);
+      if (changed === 1) return this.getGame(gameId);
+    }
+    return null;
   }
 
   async performDraw(gameId: string, assignments: EngineAssignment[], drawnAt: string, removePlayerIds: string[] = []): Promise<EngineGame | null> {
