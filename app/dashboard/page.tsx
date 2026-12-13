@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LegalLinks } from "@/components/legal-links";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { readDashboardIndex } from "@/app/api/dashboard/_lib/read-index";
@@ -87,6 +88,7 @@ export default async function DashboardPage() {
           </table>
         ) : null}
       </section>
+      <LegalLinks className="mt-8" />
     </main>
   );
 }

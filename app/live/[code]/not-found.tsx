@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LegalLinks } from "@/components/legal-links";
 import styles from "../live.module.css";
 
 export default function LiveNotFound() {
@@ -10,6 +11,7 @@ export default function LiveNotFound() {
       <Link className={styles.linkButton} href="/live/MOCK">
         MOCK preview
       </Link>
+      <LegalLinks className="mt-8" />
     </main>
   );
 }

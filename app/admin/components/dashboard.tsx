@@ -1,3 +1,4 @@
+import { LegalLinks } from "@/components/legal-links";
 import styles from "../admin.module.css";
 import type { AdminFlash } from "../flash";
 import type { AdminSnapshot } from "../stats";
@@ -57,6 +58,7 @@ export function AdminDashboard({
           />
         </div>
       </div>
+      <LegalLinks className="mt-8" />
     </main>
   );
 }

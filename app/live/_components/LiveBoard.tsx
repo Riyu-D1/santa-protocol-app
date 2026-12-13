@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { LegalLinks } from "@/components/legal-links";
 import { GuardianStrip } from "./GuardianStrip";
 import type { LiveMoment, PublicLiveView } from "../_lib/public-view";
 import styles from "../live.module.css";
@@ -69,6 +70,7 @@ export function LiveBoard({
           </div>
         ) : null}
       </ElfWorkshop>
+      <LegalLinks className={styles.legalOverlay} />
     </div>
   );
 }

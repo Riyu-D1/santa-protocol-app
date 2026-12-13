@@ -1,3 +1,4 @@
+import { LegalLinks } from "@/components/legal-links";
 import styles from "../admin.module.css";
 import type { AdminFlash } from "../flash";
 
@@ -48,6 +49,7 @@ export function AdminGate({ flash, configured }: { flash: AdminFlash | null; con
           <p className={styles.copy}>ADMIN_TOKEN is not set, so this page stays locked.</p>
         )}
       </section>
+      <LegalLinks className="mt-8" />
     </main>
   );
 }
