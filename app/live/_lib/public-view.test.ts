@@ -24,6 +24,7 @@ describe("public live view privacy lockdown", () => {
     expect(json).not.toContain("giver_id");
     expect(json).not.toContain("00000000-0000-4000-8000-000000000002"); // Ada's player UUID
     expect(json).not.toContain("gives to");
+    expect(json).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i);
     expect(view.players.map((player) => player.label)).toEqual(["Ada", "Ben", "Chi"]);
     expect(view.players.every((player) => /^p\d+$/.test(player.id))).toBe(true);
     expect(view.workshop.map((event) => event.kind)).toContain("draw");
@@ -74,7 +75,7 @@ describe("public live view privacy lockdown", () => {
     assertPublicSafe(view);
     expect(view.workshop).toEqual([
       {
-        id: "00000000-0000-4000-8000-0000000000ab",
+        id: "w1",
         at: "2026-12-12T10:03:00.000Z",
         agent: "giftscout",
         kind: "search",

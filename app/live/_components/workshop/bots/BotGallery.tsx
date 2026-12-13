@@ -33,8 +33,7 @@ function detectSoftwareGL(): boolean {
   }
 }
 
-// Four evenly spaced columns, symmetric around the origin, so the DOM labels
-// below each canvas line up with the elves above them.
+// Four evenly spaced columns, symmetric around the origin inside each row canvas.
 const COLUMN_X = [-2.625, -0.875, 0.875, 2.625];
 
 // World units the orthographic camera always keeps in frame: the full bot
@@ -153,7 +152,7 @@ function StateRow({
           <li key={agent.id} className={styles.cell} data-testid="bot-card" data-agent={agent.id} data-state={state}>
             <span className={styles.dot} style={{ background: agent.color }} aria-hidden="true" />
             <span className={styles.cellText}>
-              <span className={styles.agentName}>{agent.name}</span>
+              <span className={styles.agentName} data-testid="bot-agent-name">{agent.name}</span>
               <span className={styles.duty}>{agent.duty}</span>
             </span>
           </li>

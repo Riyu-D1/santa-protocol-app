@@ -201,13 +201,20 @@
     text-align: left;
   }
 
+  .cells {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .cell {
     gap: 6px;
     padding: 6px;
   }
 
   .agentName {
+    overflow: visible;
     font-size: 12px;
+    text-overflow: clip;
+    white-space: normal;
   }
 
   .duty {

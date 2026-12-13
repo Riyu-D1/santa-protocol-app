@@ -168,9 +168,9 @@ describe("sceneSnapshot", () => {
     expect(budget.phase).toBe("Budget");
     expect(budget.poll?.purpose).toBe("budget");
     expect(budget.poll?.options).toEqual([
-      { id: "a", text: "$15", votes: 2 },
-      { id: "b", text: "$20", votes: 1 },
-      { id: "c", text: "$25", votes: 0 }
+      { id: "o1", text: "$15", votes: 2 },
+      { id: "o2", text: "$20", votes: 1 },
+      { id: "o3", text: "$25", votes: 0 }
     ]);
     expect(budget.payments.map((payment) => [payment.label, payment.stamped, payment.mock])).toEqual([
       ["Ada", true, true],

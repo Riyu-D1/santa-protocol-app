@@ -67,6 +67,14 @@ test("bots gallery shows every agent in every state", async ({ page }, testInfo)
     }
   }
 
+  const visibleNames = page.getByTestId("bot-agent-name");
+  await expect(visibleNames).toHaveCount(states.length * agents.length);
+  await expect(page.getByText("Matchmaker").first()).toBeVisible();
+  const clipping = await visibleNames.evaluateAll((nodes) =>
+    nodes.filter((node) => node.scrollWidth > node.clientWidth + 1).map((node) => node.textContent)
+  );
+  expect(clipping).toEqual([]);
+
   // Give WebGL a moment to paint real frames and upload textures, then every
   // canvas on the gallery (one per state row, so plausibly five) must be visible.
   await page.waitForTimeout(1_000);
@@ -95,4 +103,11 @@ test("bots gallery shows every agent in every state", async ({ page }, testInfo)
   await saveShot(page, testInfo, "bots-gallery");
   await expectNoHorizontalOverflow(page, testInfo, "bots-gallery");
   expect(problems).toEqual([]);
+});
+
+test("public MOCK bot gallery route resolves without game data", async ({ page }) => {
+  await page.goto("/live/MOCK/bots");
+  await expect(page.getByTestId("bots-gallery")).toBeVisible();
+  await expect(page.getByText("no live data", { exact: false })).toBeVisible();
+  await expect(page.locator('[data-testid="bot-card"]')).toHaveCount(states.length * agents.length);
 });

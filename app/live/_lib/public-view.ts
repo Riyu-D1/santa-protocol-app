@@ -225,7 +225,10 @@ export function toPublicView(records: LiveRecords): PublicLiveView {
     }))
   ]
     .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
-    .slice(0, 40);
+    .slice(0, 40)
+    // Feed rows need keys, not operational database identifiers. Re-key after
+    // sorting so neither message nor agent-run UUIDs reach the public payload.
+    .map((item, index) => ({ ...item, id: `f${index + 1}` }));
 
   const blocks = records.guardianEvents
     .filter((event) => event.verdict === "blocked")
@@ -235,7 +238,8 @@ export function toPublicView(records: LiveRecords): PublicLiveView {
       ruleId: event.rule_id,
       reason: clipReason(event.reason)
     }))
-    .sort((a, b) => (a.at < b.at ? 1 : -1));
+    .sort((a, b) => (a.at < b.at ? 1 : -1))
+    .map((block, index) => ({ ...block, id: `b${index + 1}` }));
 
   const activeAgents = new Set(feed.map((item) => item.agent));
 
@@ -257,26 +261,29 @@ export function toPublicView(records: LiveRecords): PublicLiveView {
       budgetMinor: records.game.budget_minor
     },
     players,
-    polls: budgetVotesEnabled() ? records.polls.map((poll) => ({
-      id: poll.id,
-      purpose: poll.purpose,
-      options: poll.options_json.map((option) => ({
-        optionId: option.option_id,
-        text: option.text,
-        votes: option.votes
-      })),
-      closesAt: poll.closes_at,
-      resultOptionId: poll.result_option_id
-    })) : [],
+    polls: budgetVotesEnabled() ? records.polls.map((poll, pollIndex) => {
+      const publicOptionId = new Map(poll.options_json.map((option, optionIndex) => [option.option_id, `o${optionIndex + 1}`]));
+      return {
+        id: `poll${pollIndex + 1}`,
+        purpose: poll.purpose,
+        options: poll.options_json.map((option, optionIndex) => ({
+          optionId: `o${optionIndex + 1}`,
+          text: option.text,
+          votes: option.votes
+        })),
+        closesAt: poll.closes_at,
+        resultOptionId: poll.result_option_id ? publicOptionId.get(poll.result_option_id) ?? null : null
+      };
+    }) : [],
     feed,
     blocks,
     leaksBlocked: blocks.length,
     payments: potPaymentsEnabled()
-      ? records.payments.map((payment) => {
+      ? records.payments.map((payment, paymentIndex) => {
           const mock = mockPayments || isMockPayment(payment);
           const entry = byId.get(payment.player_id);
           return {
-            id: payment.id,
+            id: `pay${paymentIndex + 1}`,
             playerLabel: playerLabel(entry?.player, entry?.index ?? 0),
             amountMinor: mock ? 0 : payment.amount_minor,
             currency: payment.currency,
@@ -311,7 +318,8 @@ function workshopFrom(records: LiveRecords): WorkshopEvent[] {
         });
         return event ? [event] : [];
       })
-      .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+      .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
+      .map((event, index) => ({ ...event, id: `w${index + 1}` }));
   }
   if (records.game.is_demo && records.game.code.toUpperCase() === "MOCK") return mockWorkshopEvents();
   return [];
@@ -332,6 +340,9 @@ export function assertPublicSafe(view: PublicLiveView): void {
   const json = JSON.stringify(view);
   if (/\+\d{8,}/.test(json)) {
     throw new Error("public view contained a raw phone number");
+  }
+  if (/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i.test(json)) {
+    throw new Error("public view contained an internal UUID");
   }
   // Player UUIDs must never leak: player entries only carry synthetic keys.
   for (const player of view.players) {
