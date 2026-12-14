@@ -10,19 +10,20 @@ export const metadata = {
 
 interface CountRow {
   label: string;
-  value: number;
+  value: number | null;
 }
+
+const EMPTY_ROWS: CountRow[] = [
+  { label: "games", value: null },
+  { label: "games (demo)", value: null },
+  { label: "players", value: null },
+  { label: "messages", value: null },
+  { label: "outbox", value: null },
+  { label: "webhook events", value: null }
+];
 
 async function loadCounts(): Promise<{ rows: CountRow[]; ok: boolean; backend: "fake" | "supabase" }> {
   const backend = databaseBackend();
-  const empty: CountRow[] = [
-    { label: "games", value: 0 },
-    { label: "games (demo)", value: 0 },
-    { label: "players", value: 0 },
-    { label: "messages", value: 0 },
-    { label: "outbox", value: 0 },
-    { label: "webhook events", value: 0 }
-  ];
   try {
     const db = getDatabaseClient();
     const [gamesAll, gamesDemo, players, messages, outbox, webhookEvents] = await Promise.all([
@@ -46,7 +47,7 @@ async function loadCounts(): Promise<{ rows: CountRow[]; ok: boolean; backend: "
       backend
     };
   } catch {
-    return { rows: empty, ok: false, backend };
+    return { rows: EMPTY_ROWS, ok: false, backend };
   }
 }
 
@@ -81,12 +82,12 @@ export default async function StatusPage() {
         {demo ? (
           <p className={styles.demo}>DEMO/local in-memory database. These are not real user metrics.</p>
         ) : null}
-        {!ok ? <p className={styles.bad}>Database unavailable. Counts shown as 0.</p> : null}
+        {!ok ? <p className={styles.bad}>Database unavailable. Counts cannot be read.</p> : null}
         <dl className={styles.grid}>
           {rows.map((row) => (
             <div key={row.label} className={styles.pair}>
               <dt>{row.label}</dt>
-              <dd>{row.value}</dd>
+              <dd>{row.value === null ? "—" : row.value}</dd>
             </div>
           ))}
         </dl>

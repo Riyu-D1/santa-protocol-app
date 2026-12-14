@@ -144,7 +144,12 @@ export type DatabaseBackend = "fake" | "supabase";
  * fails closed, and DATABASE_CLIENT=fake must be a deliberate choice.
  */
 export function databaseBackend(source: Record<string, string | undefined> = process.env): DatabaseBackend {
-  if (source.DATABASE_CLIENT === "fake") return "fake";
+  // A deployed Vercel environment can never select the fake backend, even if
+  // DATABASE_CLIENT=fake is set there by mistake: fall through to Supabase,
+  // which fails closed when its credentials are missing. Local production
+  // builds (`next start` on a dev machine, e.g. the e2e server) have no
+  // VERCEL marker and can still opt in deliberately.
+  if (source.DATABASE_CLIENT === "fake" && !source.VERCEL) return "fake";
   if (source.DATABASE_CLIENT === "supabase") return "supabase";
   const hasSupabase = Boolean(source.SUPABASE_URL && source.SUPABASE_SERVICE_ROLE_KEY);
   if (!hasSupabase && source.NODE_ENV === "development") return "fake";
