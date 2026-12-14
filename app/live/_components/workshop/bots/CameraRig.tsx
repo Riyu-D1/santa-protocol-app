@@ -53,8 +53,8 @@ export function CameraRig({ followRef, traumaRef }: CameraRigProps) {
       // The finale is a composed wide shot, not a chase shot: centre the tree and gathering ring
       // with enough surrounding workshop that the elves read as a cast rather than a cropped crowd.
       const narrow = aspect < 1.3;
-      want.target.set(focus.x, narrow ? 1.08 : 1.18, focus.z - 0.1);
-      want.pos.set(focus.x + 0.15, narrow ? 3.9 : 3.3, narrow ? 14.5 : 9.6);
+      want.target.set(focus.x, narrow ? 1.42 : 1.18, focus.z - 0.1);
+      want.pos.set(focus.x + 0.15, narrow ? 3.8 : 3.3, narrow ? 12.5 : 9.6);
     } else {
       want.target.copy(homeTarget);
       want.target.y += (narrowZoom - 1) * 1.6;

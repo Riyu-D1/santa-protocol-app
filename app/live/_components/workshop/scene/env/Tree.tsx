@@ -102,7 +102,7 @@ export function Tree({ assets }: { assets: EnvAssets }) {
   );
 
   return (
-    <group position={TREE_POSITION} scale={0.68}>
+    <group position={TREE_POSITION} scale={0.82}>
       <mesh position={[0, 0.011, 0]} material={m.red}>
         <cylinderGeometry args={[1.05, 1.08, 0.022, 64]} />
       </mesh>
