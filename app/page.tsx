@@ -1,7 +1,7 @@
 import QRCode from "qrcode";
 import { LandingView } from "./(site)/landing-view";
 import { loadReferralName, readRequestOrigin } from "./(site)/referral";
-import { buildSmsHref, maskPhone, readJoinNumber } from "./(site)/sms";
+import { buildSmsHref, formatPhone, readJoinNumber } from "./(site)/sms";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +34,7 @@ export default async function HomePage({
     <LandingView
       smsHref={smsHref}
       qrDataUrl={smsHref ? await qrDataUrl(smsHref) : null}
-      maskedNumber={joinNumber ? maskPhone(joinNumber) : null}
+      joinNumber={joinNumber ? formatPhone(joinNumber) : null}
       referralName={referralName}
     />
   );

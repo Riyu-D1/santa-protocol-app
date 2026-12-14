@@ -17,7 +17,7 @@ describe("InvitePageView", () => {
         joinOpen
         smsHref="sms:+447700900123?&body=JOIN%20AB12"
         qrDataUrl={null}
-        maskedNumber="+44 •••• •• 123"
+        joinNumber="+44 7700 900 123"
         contactHref="/api/contact.vcf"
         avatarUrl={null}
       />
@@ -28,7 +28,7 @@ describe("InvitePageView", () => {
     expect(html).toContain("Santa tries to open Messages automatically");
     expect(html).not.toContain("Messages opens automatically after this page loads");
     expect(html).toContain('data-testid="save-contact-link"');
-    expect(html).toContain("+44 •••• •• 123");
+    expect(html).toContain("+44 7700 900 123");
   });
 
   it("does not offer JOIN once the game is locked", () => {
@@ -38,7 +38,7 @@ describe("InvitePageView", () => {
         joinOpen={false}
         smsHref={null}
         qrDataUrl={null}
-        maskedNumber={null}
+        joinNumber={null}
         contactHref="/api/contact.vcf"
         avatarUrl={null}
       />
@@ -57,7 +57,7 @@ describe("InvitePageView", () => {
         joinOpen={false}
         smsHref={null}
         qrDataUrl={null}
-        maskedNumber={null}
+        joinNumber={null}
         contactHref={null}
         avatarUrl={null}
       />
@@ -76,7 +76,7 @@ describe("InvitePageView QR", () => {
         joinOpen
         smsHref="sms:+447700900123?&body=JOIN%20AB12"
         qrDataUrl="data:image/png;base64,AAAA"
-        maskedNumber="+44 •••• •• 123"
+        joinNumber="+44 7700 900 123"
         contactHref="/api/contact.vcf"
         avatarUrl={null}
       />
@@ -94,7 +94,7 @@ describe("InvitePageView QR", () => {
         joinOpen
         smsHref="sms:+447700900123?&body=JOIN%20AB12"
         qrDataUrl={null}
-        maskedNumber="+44 •••• •• 123"
+        joinNumber="+44 7700 900 123"
         contactHref="/api/contact.vcf"
         avatarUrl={null}
       />

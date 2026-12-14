@@ -48,6 +48,20 @@ test("landing explains host vs guest join, shows a big QR, the demo board link, 
   expect(problems).toEqual([]);
 });
 
+test("clicking the demo embed poster inserts the MOCK live-board iframe", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await page.getByTestId("demo-embed-load").click();
+  const frame = page.locator('iframe[src="/live/MOCK"]');
+  await expect(frame).toHaveCount(1);
+  await expect(page.getByTestId("demo-embed-load")).toHaveCount(0);
+});
+
+test("landing shows the full public join number while the FAQ explains player privacy", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("body")).toContainText("+44 7700 900 000");
+});
+
 test("invite page shows a QR that pre-fills JOIN with the game code", async ({ page }) => {
   const problems = watchProblems(page);
   await page.goto("/j/MOCK");

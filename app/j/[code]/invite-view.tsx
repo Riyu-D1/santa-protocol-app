@@ -56,7 +56,7 @@ export function InvitePageView({
   joinOpen,
   smsHref,
   qrDataUrl,
-  maskedNumber,
+  joinNumber,
   contactHref,
   avatarUrl
 }: {
@@ -64,7 +64,7 @@ export function InvitePageView({
   joinOpen: boolean;
   smsHref: string | null;
   qrDataUrl: string | null;
-  maskedNumber: string | null;
+  joinNumber: string | null;
   contactHref: string | null;
   avatarUrl: string | null;
 }) {
@@ -113,9 +113,9 @@ export function InvitePageView({
 
         {joinOpen ? (
           <p id="join-help" className="mt-4 text-balance text-base leading-6 text-grey">
-            {smsHref && maskedNumber ? (
+            {smsHref && joinNumber ? (
               <>
-                Opens a text to <span className="whitespace-nowrap font-mono text-ink">{maskedNumber}</span> with{" "}
+                Opens a text to <span className="whitespace-nowrap font-mono text-ink">{joinNumber}</span> with{" "}
                 <span className="whitespace-nowrap font-mono text-ink" translate="no">
                   JOIN {game.code}
                 </span>{" "}

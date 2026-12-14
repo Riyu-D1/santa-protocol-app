@@ -8,7 +8,7 @@ import { elves, steps } from "./agents";
 export type LandingViewProps = {
   smsHref: string | null;
   qrDataUrl: string | null;
-  maskedNumber: string | null;
+  joinNumber: string | null;
   referralName: string | null;
 };
 
@@ -60,7 +60,7 @@ const poweredBy = [
   { name: "Luxor", role: "sandbox", labelled: true }
 ] as const;
 
-export function LandingView({ smsHref, qrDataUrl, maskedNumber, referralName }: LandingViewProps) {
+export function LandingView({ smsHref, qrDataUrl, joinNumber, referralName }: LandingViewProps) {
   return (
     <>
       <a
@@ -106,7 +106,7 @@ export function LandingView({ smsHref, qrDataUrl, maskedNumber, referralName }: 
               <LandingJoin
                 smsHref={smsHref}
                 qrDataUrl={qrDataUrl}
-                maskedNumber={maskedNumber}
+                joinNumber={joinNumber}
                 referralName={referralName}
               />
             </div>
