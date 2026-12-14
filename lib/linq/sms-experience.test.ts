@@ -392,12 +392,17 @@ describe("[MOCK] sms experience: duplicates, leavers, late joiners, odd games", 
     await seedPlayer(db, game.id, "+15550000302", "dm-few-2");
     const leaver = await seedPlayer(db, game.id, "+15550000303", "dm-few-3");
     await players.update(leaver.id, { state: "LEFT" }, db);
-    const outboundSend = mockOutbound();
+    const statesAtSend: Array<string | undefined> = [];
+    const outboundSend = vi.fn(async (intent: OutboundIntent) => {
+      statesAtSend.push((await games.getById(intent.gameId, db))?.state);
+      return { status: "sent" as const, messageId: "mock-out" };
+    });
     const startInterview = vi.fn(async () => []);
 
     await handleEvent({ type: "game.locked", game_id: game.id }, { db, outboundSend, startInterview });
 
     expect((await games.getById(game.id, db))?.state).toBe("CLOSED");
+    expect(statesAtSend).toEqual(["LOCKED"]);
     expect(sentTexts(outboundSend)).toContain(copy.tooFewPlayers);
     expect(db.rows("assignments")).toHaveLength(0);
     expect(startInterview).not.toHaveBeenCalled();

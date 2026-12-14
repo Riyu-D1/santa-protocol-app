@@ -256,8 +256,11 @@ async function handleGameLocked(gameId: string, deps: ConductorDependencies): Pr
   if (joined.length < 3) {
     // Too few players left to draw a fair circle (someone left, or a late-join
     // race): close the game gracefully instead of leaving it stuck in LOCKED.
-    const closed = await updateGameState(game, "CLOSED", deps);
-    if (closed) await sendGroupText(closed, copy.tooFewPlayers, "too-few-players", deps);
+    // The notice must go out while the game is still LOCKED: the Guardian fails
+    // closed for a CLOSED game with no assignments, because CLOSED is normally
+    // only reachable through the reveal.
+    await sendGroupText(game, copy.tooFewPlayers, "too-few-players", deps);
+    await updateGameState(game, "CLOSED", deps);
     return;
   }
   const draw = deps.draw ?? matchmakerDraw;
