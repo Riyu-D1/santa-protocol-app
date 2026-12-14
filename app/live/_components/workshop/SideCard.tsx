@@ -49,7 +49,7 @@ export function SideCard({ code, playerCount, phase, leaksBlocked, played, repli
   const latest = recent[0] ?? null;
 
   return (
-    <aside className={styles.card} aria-label="Game details" data-open={choice === null ? "auto" : String(open)}>
+    <aside className={styles.card} aria-label="Game details" data-testid="status-card" data-open={choice === null ? "auto" : String(open)}>
       <button
         type="button"
         className={styles.toggle}

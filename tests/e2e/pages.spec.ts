@@ -73,7 +73,11 @@ test("live page renders with the MOCK feed", async ({ page }, testInfo) => {
   await expect(page.getByText("MOCK North Pole desk")).toBeVisible();
   await expect(page.getByTestId("demo-data")).toHaveText("DEMO DATA");
   await expect(page.getByTestId("player-count")).toContainText("03");
-  await expect(page.locator("body")).toContainText("+44 •••• •• 111");
+  // New contract: one compact status card, and no side roster/log any more. The masked
+  // handles that used to fill the roster must not appear in the board DOM at all.
+  await expect(page.getByTestId("status-card")).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("+44 •••• •• 111");
+  await expect(page.locator("body")).not.toContainText("+44 •••• •• 222");
   await expect(page.locator("body")).not.toContainText("gives to");
   await expect(page.locator("body")).not.toContainText("+447700900111");
   await expect(page.locator("body")).not.toContainText("+447700900222");
