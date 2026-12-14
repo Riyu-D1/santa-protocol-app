@@ -108,10 +108,13 @@ export function Cast({ beat, snapshot, onHandoff }: CastProps) {
       bubble.current.position.set(p.x, bubbleHeight, p.z);
       if (bubbleCard.current) {
         bubbleVec.current.set(p.x, bubbleHeight, p.z).project(state.camera);
-        const safe = 0.62;
-        const overflow = Math.abs(bubbleVec.current.x) - safe;
-        if (overflow > 0) {
-          const shiftPx = -Math.sign(bubbleVec.current.x) * overflow * (state.size.width / 2);
+        // Width-aware safe area: half the card plus padding must fit inside the viewport, so a
+        // 240px bubble in a 390px viewport clamps the centre much harder than on desktop.
+        const halfPx = bubbleCard.current.offsetWidth / 2 + 16;
+        const halfNdc = halfPx / (state.size.width / 2);
+        const over = halfNdc < 1 ? Math.abs(bubbleVec.current.x) + halfNdc - 1 : 0;
+        if (over > 0) {
+          const shiftPx = -Math.sign(bubbleVec.current.x) * over * (state.size.width / 2);
           // Keep the CSS vertical lift; overriding transform would drop it.
           bubbleCard.current.style.transform = `translateY(-50%) translateX(${shiftPx.toFixed(1)}px)`;
         } else {
