@@ -18,6 +18,10 @@ import { BULB_WARM, PALETTE } from "../layout";
 export interface EnvMaterials {
   snow: MeshStandardMaterial;
   floor: MeshStandardMaterial;
+  floorLine: MeshStandardMaterial;
+  pine: MeshStandardMaterial;
+  wall: MeshStandardMaterial;
+  glass: MeshStandardMaterial;
   line: MeshStandardMaterial;
   red: MeshStandardMaterial;
   redDeep: MeshStandardMaterial;
@@ -51,7 +55,11 @@ function createAssets(): EnvAssets {
   return {
     materials: {
       snow: matte(PALETTE.snow, 0.92),
-      floor: matte(PALETTE.snow, 1),
+      floor: matte("#eadfcd", 0.96),
+      floorLine: matte("#d4c4b1", 0.95),
+      pine: matte("#2f6b4f", 0.88),
+      wall: matte("#eee4d6", 0.92),
+      glass: new MeshStandardMaterial({ color: "#dcecf0", roughness: 0.35, metalness: 0, emissive: "#f7fbff", emissiveIntensity: 0.12 }),
       line: matte(PALETTE.line, 0.9),
       red: matte(PALETTE.red, 0.75),
       redDeep: matte(PALETTE.redDeep, 0.8),

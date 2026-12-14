@@ -11,7 +11,8 @@ export const metadata: Metadata = {
 
 export default async function PropsDevPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
-  if (decodeURIComponent(code) !== "_dev") notFound();
+  const enabled = process.env.NODE_ENV !== "production" || process.env.LIVE_DEV_PREVIEWS === "true";
+  if (!enabled || decodeURIComponent(code) !== "_dev") notFound();
 
   return (
     <main className={liveStyles.wrap}>

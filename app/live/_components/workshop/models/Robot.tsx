@@ -70,19 +70,34 @@ export function Robot({ tint, onActions, children, ...group }: RobotProps) {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       const material = mesh.material as MeshStandardMaterial;
-      if (material?.name === "Main") {
+      if (material?.name === "Main" && !mesh.name.startsWith("Head")) {
         const tinted = material.clone();
         tinted.color = new Color(tint);
         tinted.roughness = 0.72;
         tinted.metalness = 0;
         mesh.material = tinted;
         owned.push(tinted);
+      } else if (material?.name === "Main" && mesh.name.startsWith("Head")) {
+        const face = material.clone();
+        face.color = new Color("#f3eadf");
+        face.roughness = 0.9;
+        face.metalness = 0;
+        mesh.material = face;
+        owned.push(face);
       } else if (material?.name === "Grey") {
         const matte = material.clone();
-        matte.roughness = 0.85;
+        matte.color = new Color("#f0e8dc");
+        matte.roughness = 0.88;
         matte.metalness = 0;
         mesh.material = matte;
         owned.push(matte);
+      } else if (material?.name === "Black") {
+        const soft = material.clone();
+        soft.color = new Color("#3a241d");
+        soft.roughness = 0.82;
+        soft.metalness = 0;
+        mesh.material = soft;
+        owned.push(soft);
       }
     });
     return () => owned.forEach((material) => material.dispose());

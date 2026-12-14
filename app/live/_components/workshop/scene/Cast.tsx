@@ -10,8 +10,8 @@ import { CameraRig } from "../bots/CameraRig";
 import { ElfBot } from "../bots/ElfBot";
 import { createSample, GATHER_CENTER, homeOf, planBeat, sampleTrack, wrapAngle, type BotSample, type Plan, type Point } from "../bots/machine";
 import styles from "../bots/bots.module.css";
-import { CAMERA_TARGET, STATION_ORDER, type BotState } from "./layout";
-import { useSceneRuntime, type SceneRuntime } from "./runtime";
+import { CAMERA_TARGET, LOBBY_CENTER, STATION_ORDER, type BotState } from "./layout";
+import { setFocusMode, useSceneRuntime, type SceneRuntime } from "./runtime";
 
 export interface CastProps {
   beat: SceneBeat | null;
@@ -49,12 +49,17 @@ export function Cast({ beat, snapshot, onHandoff }: CastProps) {
   const bubbleCard = useRef<HTMLDivElement>(null);
   const bubbleVec = useRef(new Vector3());
   const onHandoffRef = useRef(onHandoff);
+  const beatKindRef = useRef<string | null>(beat?.kind ?? null);
   const revealed = snapshot.revealed;
   const bubbleHeight = beat?.agent === "santa" ? SANTA_BUBBLE_HEIGHT : BUBBLE_HEIGHT;
 
   useEffect(() => {
     onHandoffRef.current = onHandoff;
   }, [onHandoff]);
+
+  useEffect(() => {
+    beatKindRef.current = beat?.kind ?? null;
+  }, [beat?.kind]);
 
   // New beat (or reveal flag): plan from where the bots stand right now.
   useEffect(() => {
@@ -95,10 +100,16 @@ export function Cast({ beat, snapshot, onHandoff }: CastProps) {
     if (plan.actor) {
       const p = runtime.bots[plan.actor];
       runtime.focus.set(p.x, 1, p.z);
+      const joinBeat = beatKindRef.current === "join";
+      const phoneBeat = beatKindRef.current === "group_created" || beatKindRef.current === "player_added";
+      if (joinBeat || phoneBeat) runtime.focus.set((p.x + LOBBY_CENTER[0]) / 2, 1, (p.z + LOBBY_CENTER[2]) / 2);
+      setFocusMode(runtime, phoneBeat ? "phone" : joinBeat ? "lobby" : "actor");
     } else if (plan.beatId !== null || revealed) {
       runtime.focus.set(GATHER_CENTER.x, 1, GATHER_CENTER.z);
+      setFocusMode(runtime, "gather");
     } else {
       runtime.focus.set(...CAMERA_TARGET);
+      setFocusMode(runtime, "home");
     }
 
     // Speech bubble follows the acting bot. The readable card is clamped into the viewport
@@ -141,7 +152,7 @@ export function Cast({ beat, snapshot, onHandoff }: CastProps) {
       {STATION_ORDER.map((agent) => (
         <CastBot key={agent} agent={agent} planRef={planRef} />
       ))}
-      {beat && speaker && (
+      {beat && speaker && !revealed && (
         <group ref={bubble} position={[bubbleStart?.x ?? 0, bubbleHeight, bubbleStart?.z ?? 0]}>
           <Html portal={runtime.overlay as RefObject<HTMLElement>} center zIndexRange={[60, 40]} style={{ pointerEvents: "none" }}>
             <div className={styles.anchor} ref={bubbleCard}>

@@ -34,6 +34,7 @@ function serverEnv(): Record<string, string> {
   env.DATABASE_CLIENT = "fake";
   env.ADMIN_TOKEN = e2eAdminToken;
   env.NEXT_PUBLIC_JOIN_NUMBER = e2eJoinNumber;
+  env.LIVE_DEV_PREVIEWS = "true";
   return env;
 }
 

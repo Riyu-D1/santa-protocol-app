@@ -12,16 +12,19 @@ export interface SideCardProps {
   playerCount: number;
   phase: ScenePhase;
   leaksBlocked: number;
-  /** Played beats, oldest first. The card shows only the single latest action. */
+  /** Played beats, oldest first. The card uses these only for progress, not to repeat the speech bubble. */
   played: SceneBeat[];
+  totalBeats: number;
   replies: BadgeReply[];
+  canReplayReveal?: boolean;
+  onReplayReveal?: () => void;
 }
 
 /**
  * The one small status card next to the scene: code, player count, phase, Guardian count and the
  * latest few events. No roster, no phone digits, no separate log panel.
  */
-export function SideCard({ code, playerCount, phase, leaksBlocked, played, replies }: SideCardProps) {
+export function SideCard({ code, playerCount, phase, leaksBlocked, played, totalBeats, replies, canReplayReveal = false, onReplayReveal }: SideCardProps) {
   const latest = played.length > 0 ? played[played.length - 1] : null;
 
   return (
@@ -46,6 +49,16 @@ export function SideCard({ code, playerCount, phase, leaksBlocked, played, repli
         <p className={styles.now} data-testid="workshop-now">
           <span className={styles.agent}>{workshopAgent(latest.agent).name}</span> {latest.summary}
         </p>
+      ) : null}
+
+      <p className={`${styles.now} ${styles.progress}`} data-testid="workshop-progress">
+        <span className={styles.agent}>Progress</span> {played.length} of {totalBeats} workshop moments
+      </p>
+
+      {canReplayReveal ? (
+        <button type="button" className={styles.replay} onClick={onReplayReveal}>
+          Replay the reveal
+        </button>
       ) : null}
 
       {/* Outside the collapsible panel: the model badge stays visible. */}

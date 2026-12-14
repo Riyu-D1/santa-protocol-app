@@ -22,6 +22,8 @@ import styles from "./workshop.module.css";
 const FIRST_BEAT_MS = 500;
 /** How long the 2D stage shows the carried gift on a handoff. */
 const HANDOFF_2D_MS = 450;
+/** Time the elves get to leave the tree before a replayed reveal gathers them again. */
+const REVEAL_RESET_MS = 1800;
 
 function ScenePlaceholder() {
   return (
@@ -103,6 +105,7 @@ export function ElfWorkshop({
   const [playedIds, setPlayedIds] = useState<string[]>([]);
   const [sceneHandoff, setSceneHandoff] = useState(false);
   const [flatHandoff, setFlatHandoff] = useState(false);
+  const [resettingReveal, setResettingReveal] = useState(false);
   const sceneFailed = useRef(false);
   const lastBeatAt = useRef(0);
 
@@ -133,6 +136,7 @@ export function ElfWorkshop({
     if (presentation === "scene" && !sceneReady) return;
     const next = beats.find((beat) => !playedSet.has(beat.id));
     if (!next) return;
+    if (next.kind === "reveal" && resettingReveal) return;
     if (presentation === "still") {
       const timer = window.setTimeout(() => setPlayedIds(beats.map((beat) => beat.id)), 0);
       return () => window.clearTimeout(timer);
@@ -145,7 +149,13 @@ export function ElfWorkshop({
       if (presentation === "timeline" && next.handoffFrom) setFlatHandoff(true);
     }, wait);
     return () => window.clearTimeout(timer);
-  }, [beats, playedSet, current, presentation, sceneReady]);
+  }, [beats, playedSet, current, presentation, sceneReady, resettingReveal]);
+
+  useEffect(() => {
+    if (!resettingReveal) return;
+    const timer = window.setTimeout(() => setResettingReveal(false), presentation === "scene" ? REVEAL_RESET_MS : 400);
+    return () => window.clearTimeout(timer);
+  }, [resettingReveal, presentation]);
 
   useEffect(() => {
     if (!flatHandoff) return;
@@ -156,6 +166,10 @@ export function ElfWorkshop({
   const snapshot = useStable<SceneSnapshot>(sceneSnapshot(sceneView, played));
   const onReady = useCallback(() => setSceneReady(true), []);
   const onHandoff = useCallback((active: boolean) => setSceneHandoff(active), []);
+  const replayReveal = useCallback(() => {
+    setResettingReveal(true);
+    setPlayedIds((ids) => ids.filter((id) => id !== "reveal"));
+  }, []);
   const onFail = useCallback(() => {
     sceneFailed.current = true;
     setSceneHandoff(false);
@@ -163,11 +177,15 @@ export function ElfWorkshop({
   }, []);
 
   const mode = presentation ?? "loading";
-  const handoff = presentation === "scene" ? sceneHandoff : presentation === "timeline" && flatHandoff;
+  // A scene handoff is a whole choreographed beat: pickup, walk, exchange and set-down.
+  // Keep the public stage marker on for the beat so slow software-GL frames cannot skip
+  // the sub-second instant when both bots are in the exact "handoff" pose.
+  const handoff = presentation === "scene" ? sceneHandoff || Boolean(current?.handoffFrom) : presentation === "timeline" && flatHandoff;
   const demo = view.mock || view.game.isDemo;
   const joined = view.players.filter((player) => player.state !== "LEFT");
-  const speaker = current ? workshopAgent(current.agent) : null;
-  const caption = current && speaker ? `${speaker.name}: ${current.summary}` : "";
+  const activeBeat = resettingReveal ? null : current;
+  const speaker = activeBeat ? workshopAgent(activeBeat.agent) : null;
+  const caption = activeBeat && speaker ? `${speaker.name}: ${activeBeat.summary}` : "";
 
   return (
     <div className={styles.workshop} data-testid="elf-workshop">
@@ -178,18 +196,18 @@ export function ElfWorkshop({
         data-mode={mode}
         data-played={played.length}
         data-total={beats.length}
-        data-kind={current?.kind ?? ""}
+        data-kind={activeBeat?.kind ?? ""}
         data-handoff={handoff ? "true" : "false"}
       >
         {presentation === "scene" ? (
           <SceneBoundary onFail={onFail}>
             <div className={styles.canvas} aria-hidden="true">
-              <LoadedScene beat={current} snapshot={snapshot} onHandoff={onHandoff} onReady={onReady} />
+              <LoadedScene beat={activeBeat} snapshot={snapshot} onHandoff={onHandoff} onReady={onReady} />
             </div>
           </SceneBoundary>
         ) : presentation ? (
           <div className={styles.flat}>
-            <Workshop2D beat={current} snapshot={snapshot} still={presentation === "still"} handoff={handoff} />
+            <Workshop2D beat={activeBeat} snapshot={snapshot} still={presentation === "still"} handoff={handoff} />
           </div>
         ) : (
           <ScenePlaceholder />
@@ -222,7 +240,10 @@ export function ElfWorkshop({
         phase={snapshot.phase}
         leaksBlocked={view.leaksBlocked}
         played={played}
+        totalBeats={beats.length}
         replies={view.feed.map((item) => ({ id: item.id, at: item.at }))}
+        canReplayReveal={snapshot.revealed}
+        onReplayReveal={replayReveal}
       />
 
       <p className={styles.srOnly} aria-live="polite" data-testid="workshop-caption">

@@ -66,17 +66,17 @@ function buildStar(): BufferGeometry {
 /** Red and ink baubles in two rings per tier, sitting just proud of the cone. */
 const ORNAMENTS: Part[] = (() => {
   const rng = createRng(7);
-  const colors = [PALETTE.red, PALETTE.ink, PALETTE.red, PALETTE.redDeep];
+  const colors = [PALETTE.red, "#f4f2ef", "#c4a35a", PALETTE.redDeep];
   const parts: Part[] = [];
   let n = 0;
   TREE_TIERS.forEach((tier, index) => {
     for (const t of index === TREE_TIERS.length - 1 ? [0.2, 0.5] : [0.12, 0.3]) {
       const ring = tier.radius * (1 - t);
-      const count = Math.max(4, Math.round((ring * Math.PI * 2) / 0.46));
+      const count = Math.max(4, Math.round((ring * Math.PI * 2) / 0.62));
       const offset = rng() * Math.PI * 2;
       for (let i = 0; i < count; i++) {
         const angle = offset + (i / count) * Math.PI * 2;
-        const size = 0.065 + rng() * 0.03;
+        const size = 0.042 + rng() * 0.018;
         const r = ring + size * 0.55;
         parts.push({
           position: [Math.cos(angle) * r, tier.base + tier.height * t - size * 0.4, Math.sin(angle) * r],
@@ -102,14 +102,14 @@ export function Tree({ assets }: { assets: EnvAssets }) {
   );
 
   return (
-    <group position={TREE_POSITION} scale={0.68}>
+    <group position={TREE_POSITION} scale={0.82}>
       <mesh position={[0, 0.011, 0]} material={m.red}>
         <cylinderGeometry args={[1.05, 1.08, 0.022, 64]} />
       </mesh>
       <mesh position={[0, 0.32, 0]} material={m.redDeep}>
         <cylinderGeometry args={[0.13, 0.17, 0.62, 20]} />
       </mesh>
-      <mesh geometry={tiers} material={m.snow} />
+      <mesh geometry={tiers} material={m.pine} />
       <InstancedParts geometry={g.sphere} material={m.gloss} parts={ORNAMENTS} />
       <mesh geometry={star} material={m.star} position={[0, TREE_STAR_Y, 0]} />
     </group>

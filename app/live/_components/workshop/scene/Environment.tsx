@@ -10,34 +10,24 @@ import { Gifts } from "./env/Gifts";
 import { Stations } from "./env/Stations";
 import { StringLights } from "./env/StringLights";
 import { Tree } from "./env/Tree";
+import { WorkshopShell } from "./env/WorkshopShell";
 
 export interface EnvironmentProps {
   /** Fewer props/lights for weaker GPUs. */
   lowDetail?: boolean;
 }
 
-/** Kenney holiday props fill the empty floor edges; the play area in the middle stays clear. */
+/** A few intentional dressing pieces at the edges; the centre stays clear for the cast. */
 function PropsFill({ lowDetail }: { lowDetail: boolean }) {
   return (
     <group>
-      {/* Front left: a snowman greeting at the edge of the frame. */}
-      <Prop name="snowman" position={[-7.2, 0, 3.6]} rotation={[0, 0.5, 0]} scale={0.85} />
-      {/* Front right: bench with a sled leaning nearby. */}
-      <Prop name="bench" position={[8.0, 0, -0.6]} rotation={[0, -1.2, 0]} scale={0.8} />
-      <Prop name="sled" position={[-8.2, 0, 1.2]} rotation={[0, 1.9, 0]} scale={0.8} />
+      <Prop name="lantern" position={[-7.25, 0, 2.45]} rotation={[0, 0.6, 0]} scale={0.75} />
+      <Prop name="presentACube" position={[-3.2, 0, 3.35]} rotation={[0, 0.4, 0]} scale={0.7} />
+      <Prop name="presentBRound" position={[4.6, 0, 3.35]} rotation={[0, -0.5, 0]} scale={0.7} />
       {lowDetail ? null : (
         <>
-          {/* Back corners: nutcracker guard and a reindeer watching the workshop. */}
-          <Prop name="nutcracker" position={[-7.6, 0, -3.4]} rotation={[0, 0.9, 0]} scale={0.8} />
-          <Prop name="reindeer" position={[7.8, 0, -3.2]} rotation={[0, -2.1, 0]} scale={0.75} />
-          {/* Loose presents and candy canes near the tree and the till. */}
-          <Prop name="presentACube" position={[-3.2, 0, 3.4]} rotation={[0, 0.4, 0]} scale={0.7} />
-          <Prop name="presentBRound" position={[4.6, 0, 3.6]} rotation={[0, -0.5, 0]} scale={0.7} />
-          <Prop name="candyCane" position={[-6.2, 0, 1.6]} rotation={[0, 0.3, 0]} scale={0.7} />
-          <Prop name="candyCane" position={[6.9, 0, 0.6]} rotation={[0, -0.6, 0]} scale={0.7} />
-          <Prop name="snowPile" position={[-4.4, 0, 4.2]} scale={0.9} />
-          <Prop name="snowPile" position={[3.4, 0, 4.4]} rotation={[0, 1.2, 0]} scale={0.8} />
-          <Prop name="lantern" position={[-6.8, 0, 2.5]} rotation={[0, 0.6, 0]} scale={0.75} />
+          <Prop name="nutcracker" position={[-7.75, 0, -2.7]} rotation={[0, 0.9, 0]} scale={0.8} />
+          <Prop name="sled" position={[7.65, 0, -2.45]} rotation={[0, -1.35, 0]} scale={0.78} />
         </>
       )}
     </group>
@@ -77,6 +67,7 @@ export function Environment({ lowDetail = false }: EnvironmentProps) {
       <directionalLight position={[3, 5, -9]} intensity={1.1} color={PALETTE.red} />
 
       <Floor assets={assets} lowDetail={lowDetail} />
+      <WorkshopShell assets={assets} />
       <Stations assets={assets} />
       <Tree assets={assets} />
       <Gifts assets={assets} />

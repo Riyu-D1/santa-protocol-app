@@ -56,6 +56,14 @@ const MOUNDS: Part[] = (() => {
   return parts;
 })();
 
+const PLANK_LINES: Part[] = (() => {
+  const parts: Part[] = [];
+  for (let z = -5.2; z <= 4.8; z += 0.72) {
+    parts.push({ position: [0, 0.018, z], scale: [15.8, 0.008, 0.018] });
+  }
+  return parts;
+})();
+
 export function Floor({ assets, lowDetail }: { assets: EnvAssets; lowDetail: boolean }) {
   const geometry = useMemo(() => buildFloor(lowDetail ? [70, 45] : [140, 90]), [lowDetail]);
   useEffect(() => () => geometry.dispose(), [geometry]);
@@ -63,6 +71,14 @@ export function Floor({ assets, lowDetail }: { assets: EnvAssets; lowDetail: boo
   return (
     <group>
       <mesh geometry={geometry} material={assets.materials.floor} />
+      <InstancedParts geometry={assets.geometries.box} material={assets.materials.floorLine} parts={PLANK_LINES} />
+      {/* A warm oval rug anchors the play area and removes the empty-floor read. */}
+      <mesh position={[-0.15, 0.012, 0.55]} scale={[3.85, 1, 2.1]} material={assets.materials.redDeep} receiveShadow>
+        <cylinderGeometry args={[1, 1, 0.014, 72]} />
+      </mesh>
+      <mesh position={[-0.15, 0.03, 0.55]} scale={[3.68, 1, 1.96]} material={assets.materials.wall} receiveShadow>
+        <cylinderGeometry args={[1, 1, 0.014, 72]} />
+      </mesh>
       <InstancedParts geometry={assets.geometries.mound} material={assets.materials.floor} parts={MOUNDS} />
       <ContactShadows
         position={[0, 0.01, -0.6]}
