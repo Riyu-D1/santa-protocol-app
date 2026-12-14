@@ -7,6 +7,8 @@ export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
   const index = await readDashboardIndex();
+  const databaseOk = index.database === "ok";
+  const count = (value: number) => (databaseOk ? value : "—");
 
   return (
     <main className={styles.wrap}>
@@ -23,26 +25,27 @@ export default async function DashboardPage() {
       <div className={styles.board}>
         <section className={styles.card} aria-label="Games">
           <h2>Games</h2>
-          <p className={styles.stat}>{index.totals.games}</p>
+          <p className={styles.stat}>{count(index.totals.games)}</p>
           {index.database === "unavailable" ? (
-            <p className={styles.muted}>Database unavailable. Count is 0.</p>
+            <p className={styles.muted}>Database unavailable. Counts can’t be read.</p>
           ) : null}
         </section>
         <section className={styles.card} aria-label="Players">
           <h2>Players</h2>
-          <p className={styles.stat}>{index.totals.players}</p>
+          <p className={styles.stat}>{count(index.totals.players)}</p>
         </section>
         <section className={styles.card} aria-label="Referrals">
           <h2>Referrals</h2>
-          <p className={styles.stat}>{index.totals.referredGames}</p>
+          <p className={styles.stat}>{count(index.totals.referredGames)}</p>
           <p>Games started from a share link</p>
-          <p className={styles.stat}>{index.totals.distinctSources}</p>
+          <p className={styles.stat}>{count(index.totals.distinctSources)}</p>
           <p>Distinct source games</p>
         </section>
       </div>
       <section className={`${styles.card} ${styles.sectionGap}`}>
         <h2>Games in the database</h2>
-        {index.games.length === 0 ? <p>0 games</p> : null}
+        {index.database === "unavailable" ? <p>Games can’t be read.</p> : null}
+        {index.database === "ok" && index.games.length === 0 ? <p>0 games</p> : null}
         {index.games.length > 0 ? (
           <table className={styles.table}>
             <thead>

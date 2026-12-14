@@ -242,7 +242,7 @@ function readRequiredEnv(): RequiredEnv {
     values[name] = value;
   }
   if (missing.length > 0) {
-    fail(`missing required environment variables: ${missing.join(", ")}`);
+    fail(`missing required environment variables: ${missing.join(", ")}. For a credential-free local rehearsal of the game engine, use pnpm rehearse:local instead.`);
   }
   return values;
 }

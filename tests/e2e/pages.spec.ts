@@ -93,14 +93,25 @@ test("admin demo controls work in DEMO_MODE", async ({ page }, testInfo) => {
   await expect(page.getByText("DEMO_MODE is off")).toHaveCount(0);
   const start = page.getByRole("button", { name: "Start demo game" });
   await expect(start).toBeEnabled();
-  await expect(page.getByText("Demo games stay hidden until the database is configured.")).toBeVisible();
+  await expect(page.getByText("Demo games stay hidden until the database is configured.")).toHaveCount(0);
   await noteLayout(page, testInfo, "admin");
   await saveShot(page, testInfo, "admin");
 
   await page.getByLabel("Demo game name").fill("E2E demo round");
   await start.click();
-  await expect(page).toHaveURL(/[?&]error=db(?:&|$)/);
-  await expect(page.getByRole("status")).toContainText("The database is not configured, so nothing was changed.");
-  await expect(page.getByRole("button", { name: "Start demo game" })).toBeEnabled();
+  await expect(page).toHaveURL(/[?&]notice=started(?:&|$)/);
+  await expect(page.getByRole("status")).toContainText("is open.");
+  await expect(page.getByRole("button", { name: "Advance demo state" }).first()).toBeEnabled();
+  expect(problems).toEqual([]);
+});
+
+test("status page shows DEMO-labelled fake database counts", async ({ page }) => {
+  const problems = watchProblems(page);
+  await page.goto("/status");
+  await expect(page.getByRole("heading", { name: "Status" })).toBeVisible();
+  await expect(page.getByText("up", { exact: true })).toBeVisible();
+  await expect(page.getByText("in-memory (DEMO/local)")).toBeVisible();
+  await expect(page.getByText("DEMO/local in-memory database. These are not real user metrics.")).toBeVisible();
+  await expect(page.getByText("webhook events")).toBeVisible();
   expect(problems).toEqual([]);
 });

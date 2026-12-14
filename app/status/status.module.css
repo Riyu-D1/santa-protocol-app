@@ -1,0 +1,88 @@
+.wrap {
+  --red: #c8102e;
+  --paper: #f4f2ef;
+  --ink: #111111;
+  --line: #e4e1dd;
+  --ok: #1f7a4d;
+  --grey: #6b6b6b;
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-geist, ui-sans-serif), system-ui, sans-serif;
+  padding: 48px 24px;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.wordmark {
+  color: var(--red);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 13px;
+  margin: 0 0 4px;
+}
+
+.title {
+  font-size: 32px;
+  margin: 0 0 24px;
+}
+
+.card {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+
+.card h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.grid dt {
+  color: var(--grey);
+}
+
+.grid dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.pair {
+  display: contents;
+}
+
+.ok {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.bad {
+  color: var(--red);
+  font-weight: 600;
+}
+
+.demo {
+  display: inline-block;
+  background: #fdf3d8;
+  border: 1px solid #eed9a4;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 12px;
+}
+
+.muted {
+  color: var(--grey);
+  font-size: 14px;
+}
