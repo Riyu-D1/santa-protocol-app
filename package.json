@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test -c tests/e2e/playwright.config.ts",
     "rehearse": "tsx scripts/rehearse.ts",
+    "rehearse:local": "tsx --conditions=react-server scripts/rehearse-local.ts",
     "nebius:smoke": "tsx scripts/nebius-smoke.ts"
   },
   "dependencies": {

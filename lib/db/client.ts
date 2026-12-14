@@ -2,6 +2,7 @@ import "server-only";
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { requireEnv } from "../config/env";
+import { MockMemoryDatabaseClient } from "./fake";
 
 export type DbFilterOperator = "eq" | "lt" | "lte" | "gt" | "gte" | "not_null";
 
@@ -133,7 +134,27 @@ export class SupabaseDatabaseClient implements DatabaseClient {
   }
 }
 
+export type DatabaseBackend = "fake" | "supabase";
+
+/**
+ * The fake in-memory backend is for local development, DEMO mode and tests
+ * only. It is used when DATABASE_CLIENT=fake is set explicitly, or — as a
+ * safe local default — when Supabase credentials are missing outside
+ * production. Production never falls back implicitly: with no credentials it
+ * fails closed, and DATABASE_CLIENT=fake must be a deliberate choice.
+ */
+export function databaseBackend(source: Record<string, string | undefined> = process.env): DatabaseBackend {
+  if (source.DATABASE_CLIENT === "fake") return "fake";
+  if (source.DATABASE_CLIENT === "supabase") return "supabase";
+  const hasSupabase = Boolean(source.SUPABASE_URL && source.SUPABASE_SERVICE_ROLE_KEY);
+  if (!hasSupabase && source.NODE_ENV === "development") return "fake";
+  return "supabase";
+}
+
 export function createServiceDatabaseClient(): DatabaseClient {
+  if (databaseBackend() === "fake") {
+    return new MockMemoryDatabaseClient();
+  }
   const env = requireEnv(["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]);
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
     auth: {
@@ -146,7 +167,21 @@ export function createServiceDatabaseClient(): DatabaseClient {
 
 let cachedClient: DatabaseClient | undefined;
 
+type DatabaseGlobal = typeof globalThis & { __santaFakeDatabaseClient?: DatabaseClient };
+
+/**
+ * Next.js dev bundles route/module graphs separately, so a module-local fake
+ * database loses writes when a second route reads them. The fake backend is
+ * local-only DEMO state, so share exactly one instance across the whole
+ * server process. Supabase stays module-cached because the network client is
+ * already shared infrastructure.
+ */
 export function getDatabaseClient(): DatabaseClient {
+  if (databaseBackend() === "fake") {
+    const globalDb = globalThis as DatabaseGlobal;
+    globalDb.__santaFakeDatabaseClient ??= new MockMemoryDatabaseClient();
+    return globalDb.__santaFakeDatabaseClient;
+  }
   cachedClient ??= createServiceDatabaseClient();
   return cachedClient;
 }

@@ -14,6 +14,34 @@ pnpm test
 
 Copy `.env.example` to `.env.local` and ask the relevant owner to add real values through the approved secret settings. Never commit env values.
 
+## Local demo and rehearsal (no credentials needed)
+
+The app runs a full game locally without Supabase, Linq or AI keys. When
+`DATABASE_CLIENT=fake` is set — or, outside production, when the Supabase
+variables are simply absent — every database read and write goes to one shared
+in-memory DEMO database (`lib/db/fake.ts`), so the admin console, API routes
+and pages all see the same games. Production never falls back implicitly:
+without Supabase credentials it fails closed, exactly as before.
+
+```sh
+# run the app with the fake DEMO database
+DATABASE_CLIENT=fake DEMO_MODE=true ADMIN_TOKEN=local-demo pnpm dev
+# open http://localhost:3000/admin, unlock with `local-demo`, Start demo game
+# open http://localhost:3000/status for DEMO-labelled database counts
+```
+
+`pnpm rehearse:local` drives the real game engine (webhook processor,
+conductor, interviewer, gift scout, treasurer, Santa reveal) end to end
+against the fake database, with the Linq API and AI models mocked in-process.
+Nothing is sent over the network. It proves the JOIN flow, duplicate-text
+idempotence, late-joiner refusal, odd-player draws, a player leaving after the
+draw, MOCK payments and reveal ordering, and exits non-zero if any beat fails.
+It needs no environment variables and runs in CI.
+
+`pnpm rehearse` is the separate black-box rehearsal: it drives a running
+server over HTTP and verifies rows in a real Supabase project, so it does need
+credentials.
+
 ## Shared contracts
 
 Start with `AGENTS.md`, `CONTRACTS.md`, `WINDOWS.md`, `TEAM.md`, `APIS.md` and `DESIGN.md`. Shared database and event types live in `lib/types/`; server-side database helpers live in `lib/db/`. Only W0 edits those folders and `supabase/migrations/`.
