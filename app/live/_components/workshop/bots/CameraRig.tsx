@@ -47,22 +47,22 @@ export function CameraRig({ followRef, traumaRef }: CameraRigProps) {
     // Portrait/narrow framing: dolly out so the stations stay in frame, and lean harder
     // toward the focus so the acting bot stays visible even when edges crop.
     const aspect = state.viewport.aspect;
-    const narrowZoom = aspect >= 1.3 ? 1 : Math.min(1.3, (1.3 / aspect) * 0.66);
-    const slide = aspect >= 1.3 ? SLIDE : Math.min(0.45, SLIDE / Math.max(aspect, 0.3));
-    const lean = aspect >= 1.3 ? LOOK_LEAN : Math.min(0.5, LOOK_LEAN / Math.max(aspect, 0.3));
+    const narrowZoom = aspect >= 1.3 ? 1 : Math.min(1.15, (1.3 / aspect) * 0.58);
+    const slide = aspect >= 1.3 ? SLIDE : 0.8;
+    const lean = aspect >= 1.3 ? LOOK_LEAN : 0.9;
 
     if (follow) {
       want.target.copy(homeTarget).lerp(focus, lean);
       want.target.y = MathUtils.lerp(homeTarget.y, focus.y, 0.2);
       want.pos.set(
         home.x + (focus.x - homeTarget.x) * slide,
-        (home.y - DOLLY * 0.3) * narrowZoom,
+        (home.y - DOLLY * 0.3) * (1 + (narrowZoom - 1) * 0.2),
         (home.z - DOLLY) * narrowZoom
       );
     } else {
       want.target.copy(homeTarget);
       want.target.y += (narrowZoom - 1) * 1.6;
-      want.pos.set(home.x, home.y * narrowZoom, home.z * narrowZoom);
+      want.pos.set(home.x, home.y * (1 + (narrowZoom - 1) * 0.2), home.z * narrowZoom);
     }
 
     const p = pos.current;

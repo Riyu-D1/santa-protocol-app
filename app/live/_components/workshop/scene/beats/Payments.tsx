@@ -79,8 +79,10 @@ export function Payments({ beat, snapshot }: PaymentsProps) {
           stamped={payment.stamped && payment.id !== pendingId}
         />
       ))}
-      {shown.length > 0 && (
-        <Tag position={[ROW_X, TOP + 0.62, ROW_Z]}>
+      {/* While a payment beat is speaking, the card hides: the speech bubble carries the
+          same sentence and the two overlays would overlap. Otherwise it sits clear-left of the till. */}
+      {shown.length > 0 && beat?.kind !== "payment" && (
+        <Tag position={[ROW_X - 1.15, TOP + 0.5, ROW_Z + 0.55]}>
           <div className={styles.poll}>
             {shown.map((payment) => {
               const paid = payment.stamped && payment.id !== pendingId;

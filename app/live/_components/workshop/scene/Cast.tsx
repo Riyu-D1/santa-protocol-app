@@ -3,7 +3,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
-import type { Group } from "three";
+import { Vector3, type Group } from "three";
 import type { SceneBeat, SceneSnapshot } from "../../../_lib/beats";
 import { workshopAgent, type WorkshopAgentId } from "../../../_lib/workshop";
 import { CameraRig } from "../bots/CameraRig";
@@ -46,6 +46,8 @@ export function Cast({ beat, snapshot, onHandoff }: CastProps) {
   const lastT = useRef(0);
   const handoffActive = useRef(false);
   const bubble = useRef<Group>(null);
+  const bubbleCard = useRef<HTMLDivElement>(null);
+  const bubbleVec = useRef(new Vector3());
   const onHandoffRef = useRef(onHandoff);
   const revealed = snapshot.revealed;
   const bubbleHeight = beat?.agent === "santa" ? SANTA_BUBBLE_HEIGHT : BUBBLE_HEIGHT;
@@ -99,10 +101,22 @@ export function Cast({ beat, snapshot, onHandoff }: CastProps) {
       runtime.focus.set(...CAMERA_TARGET);
     }
 
-    // Speech bubble follows the acting bot.
+    // Speech bubble follows the acting bot. The readable card is clamped into the viewport
+    // safe area in screen space: the anchor stays world-accurate, the card slides inward.
     if (bubble.current && beat) {
       const p = runtime.bots[beat.agent];
       bubble.current.position.set(p.x, bubbleHeight, p.z);
+      if (bubbleCard.current) {
+        bubbleVec.current.set(p.x, bubbleHeight, p.z).project(state.camera);
+        const safe = 0.62;
+        const overflow = Math.abs(bubbleVec.current.x) - safe;
+        if (overflow > 0) {
+          const shiftPx = -Math.sign(bubbleVec.current.x) * overflow * (state.size.width / 2);
+          bubbleCard.current.style.transform = `translateX(${shiftPx.toFixed(1)}px)`;
+        } else {
+          bubbleCard.current.style.transform = "";
+        }
+      }
     }
 
     // Report handoff only when it changes.
@@ -126,7 +140,7 @@ export function Cast({ beat, snapshot, onHandoff }: CastProps) {
       {beat && speaker && (
         <group ref={bubble} position={[bubbleStart?.x ?? 0, bubbleHeight, bubbleStart?.z ?? 0]}>
           <Html portal={runtime.overlay as RefObject<HTMLElement>} center zIndexRange={[60, 40]} style={{ pointerEvents: "none" }}>
-            <div className={styles.anchor}>
+            <div className={styles.anchor} ref={bubbleCard}>
               <div key={beat.id} className={styles.bubble} data-testid="workshop-speech" role="status" aria-live="polite">
                 <div className={styles.name}>
                   <span className={styles.dot} aria-hidden="true" />
