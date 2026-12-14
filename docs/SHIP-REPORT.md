@@ -12,6 +12,7 @@ Scores below are qualitative product-judgement scores from 1–10 in the order *
 | [PR #49 — Ship-ready SMS and recovery fixes](https://github.com/Riyu-D1/santa-protocol-app/pull/49) | Expired-poll copy correction and recoverable/idempotent partial group creation. |
 | [PR #50 — Ship-ready public web shell and PWA](https://github.com/Riyu-D1/santa-protocol-app/pull/50) | Light-paper design system, warm editorial typography, landing/page polish, branded 404/error states, metadata/canonical/OG/robots/sitemap, installable PWA shell, offline static fallback and Capacitor notes. |
 | [PR #51 — Ship-ready live workshop and cinematic reveal](https://github.com/Riyu-D1/santa-protocol-app/pull/51) | Warm composed 3D workshop, toy-like elf materials/outfits/tags, portrait-aware camera, progress-aware status card, tree-centred gift gathering, warm reveal lighting/confetti/replay, and production gating for `/live/_dev/*`. |
+| [PR #52 — Ship-ready final report](https://github.com/Riyu-D1/santa-protocol-app/pull/52) | This report, plus the same deterministic software-WebGL handoff-test wait as #50 so the report branch can be green independently of merge order. |
 
 ## Before/after surface scores
 
@@ -55,7 +56,7 @@ Workshop FPS: local headless Chromium uses software WebGL and measured only abou
 
 ## Needs owner
 
-- Merge or close each PR manually: [PR #48](https://github.com/Riyu-D1/santa-protocol-app/pull/48), [PR #49](https://github.com/Riyu-D1/santa-protocol-app/pull/49), [PR #50](https://github.com/Riyu-D1/santa-protocol-app/pull/50), [PR #51](https://github.com/Riyu-D1/santa-protocol-app/pull/51). Devin did not merge anything.
+- Merge or close each PR manually: [PR #48](https://github.com/Riyu-D1/santa-protocol-app/pull/48), [PR #49](https://github.com/Riyu-D1/santa-protocol-app/pull/49), [PR #50](https://github.com/Riyu-D1/santa-protocol-app/pull/50), [PR #51](https://github.com/Riyu-D1/santa-protocol-app/pull/51), [PR #52](https://github.com/Riyu-D1/santa-protocol-app/pull/52). Devin did not merge anything.
 - No new database migration is required by these PRs.
 - No required new production env var. Optional/test-only configuration: `NEXT_PUBLIC_APP_URL` can override the safe public metadata origin; `LIVE_DEV_PREVIEWS=true` can expose `_dev` previews outside production and should not be set publicly.
 - Verify on real hardware/credentials before judging or launch: iPhone PWA install/splash/safe areas, iMessage rendering, carrier delivery, Linq group participant add/remove, real payment cards, production AI latency, and mid-range-phone WebGL FPS.
