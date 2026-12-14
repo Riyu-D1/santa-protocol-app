@@ -32,6 +32,12 @@ export function Reveal({ beat, snapshot }: RevealProps) {
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const alive = useRef(true);
 
+  // Replaying the reveal temporarily removes the reveal beat without unmounting this component.
+  // Re-arm the one-shot guard while the cast walks back out, so the replay gets its own burst.
+  useEffect(() => {
+    if (!revealBeat && !snapshot.revealed) fired.current = false;
+  }, [revealBeat, snapshot.revealed]);
+
   // Fire once per mounted reveal, synced with the elves reaching the tree: Cast dispatches
   // "workshop-celebrate" when the celebration starts. If that moment never comes (the beat
   // already played), a fallback timer fires instead so the moment never passes silently.
@@ -75,7 +81,11 @@ export function Reveal({ beat, snapshot }: RevealProps) {
       if (!alive.current) return;
       lib.current = mod.default;
     });
-    return () => window.removeEventListener("workshop-celebrate", onCelebrate);
+    return () => {
+      window.removeEventListener("workshop-celebrate", onCelebrate);
+      timers.current.forEach(clearTimeout);
+      timers.current.length = 0;
+    };
   }, [revealBeat, revealedOnMount, runtime.reducedMotion]);
 
   // Stop timers and clear the confetti canvas on unmount.
