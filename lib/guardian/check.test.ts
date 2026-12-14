@@ -452,6 +452,55 @@ describe('Guardian G7 fail closed', () => {
     expect(verdict.ruleId).toBe('G7');
   });
 
+
+  test('allows a valid draw when a player left before it: pair context excludes the leaver', () => {
+    // Regression: a leaver around the draw used to fail closed with
+    // "partial assignment context is unsafe" because the full roster was
+    // counted. The leaver stays in the name/handle records (PII scanning and
+    // recipient checks) but not in the draw set.
+    const context = makeContext({
+      assignments: [
+        { giver_id: 'alex', receiver_id: 'maya' },
+        { giver_id: 'maya', receiver_id: 'jo' },
+        { giver_id: 'jo', receiver_id: 'alex' },
+      ],
+      pairPlayerIds: ['alex', 'maya', 'jo'],
+    });
+    const verdict = checkOutbound(dmInput('alex', 'your interview is starting'), context);
+    expect(verdict.verdict).toBe('allow');
+  });
+
+  test('a player who left after the draw keeps their assignment inside the pair context', () => {
+    const verdict = checkOutbound(
+      dmInput('alex', 'your interview is starting'),
+      makeContext({ pairPlayerIds: ['alex', 'maya', 'jo', 'sam'] })
+    );
+    expect(verdict.verdict).toBe('allow');
+  });
+
+  test('still blocks a genuinely partial draw inside the pair context', () => {
+    const verdict = checkOutbound(
+      groupInput('hello'),
+      makeContext({
+        assignments: [
+          { giver_id: 'alex', receiver_id: 'maya' },
+          { giver_id: 'maya', receiver_id: 'jo' },
+        ],
+        pairPlayerIds: ['alex', 'maya', 'jo'],
+      })
+    );
+    expect(verdict.ruleId).toBe('G7');
+    expect(verdict.reason).toContain('partial assignment context is unsafe');
+  });
+
+  test('blocks an assignment referencing a player outside the draw set', () => {
+    const verdict = checkOutbound(
+      groupInput('hello'),
+      makeContext({ pairPlayerIds: ['alex', 'maya', 'jo'] })
+    );
+    expect(verdict.ruleId).toBe('G7');
+  });
+
   test('blocks malformed text without throwing', () => {
     const input = { ...groupInput('hello'), text: 42 } as unknown as GuardianInput;
     const verdict = checkOutbound(input, makeContext());

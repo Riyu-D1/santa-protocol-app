@@ -37,6 +37,13 @@ export interface GuardianWish {
  */
 export interface GuardianContext extends SharedGuardianContext {
   readonly gameId?: string;
+  /**
+   * Ids of the players who take part in the draw: every non-LEFT player, plus
+   * any LEFT player who still has an assignment. When present, the partial-
+   * assignment invariant is checked against this set rather than the whole
+   * roster, so a player who left before the draw cannot fail the context.
+   */
+  readonly pairPlayerIds?: readonly string[];
   readonly wishes?: readonly GuardianWish[];
   readonly wishDetails?: Readonly<Record<string, readonly string[]>>;
   readonly gameState?: string;

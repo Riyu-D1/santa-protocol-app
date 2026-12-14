@@ -359,6 +359,112 @@ describe("[MOCK] outbound.send", () => {
   });
 
 
+
+  it("allows post-draw messages when a player left before the draw (leaver regression)", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create(
+      { code: "GLV", name: "MOCK guardian leaver", state: "INTERVIEWING", group_chat_id: "group-chat" },
+      db
+    );
+    const active = [];
+    for (let index = 0; index < 3; index += 1) {
+      active.push(
+        await players.create(
+          {
+            game_id: game.id,
+            handle: `+1555000021${index}`,
+            display_name: ["Ana", "Ben", "Cora"][index],
+            dm_chat_id: `dm-active-${index}`,
+            state: "CONSENTED",
+            joined_via: "manual"
+          },
+          db
+        )
+      );
+    }
+    const leaver = await players.create(
+      {
+        game_id: game.id,
+        handle: "+15550000219",
+        display_name: "Dan",
+        dm_chat_id: "dm-leaver",
+        state: "LEFT",
+        joined_via: "manual"
+      },
+      db
+    );
+    void leaver;
+    for (let index = 0; index < 3; index += 1) {
+      await assignments.create(
+        {
+          game_id: game.id,
+          giver_id: active[index].id,
+          receiver_id: active[(index + 1) % 3].id,
+          seed: "mock-seed"
+        },
+        db
+      );
+    }
+    const sendMessage = vi.fn().mockResolvedValue({ messageId: "leaver-message" });
+    const deps = { db, linq: { sendMessage }, now: () => new Date() };
+
+    const group = await send(
+      {
+        gameId: game.id,
+        chatId: "group-chat",
+        parts: [{ type: "text", value: copy.interviewsStarted }],
+        idempotencyKey: "mock-guardian-leaver-group",
+        agent: "conductor"
+      },
+      deps
+    );
+    expect(group.status).toBe("sent");
+    expect(db.rows("guardian_events").at(-1)).toMatchObject({ verdict: "allowed" });
+  });
+
+  it("still delivers the STOP confirmation DM to a player who just left", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create({ code: "GSTP", name: "MOCK guardian stop", state: "POLLING" }, db);
+    const leaver = await players.create(
+      {
+        game_id: game.id,
+        handle: "+15550000319",
+        display_name: "Erin",
+        dm_chat_id: "dm-erin",
+        state: "LEFT",
+        joined_via: "manual"
+      },
+      db
+    );
+    void leaver;
+    await players.create(
+      {
+        game_id: game.id,
+        handle: "+15550000318",
+        display_name: "Fred",
+        dm_chat_id: "dm-fred",
+        state: "CONSENTED",
+        joined_via: "manual"
+      },
+      db
+    );
+    const sendMessage = vi.fn().mockResolvedValue({ messageId: "stop-message" });
+
+    const result = await send(
+      {
+        gameId: game.id,
+        chatId: "dm-erin",
+        parts: [{ type: "text", value: copy.stopped }],
+        idempotencyKey: "mock-guardian-stop-dm",
+        agent: "conductor"
+      },
+      { db, linq: { sendMessage }, now: () => new Date() }
+    );
+
+    expect(result.status).toBe("sent");
+    expect(db.rows("guardian_events").at(-1)).toMatchObject({ verdict: "allowed" });
+  });
+
   it("fails closed when the Guardian throws", async () => {
     const db = new MockMemoryDatabaseClient();
     const { game } = await seedDmChat(db);

@@ -74,8 +74,17 @@ async function guardianContextFor(gameId: string, db?: DatabaseClient): Promise<
     assignments.listByGame(gameId, db),
     wishes.listByGame(gameId, db)
   ]);
+  const assignedIds = new Set(gameAssignments.flatMap((assignment) => [assignment.giver_id, assignment.receiver_id]));
+  // Pair safety is judged on the players actually in the draw: everyone still
+  // in the game, plus anyone who left but kept an assignment. The full roster
+  // stays in the name/handle context so PII scanning and recipient checks keep
+  // working for players who left (for example the STOP confirmation DM).
+  const pairPlayerIds = gamePlayers
+    .filter((player) => player.state !== "LEFT" || assignedIds.has(player.id))
+    .map((player) => player.id);
   const entries = gamePlayers.map((player) => [player.id, player] as const);
   return {
+    pairPlayerIds,
     names: Object.fromEntries(entries.map(([id, player]) => [id, player.display_name])),
     nicknames: Object.fromEntries(
       entries.map(([id, player]) => [id, player.display_name.split(/\s+/).filter(Boolean)])

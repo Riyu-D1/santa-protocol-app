@@ -172,7 +172,26 @@ function validateInputAndContext(
     givers.add(assignment.giver_id);
     receivers.add(assignment.receiver_id);
   }
-  if (context.assignments.length > 0 && context.assignments.length !== playerIds.size) {
+  let pairCount = playerIds.size;
+  if (context.pairPlayerIds !== undefined) {
+    if (!Array.isArray(context.pairPlayerIds)) {
+      return 'pair player context is malformed';
+    }
+    const pairIds = new Set<string>();
+    for (const pairPlayerId of context.pairPlayerIds) {
+      if (!nonEmptyString(pairPlayerId) || !playerIds.has(pairPlayerId) || pairIds.has(pairPlayerId)) {
+        return 'pair player context is malformed';
+      }
+      pairIds.add(pairPlayerId);
+    }
+    pairCount = pairIds.size;
+    for (const assignment of context.assignments) {
+      if (!pairIds.has(assignment.giver_id) || !pairIds.has(assignment.receiver_id)) {
+        return 'an assignment references a player outside the draw';
+      }
+    }
+  }
+  if (context.assignments.length > 0 && context.assignments.length !== pairCount) {
     return 'partial assignment context is unsafe';
   }
   if (context.assignments.length === 0 && assignmentsAreRequired(context)) {
