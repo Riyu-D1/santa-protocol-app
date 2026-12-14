@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { Doto, Geist, Geist_Mono } from "next/font/google";
+import { Fraunces, Geist, Geist_Mono } from "next/font/google";
 import styles from "./admin.module.css";
 
-const doto = Doto({ subsets: ["latin"], weight: "500", display: "swap", variable: "--font-doto" });
+const display = Fraunces({ subsets: ["latin"], display: "swap", variable: "--font-display" });
 const geist = Geist({ subsets: ["latin"], weight: ["400", "500", "600"], display: "swap", variable: "--font-geist" });
 const geistMono = Geist_Mono({
   subsets: ["latin"],
@@ -19,5 +19,5 @@ export const metadata: Metadata = {
 };
 
 export default function AdminLayout({ children }: Readonly<{ children: ReactNode }>) {
-  return <div className={`${doto.variable} ${geist.variable} ${geistMono.variable} ${styles.shell}`}>{children}</div>;
+  return <div className={`${display.variable} ${geist.variable} ${geistMono.variable} ${styles.shell}`}>{children}</div>;
 }

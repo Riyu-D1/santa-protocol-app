@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * Lazy embedded preview of the MOCK live board.
@@ -12,10 +12,27 @@ import { useState } from "react";
  */
 export function LandingDemoEmbed() {
   const [activated, setActivated] = useState(false);
+  const frame = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const element = frame.current;
+    if (!element || activated) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          setActivated(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "360px" }
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [activated]);
 
   return (
     <div className="mt-8">
-      <div className="relative overflow-hidden rounded-card border border-line bg-paper">
+      <div ref={frame} className="relative overflow-hidden rounded-card border border-line bg-paper">
         {activated ? (
           <iframe
             src="/live/MOCK"
@@ -29,13 +46,13 @@ export function LandingDemoEmbed() {
             type="button"
             data-testid="demo-embed-load"
             onClick={() => setActivated(true)}
-            className="landing-link flex aspect-[4/3] w-full flex-col items-center justify-center gap-3 bg-paper px-6 text-center sm:aspect-[16/9]"
+            className="landing-link relative flex aspect-[4/3] w-full flex-col items-center justify-end gap-3 overflow-hidden bg-paper px-6 pb-8 text-center sm:aspect-[16/9]"
           >
-            <span className="size-2.5 rounded-full bg-red-signal" aria-hidden="true" />
-            <span className="text-lg font-medium tracking-[-0.02em] text-ink">Load the live demo board</span>
-            <span className="max-w-sm text-sm leading-6 text-grey">
-              The elves play a MOCK game in the workshop, live in your browser. Loads the 3D scene, so it stays asleep
-              until you ask for it.
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/workshop-preview.webp" alt="" className="absolute inset-0 h-full w-full object-cover" />
+            <span className="absolute inset-0 bg-gradient-to-t from-paper via-paper/35 to-transparent" aria-hidden="true" />
+            <span className="relative rounded-full bg-red-signal px-4 py-2 text-sm font-medium text-snow">
+              Loading the live workshop
             </span>
           </button>
         )}

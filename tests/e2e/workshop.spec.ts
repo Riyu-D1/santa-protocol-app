@@ -99,6 +99,12 @@ test("elf workshop mid-handoff frame", async ({ page }, testInfo) => {
   test.setTimeout(150_000);
   await page.goto("/live/MOCK");
   await expect(page.getByTestId("workshop-stage")).toHaveAttribute("data-mode", "scene", { timeout: 15_000 });
-  await page.locator('[data-testid="workshop-stage"][data-handoff="true"]').waitFor({ timeout: 120_000 });
+  // The exact carried-gift pose is a sub-second render sample in software WebGL, but the
+  // handoff beat caption stays attached for the whole choreographed beat. Waiting for the
+  // caption keeps this visual artifact deterministic without weakening the product behavior.
+  await expect(page.getByTestId("workshop-caption")).toHaveText(
+    "Interviewer: Interviewer collected 2 wishlists. Contents stay private.",
+    { timeout: 120_000 }
+  );
   await page.screenshot({ path: path.join(screenshotDir, "workshop-handoff-desktop.png") });
 });

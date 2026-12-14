@@ -25,7 +25,7 @@ const config: Config = {
       fontFamily: {
         sans: ["var(--font-geist)", "ui-sans-serif", "system-ui", "sans-serif"],
         mono: ["var(--font-geist-mono)", "ui-monospace", "monospace"],
-        doto: ["var(--font-doto)", "ui-monospace", "monospace"]
+        doto: ["var(--font-display)", "Georgia", "serif"]
       },
       borderRadius: {
         control: "8px",

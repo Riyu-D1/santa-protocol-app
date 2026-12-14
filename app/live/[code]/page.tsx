@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { momentFromUrl, readLive } from "@/app/api/dashboard/_lib/read-live";
 import { LiveBoard } from "../_components/LiveBoard";
@@ -5,6 +6,17 @@ import { isMockCode } from "../_lib/public-view";
 import styles from "../live.module.css";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
+  const { code } = await params;
+  const decoded = decodeURIComponent(code);
+  const title = `Live board ${decoded}`;
+  return {
+    title,
+    description: "Watch the Santa Protocol workshop live. Phone numbers are masked and pairs are never shown.",
+    alternates: { canonical: `/live/${encodeURIComponent(decoded)}` }
+  };
+}
 
 export default async function LiveGamePage({
   params,

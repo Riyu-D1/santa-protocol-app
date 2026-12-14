@@ -1,9 +1,14 @@
+import type { Metadata } from "next";
 import QRCode from "qrcode";
 import { LandingView } from "./(site)/landing-view";
 import { loadReferralName, readRequestOrigin } from "./(site)/referral";
 import { buildSmsHref, formatPhone, readJoinNumber } from "./(site)/sms";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" }
+};
 
 async function qrDataUrl(text: string): Promise<string | null> {
   try {

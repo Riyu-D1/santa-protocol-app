@@ -7,6 +7,12 @@ import styles from "./live.module.css";
 
 export const dynamic = "force-dynamic";
 
+export const metadata = {
+  title: "Live board",
+  description: "A public read-only Santa Protocol workshop board. Phone numbers are masked and pairs are never shown.",
+  alternates: { canonical: "/live" }
+};
+
 export default async function LiveIndexPage() {
   const [index, referrals] = await Promise.all([readDashboardIndex(), readReferrals()]);
   const open = index.games.filter((game) => game.state === "OPEN" || game.state === "POLLING" || game.state === "COLLECTING");

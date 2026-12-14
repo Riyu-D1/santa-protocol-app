@@ -7,7 +7,7 @@ export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 export default async function OpenGraphImage() {
-  const file = await readFile(join(process.cwd(), "app/(site)/fonts/Doto-500.ttf"));
+  const file = await readFile(join(process.cwd(), "app/(site)/fonts/Fraunces-600.woff"));
   const font = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
 
   return new ImageResponse(
@@ -26,9 +26,9 @@ export default async function OpenGraphImage() {
       >
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
           <div style={{ width: 16, height: 16, borderRadius: 999, backgroundColor: "#C8102E" }} />
-          <div style={{ fontFamily: "Doto", fontSize: 28, color: "#6B6B6B" }}>NORTH POLE TERMINAL</div>
+          <div style={{ fontFamily: "Fraunces", fontSize: 28, color: "#6B6B6B" }}>NORTH POLE TERMINAL</div>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", fontFamily: "Doto", fontSize: 108, lineHeight: 0.95 }}>
+        <div style={{ display: "flex", flexDirection: "column", fontFamily: "Fraunces", fontSize: 108, lineHeight: 0.95 }}>
           <div>SANTA</div>
           <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
             <div>PROTOCOL</div>
@@ -36,8 +36,8 @@ export default async function OpenGraphImage() {
           </div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ fontFamily: "Doto", fontSize: 32, color: "#111111" }}>NO APP. TEXT JOIN.</div>
-          <div style={{ fontFamily: "Doto", fontSize: 24, color: "#6B6B6B" }}>
+          <div style={{ fontFamily: "Fraunces", fontSize: 32, color: "#111111" }}>NO APP. TEXT JOIN.</div>
+          <div style={{ fontFamily: "Fraunces", fontSize: 24, color: "#6B6B6B" }}>
             SECRET SANTA BY AI ELVES OVER TEXT MESSAGE
           </div>
         </div>
@@ -45,7 +45,7 @@ export default async function OpenGraphImage() {
     ),
     {
       ...size,
-      fonts: [{ name: "Doto", data: font, weight: 500, style: "normal" }]
+      fonts: [{ name: "Fraunces", data: font, weight: 600, style: "normal" }]
     }
   );
 }
