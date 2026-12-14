@@ -579,7 +579,9 @@ async function seedPollingGame(db: MockMemoryDatabaseClient, votes: [number, num
         { option_id: "opt-20", text: "$20", votes: votes[1] },
         { option_id: "opt-30", text: "$30", votes: votes[2] }
       ],
-      closes_at: "2026-12-12T11:00:00.000Z"
+      // Far future: vote-event tests exercise the everyone-voted close path, not
+      // the expiry close. Overdue-poll tests seed their own past closes_at.
+      closes_at: "2099-12-12T11:00:00.000Z"
     },
     db
   );

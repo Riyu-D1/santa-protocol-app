@@ -107,23 +107,22 @@ describe("[MOCK] zero-signup inbound JOIN", () => {
     expect(conductorEvents).toEqual([{ type: "player.joined", game_id: game.id, player_id: roster[0].id }]);
   });
 
-  it("creates the same zero-signup game for any other first DM text", async () => {
+  it("answers any other first DM text with the join explainer and creates no game", async () => {
     const db = new MockMemoryDatabaseClient();
-    const { deps, outboundSend, conductorEvents } = mockProcessorDeps(db);
+    const { deps, outboundSend, systemTextSend, conductorEvents } = mockProcessorDeps(db);
 
     await processWebhookPayload(
       inboundPayload({ eventId: "evt-zero-random", messageId: "msg-zero-random", text: "hello, is this Santa?" }),
       deps
     );
 
-    const game = await onlyZeroSignupGame(db);
-    const roster = await players.listByGame(game.id, db);
-    expect(roster).toHaveLength(1);
-    expect(game.organiser_player_id).toBe(roster[0].id);
-    expect(outboundSend).toHaveBeenCalledTimes(2);
-    expect(String(outboundSend.mock.calls[0][0].parts[0].value)).toContain(`JOIN ${game.code}`);
-    expect(String(outboundSend.mock.calls[1][0].parts[0].value)).toBe(copy.zeroSignupNextSteps);
-    expect(conductorEvents.map((event) => event.type)).toEqual(["player.joined"]);
+    // Zero-signup requires an explicit JOIN. A casual or unknown first text must
+    // not silently create a game; it gets the friendly join explainer instead.
+    expect(await db.count("games")).toBe(0);
+    expect(systemTextSend).toHaveBeenCalledTimes(1);
+    expect(systemTextSend.mock.calls[0][0].text).toBe(copy.helpUnknown);
+    expect(outboundSend).not.toHaveBeenCalled();
+    expect(conductorEvents).toHaveLength(0);
   });
 
   it("keeps valid JOIN <CODE> behaviour and joins the existing game", async () => {
@@ -359,14 +358,16 @@ describe("[MOCK] zero-signup inbound JOIN", () => {
     );
 
     const game = await onlyZeroSignupGame(db);
-    expect(outboundSend).toHaveBeenCalledTimes(3);
+    expect(outboundSend).toHaveBeenCalledTimes(4);
     const first = String(outboundSend.mock.calls[0][0].parts[0].value);
     const second = String(outboundSend.mock.calls[1][0].parts[0].value);
     const third = String(outboundSend.mock.calls[2][0].parts[0].value);
+    const fourth = String(outboundSend.mock.calls[3][0].parts[0].value);
     expect(first).not.toMatch(/(?:https?:\/\/|www\.)/i);
     expect(second).toBe(copy.zeroSignupNextSteps);
     expect(second).not.toMatch(/(?:https?:\/\/|www\.)/i);
-    expect(third).toBe(copy.liveBoard(`https://santa.example/live/${game.code}`));
+    expect(third).toBe(copy.inviteLink(`https://santa.example/j/${game.code}`));
+    expect(fourth).toBe(copy.liveBoard(`https://santa.example/live/${game.code}`));
   });
 
   it("passes the real Guardian and outbound queue for the welcome and live-board follow-up", async () => {
@@ -388,16 +389,18 @@ describe("[MOCK] zero-signup inbound JOIN", () => {
     );
 
     const game = await onlyZeroSignupGame(db);
-    expect(sendMessage).toHaveBeenCalledTimes(3);
+    expect(sendMessage).toHaveBeenCalledTimes(4);
     const first = sendMessage.mock.calls[0][1];
     const second = sendMessage.mock.calls[1][1];
     const third = sendMessage.mock.calls[2][1];
+    const fourth = sendMessage.mock.calls[3][1];
     expect(String(first.parts?.[0]?.value)).toContain(`JOIN ${game.code}`);
     expect(String(first.parts?.[0]?.value)).not.toMatch(/(?:https?:\/\/|www\.)/i);
     expect(String(second.parts?.[0]?.value)).toBe(copy.zeroSignupNextSteps);
-    expect(String(third.parts?.[0]?.value)).toContain(`https://santa.example/live/${game.code}`);
-    expect(db.rows("guardian_events").map((row) => row.verdict)).toEqual(["allowed", "allowed", "allowed"]);
-    expect(db.rows("outbox").map((row) => row.status)).toEqual(["sent", "sent", "sent"]);
+    expect(String(third.parts?.[0]?.value)).toContain(`https://santa.example/j/${game.code}`);
+    expect(String(fourth.parts?.[0]?.value)).toContain(`https://santa.example/live/${game.code}`);
+    expect(db.rows("guardian_events").map((row) => row.verdict)).toEqual(["allowed", "allowed", "allowed", "allowed"]);
+    expect(db.rows("outbox").map((row) => row.status)).toEqual(["sent", "sent", "sent", "sent"]);
   });
 
   it("is idempotent when the same inbound webhook is retried", async () => {

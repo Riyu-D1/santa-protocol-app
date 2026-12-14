@@ -363,9 +363,18 @@ describe("[MOCK] POST /api/linq/webhook processing", () => {
 
     expect(first.status).toBe(200);
     expect(second.status).toBe(200);
+    const voter = db.rows("players").find((row) => row.game_id === game.id);
     expect(db.rows("polls").find((row) => row.id === poll.id)?.options_json).toEqual([
       { option_id: "opt-10", text: "$10", votes: 0 },
-      { option_id: "opt-20", text: "$20", votes: 1 }
+      {
+        option_id: "opt-20",
+        text: "$20",
+        votes: 1,
+        remote_votes: 1,
+        linq_voter_player_ids: [voter?.id],
+        sms_voter_player_ids: [],
+        excluded_player_ids: []
+      }
     ]);
     expect(conductorEvents).toHaveLength(1);
     expect(conductorEvents[0]).toMatchObject({ type: "poll.vote", option_id: "opt-20", op: "add" });

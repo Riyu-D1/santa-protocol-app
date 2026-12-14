@@ -334,9 +334,11 @@ describe("[MOCK] temporary end-to-end W1 loop", () => {
     expect(getPollMessageIds).toEqual(["poll-e2e", "poll-e2e", "poll-e2e"]);
     expect(pollAfterVotes.options_json).toEqual([
       { option_id: "opt-10", text: "$10", votes: 0 },
-      { option_id: "opt-20", text: "$20", votes: 3 },
+      expect.objectContaining({ option_id: "opt-20", text: "$20", votes: 3, remote_votes: 3 }),
       { option_id: "opt-30", text: "$30", votes: 0 }
     ]);
+    // Every tap is tracked as a physical iMessage position for channel hygiene.
+    expect(pollAfterVotes.options_json[1].linq_voter_player_ids).toHaveLength(3);
     const voteEvents = conductorEvents.filter((event) => event.type === "poll.vote");
     expect(voteEvents).toHaveLength(3);
     expect(voteEvents.every((event) => event.option_id === "opt-20" && event.op === "add")).toBe(true);

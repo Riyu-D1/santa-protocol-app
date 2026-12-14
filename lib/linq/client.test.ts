@@ -64,6 +64,30 @@ describe("[MOCK] Linq client", () => {
       poll: { options: [{ text: "$10" }, { text: "$20" }], idempotency_key: "poll-key" }
     });
   });
+
+  it("adds and removes participants with the documented endpoints and handle body", async () => {
+    const fetchImpl = vi
+      .fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>()
+      .mockImplementation(async () => jsonResponse({ status: "accepted", message: "Participant addition queued" }, 202));
+    const client = createLinqClient({ apiKey: "mock-linq-key", baseUrl: "https://linq.example/api/partner", fetchImpl: fetchImpl as typeof fetch });
+
+    await client.addParticipant("chat-1", "+15550000001");
+    await client.removeParticipant("chat 1", "+15550000001");
+
+    expect(fetchImpl.mock.calls[0][0]).toBe("https://linq.example/api/partner/v3/chats/chat-1/participants");
+    expect(fetchImpl.mock.calls[0][1]).toMatchObject({ method: "POST" });
+    expect(JSON.parse(String(fetchImpl.mock.calls[0][1]?.body))).toEqual({ handle: "+15550000001" });
+    expect(fetchImpl.mock.calls[1][0]).toBe("https://linq.example/api/partner/v3/chats/chat%201/participants");
+    expect(fetchImpl.mock.calls[1][1]).toMatchObject({ method: "DELETE" });
+    expect(JSON.parse(String(fetchImpl.mock.calls[1][1]?.body))).toEqual({ handle: "+15550000001" });
+  });
+
+  it("rehearsal mode no-ops participant management successfully", async () => {
+    vi.stubEnv("LINQ_REHEARSAL", "true");
+    const client = createLinqClient({ apiKey: "mock-linq-key", baseUrl: "https://linq.example/api/partner" });
+    await expect(client.addParticipant("chat-1", "+15550000001")).resolves.toBeUndefined();
+    await expect(client.removeParticipant("chat-1", "+15550000001")).resolves.toBeUndefined();
+  });
 });
 
 describe("[MOCK] Linq client rehearsal mode", () => {
