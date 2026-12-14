@@ -16,6 +16,7 @@ describe("InvitePageView", () => {
         game={{ ...baseGame, state: "OPEN" }}
         joinOpen
         smsHref="sms:+447700900123?&body=JOIN%20AB12"
+        qrDataUrl={null}
         maskedNumber="+44 •••• •• 123"
         contactHref="/api/contact.vcf"
         avatarUrl={null}
@@ -36,6 +37,7 @@ describe("InvitePageView", () => {
         game={{ ...baseGame, state: "LOCKED" }}
         joinOpen={false}
         smsHref={null}
+        qrDataUrl={null}
         maskedNumber={null}
         contactHref="/api/contact.vcf"
         avatarUrl={null}
@@ -54,6 +56,7 @@ describe("InvitePageView", () => {
         game={{ ...baseGame, state: "DRAFT" }}
         joinOpen={false}
         smsHref={null}
+        qrDataUrl={null}
         maskedNumber={null}
         contactHref={null}
         avatarUrl={null}
@@ -62,5 +65,41 @@ describe("InvitePageView", () => {
 
     expect(html).not.toContain('data-testid="save-contact-link"');
     expect(html).toContain("This game is not open yet.");
+  });
+});
+
+describe("InvitePageView QR", () => {
+  it("renders the pre-filled JOIN QR when a QR data URL is provided", () => {
+    const html = renderToStaticMarkup(
+      <InvitePageView
+        game={{ ...baseGame, state: "OPEN" }}
+        joinOpen
+        smsHref="sms:+447700900123?&body=JOIN%20AB12"
+        qrDataUrl="data:image/png;base64,AAAA"
+        maskedNumber="+44 •••• •• 123"
+        contactHref="/api/contact.vcf"
+        avatarUrl={null}
+      />
+    );
+
+    expect(html).toContain('data-testid="join-qr"');
+    expect(html).toContain("data:image/png;base64,AAAA");
+    expect(html).toContain("JOIN AB12");
+  });
+
+  it("hides the QR block when no QR is available", () => {
+    const html = renderToStaticMarkup(
+      <InvitePageView
+        game={{ ...baseGame, state: "OPEN" }}
+        joinOpen
+        smsHref="sms:+447700900123?&body=JOIN%20AB12"
+        qrDataUrl={null}
+        maskedNumber="+44 •••• •• 123"
+        contactHref="/api/contact.vcf"
+        avatarUrl={null}
+      />
+    );
+
+    expect(html).not.toContain('data-testid="join-qr"');
   });
 });

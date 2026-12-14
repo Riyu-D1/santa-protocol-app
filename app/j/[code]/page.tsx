@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import QRCode from "qrcode";
 import { cache } from "react";
 import { buildJoinSmsHref, maskPhone, santaLineNumber } from "@/lib/linq/invite";
 import { santaAvatarExists, santaAvatarPublicPath } from "@/lib/linq/invite.server";
@@ -10,6 +11,19 @@ import { InvitePageView, InviteUnavailable } from "./invite-view";
 export const dynamic = "force-dynamic";
 
 const readInvite = cache((code: string) => readInviteGame(code));
+
+async function qrDataUrlFor(text: string): Promise<string | null> {
+  try {
+    return await QRCode.toDataURL(text, {
+      margin: 1,
+      width: 320,
+      errorCorrectionLevel: "M",
+      color: { dark: "#111111", light: "#ffffff" }
+    });
+  } catch {
+    return null;
+  }
+}
 
 export async function generateMetadata({
   params
@@ -70,6 +84,7 @@ export default async function JoinPage({
   const maskedNumber = smsHref && joinNumber ? maskPhone(joinNumber) : null;
   const contactHref = santaLineNumber() ? "/api/contact.vcf" : null;
   const avatarUrl = santaAvatarExists() ? santaAvatarPublicPath() : null;
+  const qrDataUrl = smsHref ? await qrDataUrlFor(smsHref) : null;
 
   return (
     <>
@@ -77,6 +92,7 @@ export default async function JoinPage({
         game={result.game}
         joinOpen={joinOpen}
         smsHref={smsHref}
+        qrDataUrl={qrDataUrl}
         maskedNumber={maskedNumber}
         contactHref={contactHref}
         avatarUrl={avatarUrl}

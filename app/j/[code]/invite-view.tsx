@@ -55,6 +55,7 @@ export function InvitePageView({
   game,
   joinOpen,
   smsHref,
+  qrDataUrl,
   maskedNumber,
   contactHref,
   avatarUrl
@@ -62,6 +63,7 @@ export function InvitePageView({
   game: InviteGame;
   joinOpen: boolean;
   smsHref: string | null;
+  qrDataUrl: string | null;
   maskedNumber: string | null;
   contactHref: string | null;
   avatarUrl: string | null;
@@ -128,6 +130,27 @@ export function InvitePageView({
           <p className="mt-3 text-sm leading-6 text-grey">
             On an iPhone, Santa tries to open Messages automatically. If nothing happens, use the button above.
           </p>
+        ) : null}
+        {joinOpen && smsHref && qrDataUrl ? (
+          <figure className="mt-6 border-t border-line pt-6">
+            <a
+              href={smsHref}
+              data-testid="join-qr"
+              aria-label={`QR code that texts JOIN ${game.code} to the Santa line`}
+              className="landing-link mx-auto flex size-40 items-center justify-center rounded-control border border-line bg-snow p-2"
+            >
+              {/* Data-URL QR. next/image does not optimise these. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={qrDataUrl} alt="" width={144} height={144} className="size-36" />
+            </a>
+            <figcaption className="mt-3 text-balance text-sm leading-6 text-grey">
+              Joining from another phone? Scan this code — it pre-fills{" "}
+              <span className="whitespace-nowrap font-mono text-ink" translate="no">
+                JOIN {game.code}
+              </span>
+              , so there is nothing to type.
+            </figcaption>
+          </figure>
         ) : null}
         {contactHref ? (
           <a

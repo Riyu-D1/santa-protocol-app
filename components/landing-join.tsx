@@ -34,17 +34,23 @@ export function LandingJoin({ smsHref, qrDataUrl, maskedNumber, referralName }: 
           <p className="mt-4 max-w-md text-base leading-6 text-grey">
             <JoinDetail maskedNumber={maskedNumber} />
           </p>
-          <p data-testid="join-steps" className="mt-3 max-w-md text-base leading-6 text-ink">
-            Only one person taps the button and becomes the host. Everyone else scans the QR code and texts{" "}
-            <span className="whitespace-nowrap font-mono" translate="no">
-              JOIN
-            </span>{" "}
-            with the code the host is sent, like{" "}
-            <span className="whitespace-nowrap font-mono" translate="no">
-              JOIN ABCD
-            </span>
-            .
-          </p>
+          <div data-testid="join-steps" className="mt-4 max-w-md space-y-2 text-base leading-6 text-ink">
+            <p>
+              <span className="font-medium">Hosting?</span> Tap the button once and text{" "}
+              <span className="whitespace-nowrap font-mono" translate="no">
+                JOIN
+              </span>{" "}
+              — you get back a game code and an invite link to share.
+            </p>
+            <p>
+              <span className="font-medium">Joining a friend?</span> Open their invite link and scan its QR code. It
+              pre-fills{" "}
+              <span className="whitespace-nowrap font-mono" translate="no">
+                JOIN ABCD
+              </span>{" "}
+              with their game code, so there is nothing to type.
+            </p>
+          </div>
         </div>
         <QrBlock smsHref={smsHref} qrDataUrl={qrDataUrl} />
       </div>
@@ -72,21 +78,34 @@ function JoinDetail({ maskedNumber }: { maskedNumber: string | null }) {
 }
 
 function QrBlock({ smsHref, qrDataUrl }: { smsHref: string | null; qrDataUrl: string | null }) {
-  const frame = "flex size-36 items-center justify-center rounded-control border border-line bg-snow p-2";
+  const frame = "flex size-44 items-center justify-center rounded-control border border-line bg-snow p-2";
+  const caption = (
+    <p className="mt-2 max-w-44 text-center text-sm leading-5 text-grey">
+      Scan to text <span className="font-mono text-ink">JOIN</span> and start a game as host
+    </p>
+  );
 
   if (smsHref && qrDataUrl) {
     return (
-      <a href={smsHref} aria-label="QR code that texts the Santa line" className={`${frame} landing-link`}>
-        {/* Data-URL QR. next/image does not optimise these. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={qrDataUrl} alt="" width={128} height={128} className="size-32" />
-      </a>
+      <div data-testid="landing-qr">
+        <a href={smsHref} aria-label="QR code that texts the Santa line" className={`${frame} landing-link mx-auto`}>
+          {/* Data-URL QR. next/image does not optimise these. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={qrDataUrl} alt="" width={160} height={160} className="size-40" />
+        </a>
+        {caption}
+      </div>
     );
   }
 
   return (
-    <div className={frame} role="img" aria-label="QR code appears when the Santa line is published">
-      <p className="px-2 text-center font-mono text-xs uppercase leading-5 tracking-[0.04em] text-grey">QR pending</p>
+    <div data-testid="landing-qr">
+      <div className={frame} role="img" aria-label="QR code appears when the Santa line is published">
+        <p className="px-2 text-center font-mono text-xs uppercase leading-5 tracking-[0.04em] text-grey">
+          QR pending
+        </p>
+      </div>
+      {caption}
     </div>
   );
 }
