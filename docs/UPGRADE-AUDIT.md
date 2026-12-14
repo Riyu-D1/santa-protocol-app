@@ -11,7 +11,21 @@ Method: production build run locally in `DEMO_MODE`, desktop 1440×900 and mobil
 | Progress shipped | 8/10 | The landing, invite, admin surface, live board, workshop, bots, payments concept and broad test suite already exist. |
 | It actually works | 5/10 | The offline state-machine test passes, but a real local zero-to-finish game cannot run without Supabase credentials. |
 | Real users | 3/10 | Missing privacy/terms, incomplete QR join, iMessage-only positioning and no credential-free rehearsal path block real-use confidence. |
-| Memorability | 9/10 | The 3D workshop is already the signature surface, but primitive bots, clutter and weak performance keep it from feeling finished. |
+| Memorability | 8/10 | The 3D workshop is already the signature surface, but primitive bots, clutter and weak performance keep it from feeling finished. |
+
+Post-upgrade evidence-based estimate, after the four open implementation PRs: **progress shipped 9/10, it actually works 8/10, real users 7/10, memorability 9/10**. This is an engineering estimate, not a judge prediction; “works” and “real users” remain capped until production credentials, real carrier delivery and physical phones are exercised.
+
+Baseline surface scores (1–10 per judging criterion):
+
+| Surface | Progress | Works | Real users | Memorability | Main baseline reason |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Landing first impression | 8 | 8 | 4 | 6 | Attractive page, but iMessage-first positioning, small QR and sparse FAQ limited stranger comprehension. |
+| Invite/QR join | 7 | 5 | 4 | 5 | Invite link existed, but guests had no per-game QR and still had to edit/understand the join text. |
+| SMS zero-to-finish flow | 7 | 4 | 4 | 5 | Core engine existed, but HELP/STATUS/unknown texts, truthful poll timing, SMS voting and late-join handling were incomplete. |
+| Live board, desktop | 9 | 7 | 5 | 8 | Already distinctive, but primitive bots, clutter, UUID-shaped ids and performance risk reduced polish. |
+| Live board, mobile | 7 | 5 | 5 | 5 | Timeline/gallery information clipped and the rich scene was not confidently usable on phones. |
+| Admin/demo rehearsal | 6 | 3 | 2 | 3 | Demo controls existed but failed closed without production-like Supabase credentials. |
+| Trust/legal/status | 2 | 2 | 1 | 1 | `/privacy`, `/terms` and `/status` were absent or not useful, despite phone-number messaging. |
 
 Existing automated evidence on this baseline:
 
