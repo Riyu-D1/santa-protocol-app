@@ -136,6 +136,11 @@ function must<T>(value: T | null | undefined, label: string): T {
   return value;
 }
 
+type RehearsalLinq = Pick<LinqClient, "createChat" | "updateChat" | "sendMessage" | "createPoll" | "getPoll"> & {
+  addParticipant(chatId: string, handle: string): Promise<void>;
+  removeParticipant(chatId: string, handle: string): Promise<void>;
+};
+
 interface Harness {
   db: MockMemoryDatabaseClient;
   processorDeps: ProcessWebhookDependencies;
@@ -143,7 +148,7 @@ interface Harness {
   conductorEvents: InternalEvent[];
   sent: Array<{ chatId: string; message: LinqMessageContent }>;
   conductorDeps: ConductorDependencies;
-  linq: Pick<LinqClient, "createChat" | "updateChat" | "sendMessage" | "createPoll" | "getPoll">;
+  linq: RehearsalLinq;
   remotePollTally: Map<string, number>;
   groupChatId: string;
 }
@@ -166,8 +171,12 @@ function createHarness(groupChatId: string): Harness {
       return { messageId: `linq-out-${messageCounter}` };
     },
     createPoll: async () => ({ messageId: `poll-${groupChatId}`, optionIds: ["opt-10", "opt-20", "opt-30"] }),
-    getPoll: async () => [...remotePollTally.entries()].map(([option_id, votes]) => ({ option_id, votes }))
-  } satisfies Pick<LinqClient, "createChat" | "updateChat" | "sendMessage" | "createPoll" | "getPoll">;
+    getPoll: async () => [...remotePollTally.entries()].map(([option_id, votes]) => ({ option_id, votes })),
+    // Participant management succeeds silently in the fake group, matching the
+    // rehearsal Linq client's no-op implementation.
+    addParticipant: async () => undefined,
+    removeParticipant: async () => undefined
+  } satisfies RehearsalLinq;
 
   const attemptedIntents: OutboundIntent[] = [];
   const outboundSend = async (intent: OutboundIntent) => {
