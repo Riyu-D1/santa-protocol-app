@@ -31,7 +31,7 @@ const faq = [
   {
     question: "Do I need an iPhone?",
     answer:
-      "No. The whole game runs over plain text messages, so any phone works. On an iPhone, Santa adds extras like iMessage polls and confetti effects."
+      "No app is needed. Core commands and replies are plain text; iPhones get richer iMessage polls and effects. Some interactive extras are iMessage-only, so the fullest demo is on iPhones."
   },
   {
     question: "Does everyone need to install anything?",
