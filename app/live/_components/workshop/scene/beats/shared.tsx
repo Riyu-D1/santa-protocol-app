@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
-import { Vector3 } from "three";
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import {
@@ -36,26 +35,22 @@ export interface TagProps {
 export function Tag({ position, children, transform = false, distanceFactor, center = true, rotation }: TagProps) {
   const runtime = useSceneRuntime();
   const card = useRef<HTMLDivElement>(null);
-  const projected = useRef(new Vector3());
-  // Clamp the readable card into the viewport safe area: the anchor stays world-accurate, the card
-  // slides inward by however many pixels its own half-width (plus padding) would overflow the edge.
+  const shiftPx = useRef(0);
+  // Clamp the readable card into the viewport safe area, measured from its own rendered rect so
+  // nesting inside scaled/positioned groups (poll board, reveal) cannot fool the math: shift the
+  // card inward by exactly the overflow, never farther.
   useFrame((state) => {
     const el = card.current;
     if (!el) return;
-    projected.current.set(position[0], position[1], position[2]).project(state.camera);
-    const halfPx = el.offsetWidth / 2 + 12;
-    const halfNdc = halfPx / (state.size.width / 2);
-    if (halfNdc >= 1) {
-      el.style.transform = "";
-      return;
-    }
-    const over = Math.abs(projected.current.x) + halfNdc - 1;
-    if (over > 0) {
-      const shiftPx = -Math.sign(projected.current.x) * over * (state.size.width / 2);
-      el.style.transform = `translateX(${shiftPx.toFixed(1)}px)`;
-    } else {
-      el.style.transform = "";
-    }
+    const rect = el.getBoundingClientRect();
+    if (rect.width === 0 || rect.width >= state.size.width) return;
+    const pad = 12;
+    const left0 = rect.left - shiftPx.current;
+    let shift = 0;
+    if (left0 < pad) shift = pad - left0;
+    else if (left0 + rect.width > state.size.width - pad) shift = state.size.width - pad - (left0 + rect.width);
+    shiftPx.current = shift;
+    el.style.transform = shift === 0 ? "" : `translateX(${shift.toFixed(1)}px)`;
   });
   return (
     <Html
