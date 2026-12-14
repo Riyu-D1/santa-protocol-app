@@ -10,7 +10,6 @@ import { LiveNebiusBadge } from "../LiveNebiusBadge";
 import styles from "./SideCard.module.css";
 
 const NARROW = "(max-width: 767px)";
-const MAX_PLAYERS = 6;
 
 function subscribeNarrow(onChange: () => void): () => void {
   const query = window.matchMedia(NARROW);
@@ -37,15 +36,17 @@ export interface SideCardProps {
   replies: BadgeReply[];
 }
 
-/** The one quiet panel next to the scene: code, players, phase, Guardian count and recent events. */
-export function SideCard({ code, playerCount, players, phase, leaksBlocked, played, replies }: SideCardProps) {
+/**
+ * The one small status card next to the scene: code, player count, phase, Guardian count and the
+ * latest few events. No roster, no phone digits, no separate log panel.
+ */
+export function SideCard({ code, playerCount, phase, leaksBlocked, played, replies }: SideCardProps) {
   const narrow = useNarrow();
   const [choice, setChoice] = useState<boolean | null>(null);
   const open = choice ?? !narrow;
   const panelId = useId();
   const recent = played.slice(-4).reverse();
-  const joined = players.filter((player) => player.state !== "LEFT");
-  const shown = joined.slice(0, MAX_PLAYERS);
+  const latest = recent[0] ?? null;
 
   return (
     <aside className={styles.card} aria-label="Game details" data-open={choice === null ? "auto" : String(open)}>
@@ -64,34 +65,23 @@ export function SideCard({ code, playerCount, players, phase, leaksBlocked, play
         <span className={styles.srOnly}>{open ? "Hide game details" : "Show game details"}</span>
       </button>
 
-      <div id={panelId} className={styles.panel} hidden={!open}>
-        <dl className={styles.facts}>
-          <div>
-            <dt>Phase</dt>
-            <dd>{phase}</dd>
-          </div>
-          <div>
-            <dt>Leaks blocked</dt>
-            <dd className={styles.num}>{padCount(leaksBlocked)}</dd>
-          </div>
-        </dl>
-
-        {shown.length > 0 ? (
-          <ul className={styles.players} aria-label="Players">
-            {shown.map((player) => (
-              <li key={player.id}>
-                <span className={styles.playerName}>{player.label}</span>
-                <span className={styles.handle}>{player.handleMasked}</span>
-              </li>
-            ))}
-            {joined.length > shown.length ? (
-              <li className={styles.more}>{joined.length - shown.length} more</li>
-            ) : null}
-          </ul>
+      <div className={styles.status}>
+        <span className={styles.phase}>{phase}</span>
+        {leaksBlocked > 0 ? (
+          <span className={styles.leaks}>
+            <span className={styles.num}>{padCount(leaksBlocked)}</span> {leaksBlocked === 1 ? "leak" : "leaks"} blocked
+          </span>
         ) : null}
+      </div>
 
+      {latest ? (
+        <p className={styles.now} data-testid="workshop-now">
+          <span className={styles.agent}>{workshopAgent(latest.agent).name}</span> {latest.summary}
+        </p>
+      ) : null}
+
+      <div id={panelId} className={styles.panel} hidden={!open}>
         <div className={styles.feed} data-testid="workshop-feed">
-          <p className={styles.feedTitle}>Latest</p>
           {recent.length === 0 ? (
             <p className={styles.empty}>No workshop events yet.</p>
           ) : (

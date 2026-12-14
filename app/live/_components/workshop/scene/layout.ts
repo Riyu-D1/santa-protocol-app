@@ -122,8 +122,8 @@ export const SURFACES: Surface[] = [
  * Default camera framing. CameraRig eases around this. Both sit 1.8 to the right of the scene
  * centre so the workshop clears the floating side card on the right of wide screens.
  */
-export const CAMERA_HOME: Vec3 = [1.8, 6.8, 13.4];
-export const CAMERA_TARGET: Vec3 = [1.8, 0.8, -0.6];
+export const CAMERA_HOME: Vec3 = [1.8, 5.5, 11.6];
+export const CAMERA_TARGET: Vec3 = [1.8, 1.0, -0.6];
 export const CAMERA_FOV = 40;
 
 export function toVec(value: Vec3): { x: number; y: number; z: number } {

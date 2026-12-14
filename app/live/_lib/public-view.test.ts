@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mockPublicView, mockRecords } from "./mock-fixture";
-import { assertPublicSafe, emptyReferrals, toPublicView } from "./public-view";
+import { assertPublicSafe, emptyReferrals, publicKey, toPublicView } from "./public-view";
 import { mockPaymentRequestId } from "@/lib/agents/treasurer/view";
 
 const referrals = { ...emptyReferrals, source: "database" as const };
@@ -60,7 +60,7 @@ describe("public live view", () => {
     assertPublicSafe(view);
     expect(view.workshop).toEqual([
       {
-        id: "00000000-0000-4000-8000-0000000000ab",
+        id: publicKey("w", "00000000-0000-4000-8000-0000000000ab"),
         at: "2026-12-12T10:03:00.000Z",
         agent: "giftscout",
         kind: "search",

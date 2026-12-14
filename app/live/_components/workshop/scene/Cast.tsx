@@ -83,7 +83,10 @@ export function Cast({ beat, snapshot, onHandoff }: CastProps) {
     // Camera trauma on gift release and when the reveal celebration starts.
     const { release, celebrate } = plan.cues;
     if (release !== null && lastT.current < release && t >= release) traumaRef.current = Math.min(1, traumaRef.current + RELEASE_TRAUMA);
-    if (celebrate !== null && lastT.current <= celebrate && t >= celebrate) traumaRef.current = Math.min(1, traumaRef.current + REVEAL_TRAUMA);
+    if (celebrate !== null && lastT.current <= celebrate && t >= celebrate) {
+      traumaRef.current = Math.min(1, traumaRef.current + REVEAL_TRAUMA);
+      if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("workshop-celebrate"));
+    }
     lastT.current = t;
 
     // Focus: the acting bot, the gathering ring at reveal, or home.

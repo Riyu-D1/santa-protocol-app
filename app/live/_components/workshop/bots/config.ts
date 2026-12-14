@@ -13,10 +13,17 @@ export interface BotAccessoryMount {
   scale: number;
 }
 
+export type BotHat = "santa" | "elf" | "top" | "none";
+
 export interface BotAgentConfig {
   id: BotAgent;
   displayName: string;
   accent: string;
+  /** Body tint for the rigged robot's Main material. */
+  tint: string;
+  hat: BotHat;
+  /** Scarf ring colour; null for no scarf. */
+  scarf: string | null;
   tagTexture: string;
   accessoryMount: BotAccessoryMount;
 }
@@ -26,6 +33,9 @@ export const BOT_AGENT_CONFIG: Record<BotAgent, BotAgentConfig> = {
     id: "santa",
     displayName: "Santa",
     accent: "#c8102e",
+    tint: "#e8e3da",
+    hat: "santa",
+    scarf: "#c8102e",
     tagTexture: "/agents/tags/santa.jpg",
     accessoryMount: {
       parent: "head",
@@ -38,6 +48,9 @@ export const BOT_AGENT_CONFIG: Record<BotAgent, BotAgentConfig> = {
     id: "interviewer",
     displayName: "Interviewer",
     accent: "#1F7A4D",
+    tint: "#dfe8e2",
+    hat: "elf",
+    scarf: "#c8102e",
     tagTexture: "/agents/tags/interviewer.jpg",
     accessoryMount: {
       parent: "torso",
@@ -50,6 +63,9 @@ export const BOT_AGENT_CONFIG: Record<BotAgent, BotAgentConfig> = {
     id: "giftscout",
     displayName: "Gift Scout",
     accent: "#1F8A8A",
+    tint: "#dde9e9",
+    hat: "elf",
+    scarf: "#8e0b20",
     tagTexture: "/agents/tags/giftscout.jpg",
     accessoryMount: {
       parent: "head",
@@ -62,6 +78,9 @@ export const BOT_AGENT_CONFIG: Record<BotAgent, BotAgentConfig> = {
     id: "matchmaker",
     displayName: "Matchmaker",
     accent: "#6E5AA6",
+    tint: "#e6e1ee",
+    hat: "none",
+    scarf: "#c8102e",
     tagTexture: "/agents/tags/matchmaker.jpg",
     accessoryMount: {
       parent: "torso",
@@ -74,6 +93,9 @@ export const BOT_AGENT_CONFIG: Record<BotAgent, BotAgentConfig> = {
     id: "treasurer",
     displayName: "Treasurer",
     accent: "#C4A35A",
+    tint: "#ece5d5",
+    hat: "top",
+    scarf: null,
     tagTexture: "/agents/tags/treasurer.jpg",
     accessoryMount: {
       parent: "rightHandSocket",

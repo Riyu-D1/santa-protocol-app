@@ -63,11 +63,11 @@ function StageSet() {
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0.5]}>
         <planeGeometry args={[24, 7]} />
-        <meshStandardMaterial color="#14110e" />
+        <meshStandardMaterial color="#efe9e0" />
       </mesh>
       <mesh position={[0, 2.5, -2.6]}>
         <planeGeometry args={[24, 5]} />
-        <meshStandardMaterial color="#0c0c0c" />
+        <meshStandardMaterial color="#e7ded2" />
       </mesh>
     </group>
   );
@@ -125,13 +125,13 @@ function StateRow({
           frameloop={staticPoses ? "demand" : "always"}
           gl={{ antialias: true, alpha: false, powerPreference: "default" }}
           onCreated={({ gl }) => {
-            gl.setClearColor("#0a0a0a");
+            gl.setClearColor("#efe9e0");
           }}
         >
           <CameraRig />
-          <hemisphereLight args={["#f4f2ef", "#0a0a0a", 0.5]} />
-          <directionalLight position={[2.5, 4, 3]} intensity={1.1} color="#f4efe6" />
-          <directionalLight position={[-3, 2.5, -2]} intensity={0.45} color="#dfe8ff" />
+          <hemisphereLight args={["#fff6ea", "#e8d8c4", 1.6]} />
+          <directionalLight position={[2.5, 4, 3]} intensity={1.6} color="#ffe9c8" />
+          <directionalLight position={[-3, 2.5, -2]} intensity={0.7} color="#ffd9d0" />
           <StageSet />
           <Suspense fallback={null}>
             {WORKSHOP_AGENTS.map((agent, column) => (

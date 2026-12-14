@@ -2,12 +2,13 @@
 
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
-import { PerformanceMonitor } from "@react-three/drei";
+import { Environment as HdriEnvironment, PerformanceMonitor } from "@react-three/drei";
 import type { SceneBeat, SceneSnapshot } from "../../_lib/beats";
 import { Beats } from "./scene/Beats";
 import { Cast } from "./scene/Cast";
 import { Environment } from "./scene/Environment";
 import { CAMERA_FOV, CAMERA_HOME, CAMERA_TARGET } from "./scene/layout";
+import { HDRI_URL } from "./models/assets";
 import { attachOverlay, createRuntime, kickGust, SceneRuntimeContext } from "./scene/runtime";
 import { Snow } from "./scene/Snow";
 import { Backdrop, SKY_HORIZON } from "./scene/Backdrop";
@@ -48,6 +49,7 @@ export default function WorkshopScene({ beat, snapshot, onHandoff }: WorkshopSce
       <div style={{ position: "absolute", inset: 0 }}>
         <Canvas
           dpr={dpr}
+          shadows={!lowDetail}
           camera={{ position: CAMERA_HOME, fov: CAMERA_FOV, near: 0.1, far: 80 }}
           gl={{ antialias: true, powerPreference: "high-performance" }}
           onCreated={({ camera }) => camera.lookAt(...CAMERA_TARGET)}
@@ -69,6 +71,8 @@ export default function WorkshopScene({ beat, snapshot, onHandoff }: WorkshopSce
           {overlayReady ? (
           <Suspense fallback={null}>
             <Backdrop />
+            {/* Soft studio ambience: keeps the matte toys readable without a CDN fetch. */}
+            <HdriEnvironment files={HDRI_URL} background={false} environmentIntensity={0.35} />
             <Environment lowDetail={lowDetail} />
             <Snow count={lowDetail ? 450 : 1100} />
             <Cast beat={beat} snapshot={snapshot} onHandoff={onHandoff} />

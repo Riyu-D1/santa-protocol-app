@@ -32,14 +32,14 @@
 
 .meta {
   margin: 8px 0 0;
-  color: var(--grey-light);
+  color: var(--grey);
   font-family: var(--font-mono);
   font-size: 13px;
 }
 
 .probe {
   margin: 0;
-  color: var(--snow);
+  color: var(--ink);
   font-family: var(--font-matrix);
   font-size: 32px;
   font-variant-numeric: tabular-nums;
@@ -51,7 +51,7 @@
 .probe span {
   display: block;
   margin-top: 4px;
-  color: var(--grey-light);
+  color: var(--grey);
   font-family: var(--font-sans);
   font-size: 13px;
   letter-spacing: 0;
@@ -65,9 +65,9 @@
   min-height: 24px;
   margin-left: 8px;
   padding: 2px 10px;
-  border: 1px solid var(--night-line);
+  border: 1px solid var(--line);
   border-radius: 999px;
-  color: var(--snow);
+  color: var(--ink);
   font-family: var(--font-matrix);
   font-size: 12px;
   letter-spacing: 0;
@@ -84,9 +84,9 @@
 
 .row {
   padding: 16px;
-  border: 1px solid var(--night-line);
+  border: 1px solid var(--line);
   border-radius: 16px;
-  background: var(--night-card);
+  background: var(--snow);
 }
 
 .rowHead {
@@ -115,7 +115,7 @@
 }
 
 .stateHint {
-  color: var(--grey-light);
+  color: var(--grey);
   font-family: var(--font-mono);
   font-size: 13px;
 }
@@ -123,9 +123,9 @@
 .stage {
   height: 240px;
   overflow: hidden;
-  border: 1px solid var(--night-line);
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #0a0a0a;
+  background: #efe9e0;
 }
 
 .stage canvas {
@@ -148,9 +148,9 @@
   min-height: 44px;
   min-width: 0;
   padding: 8px;
-  border: 1px solid var(--night-line);
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #101010;
+  background: var(--paper);
 }
 
 .dot {
@@ -176,7 +176,7 @@
 .duty {
   display: block;
   overflow: hidden;
-  color: var(--grey-light);
+  color: var(--grey);
   font-family: var(--font-mono);
   font-size: 12px;
   text-overflow: ellipsis;
@@ -185,7 +185,7 @@
 
 .footnote {
   margin: 16px 0 0;
-  color: var(--grey-light);
+  color: var(--grey);
   font-family: var(--font-mono);
   font-size: 13px;
 }
@@ -200,13 +200,27 @@
     text-align: left;
   }
 
+  /* Names stay readable: swipe sideways instead of five clipped columns. */
+  .cells {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+  }
+
   .cell {
+    flex: none;
     gap: 6px;
-    padding: 6px;
+    min-width: 118px;
+    padding: 6px 8px;
+    scroll-snap-align: start;
   }
 
   .agentName {
-    font-size: 12px;
+    font-size: 13px;
+    white-space: normal;
   }
 
   .duty {

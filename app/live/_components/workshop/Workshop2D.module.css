@@ -501,3 +501,11 @@
     transition: none !important;
   }
 }
+
+@media (max-width: 480px) {
+  /* Five stations share a narrow row: shrink the labels so Matchmaker is not clipped. */
+  .stationName {
+    font-size: 10px;
+    letter-spacing: -0.02em;
+  }
+}

@@ -32,7 +32,7 @@ describe("Nebius badge feed", () => {
       { id: "a", at: "2026-12-12T10:01:00.000Z" }
     ]);
     expect(first[0]?.mock).toBe(true);
-    expect(formatBadgeReading(first[0]!)).toBe("MOCK | — ms | — tok/s");
+    expect(formatBadgeReading(first[0]!)).toBe("MOCK · no data yet");
     expect(next[0]?.at).toBe("2026-12-12T10:06:00.000Z");
     expect(next[0]?.at).not.toBe(first[0]?.at);
   });

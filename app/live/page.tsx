@@ -39,10 +39,16 @@ export default async function LiveIndexPage() {
         </section>
         <section className={styles.card} aria-label="Referrals">
           <h2>Referrals</h2>
-          <p className={styles.stat}>{referrals.referredGames}</p>
-          <p>Games started from a share link</p>
-          <p className={styles.stat}>{referrals.distinctSources}</p>
-          <p>Distinct source games</p>
+          {referrals.referredGames === 0 && referrals.distinctSources === 0 ? (
+            <p className={styles.muted}>No referral data yet.</p>
+          ) : (
+            <>
+              <p className={styles.stat}>{referrals.referredGames}</p>
+              <p>Games started from a share link</p>
+              <p className={styles.stat}>{referrals.distinctSources}</p>
+              <p>Distinct source games</p>
+            </>
+          )}
           {referrals.source === "unavailable" ? <p className={styles.muted}>Database unavailable. Count is 0.</p> : null}
         </section>
         <section className={styles.card}>
