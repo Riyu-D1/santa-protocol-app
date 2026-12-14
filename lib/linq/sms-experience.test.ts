@@ -153,11 +153,25 @@ describe("[MOCK] sms experience: HELP and STATUS", () => {
     expect(db.rows("games")).toHaveLength(0);
   });
 
-  it("still zero-signups an unknown number texting something casual", async () => {
+  it("a casual unknown first text gets the join explainer and silently creates no game", async () => {
     const db = new MockMemoryDatabaseClient();
     const deps = baseDeps(db);
 
     await processWebhookPayload(dmPayload("hi there, how does this work exactly?", "evt-stranger-hi", "+447700900998", "dm-stranger2"), deps);
+
+    expect(db.rows("games")).toHaveLength(0);
+    expect(db.rows("players")).toHaveLength(0);
+    const systemTextSend = deps.systemTextSend as ReturnType<typeof vi.fn>;
+    expect(systemTextSend).toHaveBeenCalledTimes(1);
+    expect(systemTextSend.mock.calls[0][0].text).toBe(copy.helpUnknown);
+  });
+
+  it("a bare JOIN from an unknown number still zero-signups a new game", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const deps = baseDeps(db);
+    deps.conductor = async () => {};
+
+    await processWebhookPayload(dmPayload("JOIN", "evt-stranger-join", "+447700900997", "dm-stranger3"), deps);
 
     expect(db.rows("games")).toHaveLength(1);
     expect(db.rows("players")).toHaveLength(1);

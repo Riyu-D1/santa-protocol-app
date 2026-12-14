@@ -107,23 +107,22 @@ describe("[MOCK] zero-signup inbound JOIN", () => {
     expect(conductorEvents).toEqual([{ type: "player.joined", game_id: game.id, player_id: roster[0].id }]);
   });
 
-  it("creates the same zero-signup game for any other first DM text", async () => {
+  it("answers any other first DM text with the join explainer and creates no game", async () => {
     const db = new MockMemoryDatabaseClient();
-    const { deps, outboundSend, conductorEvents } = mockProcessorDeps(db);
+    const { deps, outboundSend, systemTextSend, conductorEvents } = mockProcessorDeps(db);
 
     await processWebhookPayload(
       inboundPayload({ eventId: "evt-zero-random", messageId: "msg-zero-random", text: "hello, is this Santa?" }),
       deps
     );
 
-    const game = await onlyZeroSignupGame(db);
-    const roster = await players.listByGame(game.id, db);
-    expect(roster).toHaveLength(1);
-    expect(game.organiser_player_id).toBe(roster[0].id);
-    expect(outboundSend).toHaveBeenCalledTimes(2);
-    expect(String(outboundSend.mock.calls[0][0].parts[0].value)).toContain(`JOIN ${game.code}`);
-    expect(String(outboundSend.mock.calls[1][0].parts[0].value)).toBe(copy.zeroSignupNextSteps);
-    expect(conductorEvents.map((event) => event.type)).toEqual(["player.joined"]);
+    // Zero-signup requires an explicit JOIN. A casual or unknown first text must
+    // not silently create a game; it gets the friendly join explainer instead.
+    expect(await db.count("games")).toBe(0);
+    expect(systemTextSend).toHaveBeenCalledTimes(1);
+    expect(systemTextSend.mock.calls[0][0].text).toBe(copy.helpUnknown);
+    expect(outboundSend).not.toHaveBeenCalled();
+    expect(conductorEvents).toHaveLength(0);
   });
 
   it("keeps valid JOIN <CODE> behaviour and joins the existing game", async () => {

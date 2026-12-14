@@ -489,12 +489,12 @@ async function processInboundMessage(event: NormalisedMessageEvent, deps: Proces
   }
 
   if (!existingContext) {
-    if (casualCommand === "help" || casualCommand === "status") {
-      // A stranger asking for help should get an answer, not a brand-new game.
+    // Zero-signup requires an explicit JOIN (handled above). A casual or unknown
+    // first text must never silently create a game: it gets the friendly join
+    // explainer instead. STOP from a stranger needs no answer at all.
+    if (casualCommand !== "stop" && !isStopOrLeaveText(event.text)) {
       await sendSystemReply(event, copy.helpUnknown, "help-unknown", deps);
-      return;
     }
-    if (casualCommand !== "stop" && !isStopOrLeaveText(event.text)) await handleZeroSignupJoin(event, deps);
     return;
   }
   if (casualCommand === "stop" || isStopOrLeaveText(event.text)) {
