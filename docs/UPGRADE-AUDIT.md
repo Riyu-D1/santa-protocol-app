@@ -19,6 +19,7 @@ Existing automated evidence on this baseline:
 - Focused `lib/linq/core-loop.e2e.test.ts`: passed in memory.
 - `pnpm test:e2e`: 21 passed, 1 skipped across desktop/mobile.
 - `pnpm rehearse`: blocked before the first beat because `LINQ_WEBHOOK_SECRET`, `ADMIN_TOKEN`, `CRON_SECRET`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are absent; more importantly, the app has no local fake database path.
+- Lighthouse 12.8.2 against the local production build: mobile emulation performance 98, accessibility 100, best practices 96, SEO 100; desktop preset performance 100, accessibility 96, best practices 96, SEO 100. The desktop accessibility deduction is small grey text in the phone illustration failing contrast (3.84:1 where 4.5:1 is required). The baseline therefore already clears the 90+ target, but the final landing must preserve that while fixing contrast and unused JavaScript where practical.
 
 ## Baseline screenshots
 
