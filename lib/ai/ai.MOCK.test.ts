@@ -357,6 +357,8 @@ describe("reply hot path", () => {
       chat: { completions: { create: () => new Promise(() => undefined) } }
     };
     const { client: openai } = scriptedChat([replyResponse(fallbackReply)]);
+    const marks = [0, 30];
+    let tick = 0;
     const result = await reply(
       { system: "Short reply.", messages: [{ role: "user", content: "Joined." }] },
       {
@@ -364,7 +366,8 @@ describe("reply hot path", () => {
         openai,
         timeoutMs: 30,
         env: { NEBIUS_MODEL_ID: "MOCK/nebius-fast", OPENAI_MODEL: "MOCK/openai-fallback" },
-        logger: capture().logger
+        logger: capture().logger,
+        now: () => marks[Math.min(tick++, marks.length - 1)] ?? 30
       }
     );
     expect(result.telemetry.provider).toBe("openai-fallback");
