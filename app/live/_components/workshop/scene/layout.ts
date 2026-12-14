@@ -76,7 +76,9 @@ export const STATION_ORDER: WorkshopAgentId[] = ["santa", "interviewer", "giftsc
 
 /** The Christmas tree. Bots route around a circle of TREE_RADIUS at this point. */
 export const TREE_POSITION: Vec3 = [-0.55, 0, -1.8];
-export const TREE_RADIUS = 1.3;
+// Logical footprint radius: the Tree group renders at scale 0.68, so the
+// collision/routing radius is the authored 1.3 scaled down to match.
+export const TREE_RADIUS = 1.3 * 0.68;
 
 /** The giant phone Santa uses to open the group chat. */
 export const PHONE_POSITION: Vec3 = [-5.6, 0, 2.2];
