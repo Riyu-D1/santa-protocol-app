@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { handleEvent } from "@/lib/agents/conductor";
 import { reveal } from "@/lib/agents/santa";
-import { assignments, games } from "@/lib/db";
+import { assignments, games, players } from "@/lib/db";
 import { gameStateSchema, type GameState } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -59,7 +59,13 @@ export async function POST(request: Request) {
 
   if (target === "LOCKED") {
     await games.update(game.id, { state: "LOCKED" });
-    await handleEvent({ type: "game.locked", game_id: game.id });
+    const activePlayers = (await players.listByGame(game.id)).filter((player) => player.state !== "LEFT");
+    // The demo stepper must be able to walk even an empty labelled DEMO game
+    // through every state. A real game with fewer than three active players is
+    // closed by the conductor, so only fire the lock event when a real draw
+    // could happen; otherwise this remains a state-marker step just like the
+    // empty-game reveal branch below.
+    if (activePlayers.length >= 3) await handleEvent({ type: "game.locked", game_id: game.id });
   } else if (target === "REVEALED") {
     const gameAssignments = await assignments.listByGame(game.id);
     if (!game.group_chat_id || gameAssignments.length === 0) {
