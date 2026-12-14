@@ -45,7 +45,8 @@ export const copy = {
     "Too few players are left to draw names fairly, so this game has to close. Text JOIN to start a fresh one any time. 🎄",
   voteAck: (optionText: string) => `Vote noted: ${optionText} it is. You can change it until voting closes. ✅`,
   receiverLeft: "Bad news: the person you drew has left the game, so you're off the hook for their gift. 🎄",
-  inviteLink: (url: string) => `Share this invite page with friends — its QR pre-fills the join text: ${url}`
+  inviteLink: (url: string) => `Share this invite page with friends — its QR pre-fills the join text: ${url}`,
+  pollExpiredJoin: "Voting has closed for that game, so joining is closed. Text JOIN to start your own."
 } as const;
 
 export function statusCopy(state: GameState): string {
@@ -118,6 +119,7 @@ export const fixedCopyValues = [
   copy.voteAck("$20"),
   copy.receiverLeft,
   copy.inviteLink("https://example.com/j/ABCD"),
+  copy.pollExpiredJoin,
   statusCopy("INTERVIEWING"),
   joinClosedCopy("DRAFT"),
   joinClosedCopy("LOCKED"),
