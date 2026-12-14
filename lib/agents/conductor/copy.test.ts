@@ -72,6 +72,7 @@ describe("iMessage copy rules", () => {
 
   it("explains closed joins in plain words", () => {
     expect(joinClosedCopy("DRAFT")).toContain("not open yet");
+    expect(joinClosedCopy("POLLING")).toContain("Voting has already started");
     expect(joinClosedCopy("LOCKED")).toContain("Voting has closed");
     expect(joinClosedCopy("DRAWN")).toContain("draw is done");
     expect(joinClosedCopy("REVEALED")).toContain("gift exchange is complete");

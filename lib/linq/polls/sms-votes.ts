@@ -2,12 +2,32 @@ import type { Poll, PollOption } from "../../types";
 
 /**
  * SMS text voting fallback for the budget poll (iMessage polls are tap-only,
- * so SMS-only players otherwise cannot vote at all).
+ * so SMS-only players otherwise cannot vote at all), plus the logical vote
+ * model that keeps the two channels consistent.
  *
- * A group text counts as a vote only when the whole text is clearly exactly one
- * budget choice: the amount (`10`, `$10`, `ten`) or the ordinal (`option 1`).
- * Anything casual or ambiguous — extra words, questions, numbers matching no
- * option — must never become a vote, because the same chat carries conversation.
+ * Model (additive per-option metadata, no migration):
+ * - `remote_votes`: the physical iMessage tally, refreshed by exact Linq
+ *   tallies or the delta fallback. Legacy rows have no metadata; their `votes`
+ *   are treated as anonymous remote votes.
+ * - `linq_voter_player_ids`: tracked PHYSICAL iMessage vote positions, moved
+ *   by poll.vote.added/removed webhooks.
+ * - `sms_voter_player_ids`: logical SMS vote positions.
+ * - `excluded_player_ids`: players whose physical iMessage ballot must not
+ *   count — because their later text vote overrode it, or because they left
+ *   the game while the poll was still open.
+ *
+ * Latest channel wins per player, in event order: a text vote overrides the
+ * player's earlier tap; a tap overrides their earlier text vote (the text
+ * position is consumed and does not resurrect on untap).
+ *
+ * Effective votes per option:
+ *   anonymous remote ballots (max(0, remote_votes - tracked physical linq voters))
+ *   + tracked linq voters who are not excluded
+ *   + SMS voters.
+ *
+ * Exact-tally reconciliation is limited by Linq being anonymous: ballots cast
+ * before tracking (or whose webhooks were missed) can only ever appear in the
+ * anonymous term, never attributed to a player.
  */
 
 const NUMBER_WORDS: Record<string, number> = {
@@ -66,51 +86,136 @@ export function smsVotersOf(option: PollOption): string[] {
   return option.sms_voter_player_ids ?? [];
 }
 
-/** Effective iMessage tally for an option, tolerating legacy rows without metadata. */
-export function remoteVotesOf(option: PollOption): number {
-  if (option.remote_votes !== undefined) return option.remote_votes;
-  return Math.max(0, option.votes - smsVotersOf(option).length);
+export function linqVotersOf(option: PollOption): string[] {
+  return (option as { linq_voter_player_ids?: string[] }).linq_voter_player_ids ?? [];
 }
 
-function finalise(option: PollOption, remoteVotes: number, smsVoters: string[]): PollOption {
-  const votes = remoteVotes + smsVoters.length;
-  if (smsVoters.length === 0) {
-    // No SMS voters: keep the legacy row shape exactly (votes is the iMessage
-    // tally, no metadata keys), so iMessage-only polls are byte-for-byte what
-    // they were before text voting existed.
-    const { remote_votes: _remote, sms_voter_player_ids: _sms, ...rest } = option;
+export function excludedVotersOf(option: PollOption): string[] {
+  return (option as { excluded_player_ids?: string[] }).excluded_player_ids ?? [];
+}
+
+/** Physical iMessage tally. Legacy rows have no metadata at all, and their
+ * `votes` carried only the iMessage tally, so the fallback is exact. */
+export function remoteVotesOf(option: PollOption): number {
+  return option.remote_votes ?? option.votes;
+}
+
+function recount(option: PollOption): number {
+  const physicalTracked = linqVotersOf(option).length;
+  const anonymous = Math.max(0, remoteVotesOf(option) - physicalTracked);
+  const excluded = new Set(excludedVotersOf(option));
+  const logicalLinq = linqVotersOf(option).filter((id) => !excluded.has(id)).length;
+  return anonymous + logicalLinq + smsVotersOf(option).length;
+}
+
+function finalise(option: PollOption): PollOption {
+  const votes = recount(option);
+  const linqVoters = linqVotersOf(option);
+  const smsVoters = smsVotersOf(option);
+  const excluded = excludedVotersOf(option);
+  if (linqVoters.length === 0 && smsVoters.length === 0 && excluded.length === 0) {
+    // Nothing tracked: keep the legacy row shape exactly (votes only, no
+    // metadata keys), so polls untouched by the new paths are unchanged.
+    const {
+      remote_votes: _remote,
+      sms_voter_player_ids: _sms,
+      ...rest
+    } = option;
     void _remote;
     void _sms;
-    return { ...rest, votes };
+    const stripped = { ...rest } as Record<string, unknown>;
+    delete stripped.linq_voter_player_ids;
+    delete stripped.excluded_player_ids;
+    return { ...(stripped as unknown as PollOption), votes };
   }
-  return { ...option, votes, remote_votes: remoteVotes, sms_voter_player_ids: smsVoters };
+  return {
+    ...option,
+    votes,
+    remote_votes: remoteVotesOf(option),
+    linq_voter_player_ids: linqVoters,
+    sms_voter_player_ids: smsVoters,
+    excluded_player_ids: excluded
+  } as PollOption;
 }
 
-function withRecountedVotes(option: PollOption): PollOption {
-  return finalise(option, remoteVotesOf(option), smsVotersOf(option));
+function mapOptions(options: readonly PollOption[], mutate: (option: PollOption) => PollOption): PollOption[] {
+  return options.map((option) => finalise(mutate(option)));
+}
+
+function withoutPlayer(ids: readonly string[], playerId: string): string[] {
+  return ids.filter((id) => id !== playerId);
+}
+
+function withPlayer(ids: readonly string[], playerId: string): string[] {
+  return ids.includes(playerId) ? [...ids] : [...ids, playerId];
 }
 
 /**
- * Records (or moves) one player's SMS vote. One vote per player: the player id
- * is first removed from every option, then added to the chosen one, so repeats
- * are naturally idempotent and changes are allowed until the poll closes.
+ * Records (or moves) one player's SMS vote. Latest channel wins: the player's
+ * tracked iMessage ballots everywhere become excluded, their SMS position
+ * moves to the chosen option. Idempotent for repeat delivery.
  */
 export function applySmsVote(options: readonly PollOption[], optionId: string, playerId: string): PollOption[] | null {
   if (!options.some((option) => option.option_id === optionId)) return null;
-  return options.map((option) => {
-    const voters = smsVotersOf(option).filter((id) => id !== playerId);
-    const next: PollOption = {
+  return mapOptions(options, (option) => ({
+    ...option,
+    sms_voter_player_ids:
+      option.option_id === optionId
+        ? withPlayer(withoutPlayer(smsVotersOf(option), playerId), playerId)
+        : withoutPlayer(smsVotersOf(option), playerId),
+    excluded_player_ids: withPlayer(excludedVotersOf(option), playerId)
+  }));
+}
+
+/**
+ * Applies one iMessage poll.vote webhook to the tracked physical positions.
+ * An added tap is the player's latest channel: it clears their SMS position
+ * and un-excludes their physical ballot. A removal just lifts the position.
+ */
+export function applyLinqVote(options: readonly PollOption[], optionId: string, playerId: string, op: "add" | "remove"): PollOption[] {
+  return mapOptions(options, (option) => {
+    if (op === "remove") {
+      return { ...option, linq_voter_player_ids: withoutPlayer(linqVotersOf(option), playerId) };
+    }
+    return {
       ...option,
-      remote_votes: remoteVotesOf(option),
-      sms_voter_player_ids: option.option_id === optionId ? [...voters, playerId] : voters
+      linq_voter_player_ids:
+        option.option_id === optionId
+          ? withPlayer(withoutPlayer(linqVotersOf(option), playerId), playerId)
+          : withoutPlayer(linqVotersOf(option), playerId),
+      sms_voter_player_ids: withoutPlayer(smsVotersOf(option), playerId),
+      excluded_player_ids: withoutPlayer(excludedVotersOf(option), playerId)
     };
-    return withRecountedVotes(next);
   });
 }
 
-/** Recomputes effective totals after the iMessage tally for an option changed. */
-export function withRemoteVotes(option: PollOption, remoteVotes: number): PollOption {
-  return withRecountedVotes({ ...option, remote_votes: remoteVotes });
+/**
+ * Withdraws one player's logical votes when they leave while the poll is open:
+ * SMS positions are removed and any physical iMessage ballot becomes excluded.
+ * Their physical ballot may still exist in Linq; it simply no longer counts.
+ */
+export function applyVoteWithdrawal(options: readonly PollOption[], playerId: string): PollOption[] {
+  return mapOptions(options, (option) => ({
+    ...option,
+    sms_voter_player_ids: withoutPlayer(smsVotersOf(option), playerId),
+    excluded_player_ids: withPlayer(excludedVotersOf(option), playerId)
+  }));
+}
+
+/** Sets the physical iMessage tally from an exact Linq reconciliation. */
+export function withExactRemoteVotes(options: readonly PollOption[], tally: ReadonlyMap<string, number>): PollOption[] {
+  return mapOptions(options, (option) => {
+    const exact = tally.get(option.option_id);
+    if (exact === undefined) return option;
+    return { ...option, remote_votes: exact };
+  });
+}
+
+/** Delta fallback for the physical tally when no exact reconciliation exists. */
+export function adjustRemoteVotes(options: readonly PollOption[], optionId: string, delta: number): PollOption[] {
+  return mapOptions(options, (option) =>
+    option.option_id === optionId ? { ...option, remote_votes: Math.max(0, remoteVotesOf(option) + delta) } : option
+  );
 }
 
 export function pollIsOpen(poll: Pick<Poll, "result_option_id" | "closes_at">, now: Date): boolean {

@@ -39,7 +39,9 @@ export const copy = {
     "Santa Protocol runs Secret Santa over text. Text JOIN to start a game, or JOIN followed by a game's code to join one.",
   tooFewPlayers:
     "Too few players are left to draw names fairly, so this game has to close. Text JOIN to start a fresh one any time. 🎄",
-  voteAck: (optionText: string) => `Vote noted: ${optionText} it is. You can change it until voting closes. ✅`
+  voteAck: (optionText: string) => `Vote noted: ${optionText} it is. You can change it until voting closes. ✅`,
+  receiverLeft: "Bad news: the person you drew has left the game, so you're off the hook for their gift. 🎄",
+  inviteLink: (url: string) => `Share this invite page with friends — its QR pre-fills the join text: ${url}`
 } as const;
 
 export function statusCopy(state: GameState): string {
@@ -54,6 +56,7 @@ export function joinClosedCopy(state: GameState): string {
   if (state === "REVEALED" || state === "CLOSED") {
     return "That gift exchange is complete, so joining is closed. Text JOIN to start your own.";
   }
+  if (state === "POLLING") return "Voting has already started in that game, so joining is closed. Text JOIN to start your own.";
   if (state === "LOCKED") return "Voting has closed for that game, so joining is closed. Text JOIN to start your own.";
   return "The draw is done for that game, so joining is closed. Text JOIN to start your own.";
 }
@@ -107,6 +110,8 @@ export const fixedCopyValues = [
   copy.helpUnknown,
   copy.tooFewPlayers,
   copy.voteAck("$20"),
+  copy.receiverLeft,
+  copy.inviteLink("https://example.com/j/ABCD"),
   statusCopy("INTERVIEWING"),
   joinClosedCopy("DRAFT"),
   joinClosedCopy("LOCKED"),

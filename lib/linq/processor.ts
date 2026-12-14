@@ -1,12 +1,12 @@
 import { handleEvent as conductorHandleEvent } from "../agents/conductor";
 import { createInterviewer, handleDm as interviewerHandleDm } from "../agents/interviewer";
 import { onPaymentSucceeded as treasurerOnPaymentSucceeded } from "../agents/treasurer";
-import { games, messages, payments, players, polls, type DatabaseClient } from "../db";
-import type { Game, InternalEvent, Player, PollOption } from "../types";
+import { assignments, games, messages, payments, players, polls, type DatabaseClient } from "../db";
+import type { Game, InternalEvent, Player } from "../types";
 import { copy, dmStageCopy, joinClosedCopy, statusCopy } from "../agents/conductor/copy";
 import { closeDuePolls } from "../agents/conductor";
 import { parseCasualCommand } from "./commands";
-import { applySmsVote, parseBudgetVoteText, pollIsOpen, remoteVotesOf, smsVotersOf, withRemoteVotes } from "./polls/sms-votes";
+import { applyLinqVote, applySmsVote, applyVoteWithdrawal, adjustRemoteVotes, parseBudgetVoteText, pollIsOpen, withExactRemoteVotes } from "./polls/sms-votes";
 import type { AiReplyResult, ConductorAiTelemetry } from "../agents/conductor/ai-reply";
 import { send, sendSystemText } from "./outbound";
 import { createLinqClient, type LinqClient } from "./client";
@@ -133,7 +133,10 @@ async function handleJoin(
 
   let player = await players.getByGameAndHandle(game.id, event.senderHandle, db);
   const created = !player;
-  const joinOpen = game.state === "OPEN" || game.state === "POLLING";
+  // Joining closes when the budget poll opens: a player joining after the group
+  // exists is not a participant in the existing Linq group and may never see
+  // the poll, so counting them as active would stall or distort the draw.
+  const joinOpen = game.state === "OPEN";
   if (created && !joinOpen) {
     await logInbound(game, null, event, db);
     await sendSystemReply(event, joinClosedCopy(game.state), "join-closed", deps);
@@ -261,6 +264,17 @@ async function sendUnknownJoinReply(
   await sendSystemReply(event, copy.joinUnknown, "unknown-join", deps);
 }
 
+function invitePageUrl(game: Game, deps: ProcessWebhookDependencies): string | null {
+  const base = deps.appUrl === undefined ? process.env.NEXT_PUBLIC_APP_URL : deps.appUrl;
+  if (!base) return null;
+  try {
+    const url = new URL(`/j/${encodeURIComponent(game.code)}`, base);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 function liveBoardUrl(game: Game, deps: ProcessWebhookDependencies): string | null {
   const base = deps.appUrl === undefined ? process.env.NEXT_PUBLIC_APP_URL : deps.appUrl;
   if (!base) return null;
@@ -301,7 +315,23 @@ async function sendZeroSignupMessages(
     { db: deps.db }
   );
 
-  const boardUrl = welcome?.status === "blocked" ? null : liveBoardUrl(game, deps);
+  if (welcome?.status === "blocked") return;
+  // Sent after the welcome messages, never as the first text of the chat:
+  // provider rules only forbid links in the very first message.
+  const inviteUrl = invitePageUrl(game, deps);
+  if (inviteUrl) {
+    await outboundSend(
+      {
+        gameId: game.id,
+        chatId: event.chatId,
+        parts: [{ type: "text", value: copy.inviteLink(inviteUrl) }],
+        idempotencyKey: `game:${game.id}:conductor:zero-signup-invite-link:${player.id}`,
+        agent: "conductor"
+      },
+      { db: deps.db }
+    );
+  }
+  const boardUrl = liveBoardUrl(game, deps);
   if (!boardUrl) return;
   await outboundSend(
     {
@@ -381,16 +411,21 @@ async function handleStop(
   await logInbound(context.game, context.player, event, db);
   if (context.player.state !== "LEFT") {
     await players.update(context.player.id, { state: "LEFT" }, db);
-    // A departed player's text votes leave with them: keeping them would let a
-    // smaller active roster close the poll on ballots cast by players no longer
-    // in the game.
+    // A departed player's logical votes leave with them while the poll is open:
+    // keeping them would let a smaller active roster close the poll on ballots
+    // cast by players no longer in the game. Once the deadline has passed the
+    // tally is frozen — stripping then would rewrite a decided outcome.
+    const now = new Date();
     for (const poll of await polls.listByGame(context.game.id, db)) {
-      if (poll.result_option_id) continue;
-      const stripped = stripSmsVote(poll.options_json, context.player.id);
-      if (stripped.some((option, index) => option.votes !== poll.options_json[index].votes)) {
-        await polls.update(poll.id, { options_json: stripped }, db);
+      if (!pollIsOpen(poll, now)) continue;
+      const withdrawn = applyVoteWithdrawal(poll.options_json, context.player.id);
+      if (withdrawn.some((option, index) => option.votes !== poll.options_json[index].votes)) {
+        await polls.update(poll.id, { options_json: withdrawn }, db);
       }
     }
+    // Post-draw, a receiver who leaves must never strand their giver: the giver
+    // already knows the pairing privately, so a name-free DM leaks nothing.
+    await notifyGiverOfReceiverLeft(context.game, context.player, deps);
     await (deps.outboundSend ?? send)(
       {
         gameId: context.game.id,
@@ -438,6 +473,31 @@ async function sendCasualCommandReply(
       chatId: event.chatId,
       parts: [{ type: "text", value: text }],
       idempotencyKey: `game:${game.id}:conductor:${command}:${player.id}:${inboundMessageKey(event)}`,
+      agent: "conductor"
+    },
+    { db }
+  );
+}
+
+/**
+ * Post-draw leaver handling: if the departing player was someone's assigned
+ * receiver, the giver gets one short kind DM so they are not shopping for a
+ * player who is no longer in the game. The receiver is never named (the giver
+ * already knows, but there is no reason to repeat it) and nothing goes to the
+ * group. Skipped silently pre-draw, when the giver also left, or without a DM.
+ */
+async function notifyGiverOfReceiverLeft(game: Game, leaver: Player, deps: ProcessWebhookDependencies): Promise<void> {
+  const db = deps.db;
+  const assignment = (await assignments.listByGame(game.id, db)).find((row) => row.receiver_id === leaver.id);
+  if (!assignment) return;
+  const giver = await players.getById(assignment.giver_id, db);
+  if (!giver || giver.state === "LEFT" || !giver.dm_chat_id) return;
+  await (deps.outboundSend ?? send)(
+    {
+      gameId: game.id,
+      chatId: giver.dm_chat_id,
+      parts: [{ type: "text", value: copy.receiverLeft }],
+      idempotencyKey: `game:${game.id}:conductor:receiver-left:${giver.id}`,
       agent: "conductor"
     },
     { db }
@@ -617,6 +677,9 @@ async function processPollVote(event: NormalisedPollVoteEvent, deps: ProcessWebh
   if (!poll) return;
   const player = await findPlayerInGame(poll.game_id, event.senderHandle, db);
   if (!player) return;
+  // A finalized poll is history: late taps must not rewrite recorded totals
+  // (the locked budget can no longer change, so editing them only corrupts it).
+  if (poll.result_option_id) return;
 
   // Voting truly closes at closes_at: a vote landing after the deadline never
   // counts. The conductor still hears about it so the overdue poll closes now.
@@ -644,22 +707,17 @@ async function processPollVote(event: NormalisedPollVoteEvent, deps: ProcessWebh
   } catch {
     exactTally = null;
   }
-  // votes is always the effective total (remote iMessage tally + SMS voters), so
-  // an exact Linq tally refreshes remote_votes only and never erases text votes.
-  const tallyByOption = new Map((exactTally ?? []).map((option) => [option.option_id, option.votes]));
-  const options = poll.options_json.map((option) => {
-    const exactVotes = tallyByOption.get(option.option_id);
-    if (exactVotes !== undefined) return withRemoteVotes(option, exactVotes);
-    if (exactTally) return option;
-    if (option.option_id !== event.optionId) return option;
-    const delta = event.op === "add" ? 1 : -1;
-    return withRemoteVotes(option, Math.max(0, remoteVotesOf(option) + delta));
-  });
-  // An iMessage tap supersedes any earlier text vote from the same player, so
-  // nobody is counted twice across the two voting channels. (The reverse order
-  // cannot be deduplicated: the exact Linq tally is anonymous.)
-  const finalOptions = event.op === "add" ? stripSmsVote(options, player.id) : options;
-  await polls.update(poll.id, { options_json: finalOptions }, db);
+  // Latest channel wins per player: the tap moves the player's tracked physical
+  // position and consumes any earlier text vote; then the physical tally is
+  // refreshed from the exact reconciliation or the delta fallback. Effective
+  // votes are recounted per option inside the vote-model helpers.
+  let options = applyLinqVote(poll.options_json, event.optionId, player.id, event.op);
+  if (exactTally) {
+    options = withExactRemoteVotes(options, new Map(exactTally.map((option) => [option.option_id, option.votes])));
+  } else {
+    options = adjustRemoteVotes(options, event.optionId, event.op === "add" ? 1 : -1);
+  }
+  await polls.update(poll.id, { options_json: options }, db);
   await invokeConductor(
     {
       type: "poll.vote",
@@ -671,15 +729,6 @@ async function processPollVote(event: NormalisedPollVoteEvent, deps: ProcessWebh
     },
     deps
   );
-}
-
-/** Removes one player's SMS vote from every option, recounting effective totals. */
-function stripSmsVote(options: PollOption[], playerId: string): PollOption[] {
-  return options.map((option) => {
-    const voters = smsVotersOf(option);
-    if (!voters.includes(playerId)) return option;
-    return withRemoteVotes({ ...option, sms_voter_player_ids: voters.filter((id) => id !== playerId) }, remoteVotesOf(option));
-  });
 }
 
 async function processPayment(event: NormalisedPaymentEvent, deps: ProcessWebhookDependencies): Promise<void> {

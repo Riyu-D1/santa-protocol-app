@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { applySmsVote, parseBudgetVoteText } from "./polls/sms-votes";
-import { copy, statusCopy } from "../agents/conductor/copy";
+import { copy, joinClosedCopy, statusCopy } from "../agents/conductor/copy";
 import { closeDuePolls, handleEvent } from "../agents/conductor";
-import { games, players, polls } from "../db";
+import { assignments, games, players, polls } from "../db";
 import type { GameState, OutboundIntent } from "../types";
 import { processWebhookPayload, type ProcessWebhookDependencies } from "./processor";
 import { MockMemoryDatabaseClient } from "./testing/memory-db";
@@ -710,6 +710,130 @@ describe("[MOCK] sms voting fallback", () => {
     expect(copy.voteAck("$20")).toContain("change it until voting closes");
   });
 
+  it("a text vote supersedes the same player's earlier iMessage tap (latest channel wins)", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { roster, poll } = await seedVoteGame(db);
+    const deps = baseDeps(db);
+    deps.conductor = async () => {};
+
+    // Tap $10 first, then text "20": the player must count once, on opt-20.
+    await processWebhookPayload(
+      votePayload({ eventId: "evt-tap-first", pollMessageId: "poll-1", optionId: "opt-10", handle: roster[0].handle }),
+      deps
+    );
+    expect(optionById((await polls.getById(poll.id, db))!, "opt-10").votes).toBe(1);
+    await processWebhookPayload(groupPayload("20", "evt-text-second", roster[0].handle), deps);
+
+    const updated = (await polls.getById(poll.id, db))!;
+    expect(optionById(updated, "opt-10").votes).toBe(0);
+    expect(optionById(updated, "opt-20").votes).toBe(1);
+    expect(optionById(updated, "opt-20").sms_voter_player_ids).toEqual([roster[0].id]);
+  });
+
+  it("a tap supersedes the same player's earlier text vote and the text position does not resurrect on untap", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { roster, poll } = await seedVoteGame(db);
+    const deps = baseDeps(db);
+    deps.conductor = async () => {};
+
+    await processWebhookPayload(groupPayload("20", "evt-text-first", roster[0].handle), deps);
+    await processWebhookPayload(
+      votePayload({ eventId: "evt-tap-second", pollMessageId: "poll-1", optionId: "opt-10", handle: roster[0].handle }),
+      deps
+    );
+    let updated = (await polls.getById(poll.id, db))!;
+    expect(optionById(updated, "opt-10").votes).toBe(1);
+    expect(optionById(updated, "opt-20").votes).toBe(0);
+
+    // Untapping removes the one vote; the consumed text vote stays consumed.
+    const removal = votePayload({ eventId: "evt-untap", pollMessageId: "poll-1", optionId: "opt-10", handle: roster[0].handle });
+    removal.event_type = "poll.vote.removed";
+    await processWebhookPayload(removal, deps);
+    updated = (await polls.getById(poll.id, db))!;
+    expect(optionById(updated, "opt-10").votes).toBe(0);
+    expect(optionById(updated, "opt-20").votes).toBe(0);
+  });
+
+  it("a leaver's earlier iMessage vote stops counting while the poll is open", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { roster, poll } = await seedVoteGame(db);
+    const deps = baseDeps(db);
+    deps.conductor = async () => {};
+
+    await processWebhookPayload(
+      votePayload({ eventId: "evt-leaver-tap", pollMessageId: "poll-1", optionId: "opt-10", handle: roster[0].handle }),
+      deps
+    );
+    expect(optionById((await polls.getById(poll.id, db))!, "opt-10").votes).toBe(1);
+    await processWebhookPayload(groupPayload("STOP", "evt-leaver-stop", roster[0].handle), deps);
+
+    const updated = (await polls.getById(poll.id, db))!;
+    expect(optionById(updated, "opt-10").votes).toBe(0);
+  });
+
+  it("reconciles an exact tally with mixed channels: anonymous remote plus tracked plus SMS", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { roster, poll } = await seedVoteGame(db);
+    const deps = baseDeps(db);
+    deps.conductor = async () => {};
+    // Physical truth in Linq: 3 taps on opt-10, but only roster[0]'s webhook is
+    // ever delivered — the other two stay anonymous forever.
+    deps.linq = { getPoll: async () => [{ option_id: "opt-10", votes: 3 }] };
+
+    await processWebhookPayload(groupPayload("20", "evt-mixed-text", roster[1].handle), deps);
+    await processWebhookPayload(
+      votePayload({ eventId: "evt-mixed-tap", pollMessageId: "poll-1", optionId: "opt-10", handle: roster[0].handle }),
+      deps
+    );
+
+    const updated = (await polls.getById(poll.id, db))!;
+    // opt-10: anonymous 2 (3 physical - 1 tracked) + 1 tracked linq = 3.
+    expect(optionById(updated, "opt-10").votes).toBe(3);
+    // opt-20: one SMS vote.
+    expect(optionById(updated, "opt-20").votes).toBe(1);
+  });
+
+  it("STOP after the deadline does not rewrite the frozen tally", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { roster, poll } = await seedVoteGame(db, 3, new Date(Date.now() + 60_000).toISOString());
+    const deps = baseDeps(db);
+    deps.conductor = async () => {};
+
+    await processWebhookPayload(groupPayload("20", "evt-timely-text", roster[0].handle), deps);
+    expect(optionById((await polls.getById(poll.id, db))!, "opt-20").votes).toBe(1);
+
+    // Time passes beyond closes_at; the player then leaves.
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(Date.now() + 120_000);
+      await processWebhookPayload(groupPayload("STOP", "evt-late-stop", roster[0].handle), deps);
+      const updated = (await polls.getById(poll.id, db))!;
+      expect(optionById(updated, "opt-20").votes).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("late taps on a finalized poll are ignored entirely", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { roster, poll } = await seedVoteGame(db);
+    const deps = baseDeps(db);
+
+    // All three players vote by text; the poll finalises on the third.
+    for (const [index, player] of roster.entries()) {
+      await processWebhookPayload(groupPayload("20", `evt-final-${index}`, player.handle), deps);
+    }
+    const finalised = (await polls.getById(poll.id, db))!;
+    expect(finalised.result_option_id).toBe("opt-20");
+
+    await processWebhookPayload(
+      votePayload({ eventId: "evt-late-tap", pollMessageId: "poll-1", optionId: "opt-10", handle: roster[0].handle }),
+      deps
+    );
+    const after = (await polls.getById(poll.id, db))!;
+    expect(after.options_json).toEqual(finalised.options_json);
+  });
+
   it("legacy rows without metadata recount correctly through applySmsVote", () => {
     const legacy = [
       { option_id: "opt-10", text: "$10", votes: 2 },
@@ -723,5 +847,73 @@ describe("[MOCK] sms voting fallback", () => {
     expect(twenty.remote_votes).toBe(1);
     expect(twenty.sms_voter_player_ids).toEqual(["player-x"]);
     expect(updated.find((option) => option.option_id === "opt-10")!.votes).toBe(2);
+  });
+});
+
+describe("[MOCK] graceful leaver: post-draw receiver departure", () => {
+  async function seedDrawnGame(db: MockMemoryDatabaseClient) {
+    const game = await games.create({ code: "DRAWN1", name: "MOCK drawn", state: "INTERVIEWING", group_chat_id: "group-1" }, db);
+    const giver = await seedPlayer(db, game.id, "+15550000011", "dm-giver");
+    const receiver = await seedPlayer(db, game.id, "+15550000012", "dm-receiver");
+    await assignments.create({ game_id: game.id, giver_id: giver.id, receiver_id: receiver.id, seed: "seed-1" }, db);
+    return { game, giver, receiver };
+  }
+
+  it("DMs the giver when their assigned receiver leaves after the draw, without naming anyone or texting the group", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { game, giver, receiver } = await seedDrawnGame(db);
+    const deps = baseDeps(db);
+
+    await processWebhookPayload(groupPayload("STOP", "evt-receiver-stop", receiver.handle), deps);
+
+    const outboundSend = deps.outboundSend as ReturnType<typeof mockOutbound>;
+    const receiverDm = outboundSend.mock.calls.find(
+      (call) => (call[0] as OutboundIntent).chatId === "dm-giver" && sentTexts(mockOutbound()).length >= 0
+    );
+    const texts = sentTexts(outboundSend);
+    expect(texts).toContain(copy.receiverLeft);
+    // The DM goes only to the giver's private chat, never the group.
+    const receiverLeftCall = outboundSend.mock.calls.find((call) =>
+      sentTexts(outboundSend).length >= 0 &&
+      (call[0] as OutboundIntent).parts.some((part) => part.type === "text" && part.value === copy.receiverLeft)
+    );
+    expect((receiverLeftCall?.[0] as OutboundIntent).chatId).toBe(giver.dm_chat_id);
+    expect((receiverLeftCall?.[0] as OutboundIntent).chatId).not.toBe(game.group_chat_id);
+    expect(copy.receiverLeft).not.toContain(receiver.display_name);
+    void receiverDm;
+  });
+
+  it("sends nothing when the leaver was never a receiver (pre-draw) and skips a giver who also left", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const preDraw = await games.create({ code: "PREDRW", name: "MOCK pre-draw", state: "OPEN", group_chat_id: "group-1" }, db);
+    const joiner = await seedPlayer(db, preDraw.id, "+15550000021", "dm-joiner");
+    const deps = baseDeps(db);
+
+    await processWebhookPayload(groupPayload("STOP", "evt-predraw-stop", joiner.handle), deps);
+    const texts = sentTexts(deps.outboundSend as ReturnType<typeof mockOutbound>);
+    expect(texts).not.toContain(copy.receiverLeft);
+
+    // Giver also left: no DM to them either.
+    const db2 = new MockMemoryDatabaseClient();
+    const { receiver, giver } = await seedDrawnGame(db2);
+    await players.update(giver.id, { state: "LEFT" }, db2);
+    const deps2 = baseDeps(db2);
+    await processWebhookPayload(groupPayload("STOP", "evt-both-left", receiver.handle), deps2);
+    expect(sentTexts(deps2.outboundSend as ReturnType<typeof mockOutbound>)).not.toContain(copy.receiverLeft);
+  });
+});
+
+describe("[MOCK] graceful join: joining closes when the poll opens", () => {
+  it("JOIN during POLLING creates no player and gets a polite closed reply", async () => {
+    const db = new MockMemoryDatabaseClient();
+    await games.create({ code: "POLLG1", name: "MOCK polling game", state: "POLLING" }, db);
+    const deps = baseDeps(db);
+
+    await processWebhookPayload(dmPayload("JOIN POLLG1", "evt-join-polling", "+15550000099"), deps);
+
+    expect(await db.count("players")).toBe(0);
+    const systemSend = deps.systemTextSend as ReturnType<typeof vi.fn>;
+    const replies = systemSend.mock.calls.map((call) => String((call[0] as { text?: string }).text ?? ""));
+    expect(replies).toContain(joinClosedCopy("POLLING"));
   });
 });
