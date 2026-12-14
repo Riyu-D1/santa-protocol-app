@@ -144,7 +144,7 @@ export function Cast({ beat, snapshot, onHandoff }: CastProps) {
       {STATION_ORDER.map((agent) => (
         <CastBot key={agent} agent={agent} planRef={planRef} />
       ))}
-      {beat && speaker && (
+      {beat && speaker && !revealed && (
         <group ref={bubble} position={[bubbleStart?.x ?? 0, bubbleHeight, bubbleStart?.z ?? 0]}>
           <Html portal={runtime.overlay as RefObject<HTMLElement>} center zIndexRange={[60, 40]} style={{ pointerEvents: "none" }}>
             <div className={styles.anchor} ref={bubbleCard}>
