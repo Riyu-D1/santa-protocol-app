@@ -108,13 +108,13 @@ This section is updated as PRs are opened and verified.
 | Audit | [#43](https://github.com/Riyu-D1/santa-protocol-app/pull/43) | Baseline audit documented; verify/Vercel/Devin Review green at initial publication. | Update this file as implementation PRs land. |
 | Live board + memorability | [#47](https://github.com/Riyu-D1/santa-protocol-app/pull/47) | Open at `2d558da`; verify, Vercel and Devin Review green. Independently inspected desktop/mobile goldens, reveal WebP frames and a 390×844 GUI reveal capture; final cross-workstream integration is recorded below. | Real physical-phone FPS is still unproven because this machine only has software WebGL. Portrait framing keeps the active text readable, but the full five-elf gather can still crop at the edges on very narrow screens. |
 | SMS experience | [#44](https://github.com/Riyu-D1/santa-protocol-app/pull/44) | Open at `951028e`; verify/Vercel/Devin Review green. Independently merged with landing+reliability and ran lint, typecheck, 590/590 unit tests and 10/10 local rehearsal passes. | Poll closure is logically exact (`closes_at` enforced), but in total silence the lock announcement is still best-effort within the 5-minute GitHub scheduler/backstop. Linq participant adds are queued 202 and cross-service rejection can be asynchronous; this limitation is documented in the PR. |
-| Landing/onboarding | [#45](https://github.com/Riyu-D1/santa-protocol-app/pull/45) | Open at `f6b2cd8`; verify, Vercel and Devin Review green after orchestrator copy/prominence/browser-title corrections. | Physical-device carrier behaviour remains unproven; FAQ now avoids claiming full parity on non-iMessage devices. |
+| Landing/onboarding | [#45](https://github.com/Riyu-D1/santa-protocol-app/pull/45) | Open at `70ca53d`; verify, Vercel and Devin Review green. Final mobile Lighthouse is measured: performance 94, accessibility/best-practices/SEO 100. | Physical-device carrier behaviour remains unproven; FAQ now avoids claiming full parity on non-iMessage devices. |
 | Reliability | [#46](https://github.com/Riyu-D1/santa-protocol-app/pull/46) | Open at `76f5436`; verify, e2e, Vercel and Devin Review all green. Independently rehearsed 10/10 and integrated with SMS. | Real Supabase, real carrier delivery and physical devices remain outside local proof. |
 
 
 ## Final cross-workstream integration check
 
-The four implementation branches were merged together in a local disposable integration worktree (never pushed) through `951028e` + `f6b2cd8` + `76f5436` + `2d558da`. That merge is evidence only; every owner-facing PR remains independent and unmerged.
+The four implementation branches were merged together in a local disposable integration worktree (never pushed) through `951028e` + `70ca53d` + `76f5436` + `2d558da`. That merge is evidence only; every owner-facing PR remains independent and unmerged.
 
 | check | result |
 |---|---|
@@ -123,6 +123,7 @@ The four implementation branches were merged together in a local disposable inte
 | `pnpm rehearse:local` | 10/10 beats passed, including duplicate joins, odd-player draw, late join, post-draw leaver and clean reveal |
 | `E2E_PORT=3106 pnpm test:e2e` | 35 passed, 1 pre-existing skipped across desktop + mobile |
 | GUI inspection | desktop/mobile goldens, genuine reveal WebP frames, payment framing and a live 390×844 reveal capture inspected independently |
+| Lighthouse final landing | mobile performance 94, accessibility/best-practices/SEO 100; desktop performance/accessibility/best-practices/SEO 100 |
 
 ## Remaining unproven or unfinished after the upgrade
 
@@ -130,7 +131,7 @@ The four implementation branches were merged together in a local disposable inte
 - **Physical-phone FPS is unproven.** This machine only has software WebGL (roughly 5fps, not representative). The mitigation is real — `PerformanceMonitor` low-detail mode plus timeline/still fallbacks — but a physical iPhone/Android pass is still required.
 - **Poll closure is logically exact, announcement is best-effort in total silence.** Late votes never count after `closes_at`; if nobody texts, the lock announcement waits for activity or the 5-minute GitHub Actions backstop. A truly exact silent announcement needs minute-level scheduling infrastructure.
 - **Linq participant add/remove is asynchronous.** The API returns 202 and is iMessage-group-only; a later cross-service rejection cannot currently be reconciled. SMS fallback keeps the game usable.
-- **Mobile landing performance still needs a real Lighthouse confirmation.** Headless mobile runs hit NO_LCP in this environment; desktop measured 100 performance and the prior mobile run measured 95, but the final mobile number is not proven here.
+- **Physical-device landing performance is still not measured.** The explicit Lighthouse target is now proven locally (mobile performance 94, accessibility/best-practices/SEO 100; desktop performance/accessibility/best-practices/SEO 100), but real phone CPU/network behaviour can still differ.
 - **Very narrow portrait composition is a compromise.** At 390×844 the reveal text and active elves are readable, but the outer edge of the five-elf gather can crop. This is preferable to shrinking the cast below legibility, but deserves a physical-device visual pass.
 - **Rare partial group-creation crash window remains.** If group creation succeeds in Linq but the process crashes before polling starts, a join in that narrow window could theoretically consent without being added to the group. The normal late-join race is handled.
 - **Minor copy mismatch remains.** The expired-poll refusal can use the generic “voting already started” close copy even when the precise issue is expiry.
