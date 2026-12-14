@@ -258,8 +258,15 @@ async function handleGameLocked(gameId: string, deps: ConductorDependencies): Pr
     // race): close the game gracefully instead of leaving it stuck in LOCKED.
     // The notice must go out while the game is still LOCKED: the Guardian fails
     // closed for a CLOSED game with no assignments, because CLOSED is normally
-    // only reachable through the reveal.
-    await sendGroupText(game, copy.tooFewPlayers, "too-few-players", deps);
+    // only reachable through the reveal. A failed notice must not strand the
+    // game in LOCKED either — nothing recovers LOCKED games — so close regardless.
+    try {
+      await sendGroupText(game, copy.tooFewPlayers, "too-few-players", deps);
+    } catch (error) {
+      console.error(
+        `conductor.tooFewPlayers notice failed game=${game.id} reason=${error instanceof Error ? error.name : "unknown"}`
+      );
+    }
     await updateGameState(game, "CLOSED", deps);
     return;
   }

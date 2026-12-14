@@ -374,6 +374,25 @@ describe("[MOCK] sms experience: duplicates, leavers, late joiners, odd games", 
     expect(db.rows("assignments")).toHaveLength(3);
   });
 
+
+  it("still closes the game when the too-few-players notice fails to send", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create(
+      { code: "FEW02", name: "MOCK few fail", state: "LOCKED", group_chat_id: "group-1", budget_minor: 2000 },
+      db
+    );
+    await seedPlayer(db, game.id, "+15550000311", "dm-fewf-1");
+    await seedPlayer(db, game.id, "+15550000312", "dm-fewf-2");
+    const failingSend = vi.fn(async (_intent: OutboundIntent) => {
+      void _intent;
+      throw new Error("mock outbox failure");
+    });
+
+    await handleEvent({ type: "game.locked", game_id: game.id }, { db, outboundSend: failingSend });
+
+    expect((await games.getById(game.id, db))?.state).toBe("CLOSED");
+  });
+
   it("an odd number of players still draws a complete circle", async () => {
     const db = new MockMemoryDatabaseClient();
     const game = await games.create(
