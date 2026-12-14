@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Admin · Santa Protocol",
+  title: "Admin",
   description: "Demo controls for Santa Protocol.",
   robots: { index: false, follow: false }
 };

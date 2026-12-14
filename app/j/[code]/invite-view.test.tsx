@@ -16,7 +16,8 @@ describe("InvitePageView", () => {
         game={{ ...baseGame, state: "OPEN" }}
         joinOpen
         smsHref="sms:+447700900123?&body=JOIN%20AB12"
-        maskedNumber="+44 •••• •• 123"
+        qrDataUrl={null}
+        joinNumber="+44 7700 900 123"
         contactHref="/api/contact.vcf"
         avatarUrl={null}
       />
@@ -27,7 +28,7 @@ describe("InvitePageView", () => {
     expect(html).toContain("Santa tries to open Messages automatically");
     expect(html).not.toContain("Messages opens automatically after this page loads");
     expect(html).toContain('data-testid="save-contact-link"');
-    expect(html).toContain("+44 •••• •• 123");
+    expect(html).toContain("+44 7700 900 123");
   });
 
   it("does not offer JOIN once the game is locked", () => {
@@ -36,7 +37,8 @@ describe("InvitePageView", () => {
         game={{ ...baseGame, state: "LOCKED" }}
         joinOpen={false}
         smsHref={null}
-        maskedNumber={null}
+        qrDataUrl={null}
+        joinNumber={null}
         contactHref="/api/contact.vcf"
         avatarUrl={null}
       />
@@ -54,7 +56,8 @@ describe("InvitePageView", () => {
         game={{ ...baseGame, state: "DRAFT" }}
         joinOpen={false}
         smsHref={null}
-        maskedNumber={null}
+        qrDataUrl={null}
+        joinNumber={null}
         contactHref={null}
         avatarUrl={null}
       />
@@ -62,5 +65,41 @@ describe("InvitePageView", () => {
 
     expect(html).not.toContain('data-testid="save-contact-link"');
     expect(html).toContain("This game is not open yet.");
+  });
+});
+
+describe("InvitePageView QR", () => {
+  it("renders the pre-filled JOIN QR when a QR data URL is provided", () => {
+    const html = renderToStaticMarkup(
+      <InvitePageView
+        game={{ ...baseGame, state: "OPEN" }}
+        joinOpen
+        smsHref="sms:+447700900123?&body=JOIN%20AB12"
+        qrDataUrl="data:image/png;base64,AAAA"
+        joinNumber="+44 7700 900 123"
+        contactHref="/api/contact.vcf"
+        avatarUrl={null}
+      />
+    );
+
+    expect(html).toContain('data-testid="join-qr"');
+    expect(html).toContain("data:image/png;base64,AAAA");
+    expect(html).toContain("JOIN AB12");
+  });
+
+  it("hides the QR block when no QR is available", () => {
+    const html = renderToStaticMarkup(
+      <InvitePageView
+        game={{ ...baseGame, state: "OPEN" }}
+        joinOpen
+        smsHref="sms:+447700900123?&body=JOIN%20AB12"
+        qrDataUrl={null}
+        joinNumber="+44 7700 900 123"
+        contactHref="/api/contact.vcf"
+        avatarUrl={null}
+      />
+    );
+
+    expect(html).not.toContain('data-testid="join-qr"');
   });
 });

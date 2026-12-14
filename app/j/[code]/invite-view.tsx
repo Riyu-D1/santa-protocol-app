@@ -55,14 +55,16 @@ export function InvitePageView({
   game,
   joinOpen,
   smsHref,
-  maskedNumber,
+  qrDataUrl,
+  joinNumber,
   contactHref,
   avatarUrl
 }: {
   game: InviteGame;
   joinOpen: boolean;
   smsHref: string | null;
-  maskedNumber: string | null;
+  qrDataUrl: string | null;
+  joinNumber: string | null;
   contactHref: string | null;
   avatarUrl: string | null;
 }) {
@@ -111,9 +113,9 @@ export function InvitePageView({
 
         {joinOpen ? (
           <p id="join-help" className="mt-4 text-balance text-base leading-6 text-grey">
-            {smsHref && maskedNumber ? (
+            {smsHref && joinNumber ? (
               <>
-                Opens a text to <span className="whitespace-nowrap font-mono text-ink">{maskedNumber}</span> with{" "}
+                Opens a text to <span className="whitespace-nowrap font-mono text-ink">{joinNumber}</span> with{" "}
                 <span className="whitespace-nowrap font-mono text-ink" translate="no">
                   JOIN {game.code}
                 </span>{" "}
@@ -128,6 +130,27 @@ export function InvitePageView({
           <p className="mt-3 text-sm leading-6 text-grey">
             On an iPhone, Santa tries to open Messages automatically. If nothing happens, use the button above.
           </p>
+        ) : null}
+        {joinOpen && smsHref && qrDataUrl ? (
+          <figure className="mt-6 border-t border-line pt-6">
+            <a
+              href={smsHref}
+              data-testid="join-qr"
+              aria-label={`QR code that texts JOIN ${game.code} to the Santa line`}
+              className="landing-link mx-auto flex size-40 items-center justify-center rounded-control border border-line bg-snow p-2"
+            >
+              {/* Data-URL QR. next/image does not optimise these. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={qrDataUrl} alt="" width={320} height={320} className="h-auto w-full" />
+            </a>
+            <figcaption className="mt-3 text-balance text-sm leading-6 text-grey">
+              Joining from another phone? Scan this code — it pre-fills{" "}
+              <span className="whitespace-nowrap font-mono text-ink" translate="no">
+                JOIN {game.code}
+              </span>
+              , so there is nothing to type.
+            </figcaption>
+          </figure>
         ) : null}
         {contactHref ? (
           <a

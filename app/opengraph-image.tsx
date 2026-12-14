@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
-export const alt = "Santa Protocol. Secret Santa run by AI elves over iMessage.";
+export const alt = "Santa Protocol. Secret Santa run by AI elves over text message.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -19,20 +19,28 @@ export default async function OpenGraphImage() {
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          backgroundColor: "#0A0A0A",
-          color: "#FFFFFF",
+          backgroundColor: "#F4F2EF",
+          color: "#111111",
           padding: "72px"
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
           <div style={{ width: 16, height: 16, borderRadius: 999, backgroundColor: "#C8102E" }} />
-          <div style={{ fontFamily: "Doto", fontSize: 28, color: "#A3A3A3" }}>NORTH POLE TERMINAL</div>
+          <div style={{ fontFamily: "Doto", fontSize: 28, color: "#6B6B6B" }}>NORTH POLE TERMINAL</div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", fontFamily: "Doto", fontSize: 108, lineHeight: 0.95 }}>
           <div>SANTA</div>
-          <div>PROTOCOL</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
+            <div>PROTOCOL</div>
+            <div style={{ width: 24, height: 24, borderRadius: 999, backgroundColor: "#C8102E" }} />
+          </div>
         </div>
-        <div style={{ fontFamily: "Doto", fontSize: 32, color: "#A3A3A3" }}>NO APP. TEXT JOIN.</div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div style={{ fontFamily: "Doto", fontSize: 32, color: "#111111" }}>NO APP. TEXT JOIN.</div>
+          <div style={{ fontFamily: "Doto", fontSize: 24, color: "#6B6B6B" }}>
+            SECRET SANTA BY AI ELVES OVER TEXT MESSAGE
+          </div>
+        </div>
       </div>
     ),
     {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSmsHref, maskPhone, readGameCode, readJoinNumber } from "./sms";
+import { buildSmsHref, formatPhone, maskPhone, readGameCode, readJoinNumber } from "./sms";
 
 describe("sms link", () => {
   it("accepts an E.164 join number and rejects anything else", () => {
@@ -29,5 +29,13 @@ describe("sms link", () => {
     expect(maskPhone("+447700900123")).toBe("+44 •••• •• 123");
     expect(maskPhone("+15551230000")).toBe("+1 •••• •• 000");
     expect(maskPhone("+447700900123")).not.toContain("7700900");
+  });
+});
+
+describe("formatPhone", () => {
+  it("groups the published Santa line readably without hiding digits", () => {
+    expect(formatPhone("+447700900000")).toBe("+44 7700 900 000");
+    expect(formatPhone("+15551230000")).toBe("+1 555 123 0000");
+    expect(formatPhone("+447700900000")).toContain("7700");
   });
 });

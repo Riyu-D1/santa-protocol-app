@@ -57,7 +57,9 @@ test("invite page renders a labelled MOCK game with one-tap join and contact car
   const contact = page.getByTestId("save-contact-link");
   await expect(contact).toBeVisible();
   await expect(contact).toHaveAttribute("href", "/api/contact.vcf");
-  await expect(page.locator("body")).not.toContainText(e2eJoinNumber);
+  // The Santa line is a published service number and is shown in full;
+  // masking is for player phone numbers only.
+  await expect(page.locator("body")).toContainText("+44 7700 900 000");
 
   await noteLayout(page, testInfo, "invite-mock");
   await saveShot(page, testInfo, "invite-mock");
