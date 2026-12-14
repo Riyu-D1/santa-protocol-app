@@ -113,8 +113,3 @@ No schema or env changes. Two public routes are added for the invite slice: `/j/
 - The SMS href keeps the existing `sms:<E.164>?&body=<urlencoded>` compromise: Android reads `?body=` and iOS reads `&body=`. It still needs verification on physical demo phones.
 - `/j/[code]` offers the JOIN action only while the game is `OPEN` or `POLLING`; `LOCKED` and later states show that joining is closed. This is presentation-layer protection only: W1's `handleJoin` still accepts a manually typed coded JOIN after lock and should enforce the same state gate server-side.
 - The contact-card link is rendered only when a valid Santa line is configured, matching the `/api/contact.vcf` fallback order (`LINQ_FROM_NUMBER`, then `NEXT_PUBLIC_JOIN_NUMBER`). The automatic Messages open is best-effort and the visible button remains the reliable path on physical phones.
-
-## Upgrade: landing/onboarding workstream
-
-- Browser title duplication (`Live · Santa Protocol · Santa Protocol`) comes from `app/live/layout.tsx` setting `title: "Live · Santa Protocol"` while the root template appends `· Santa Protocol`. Owned by the live-board workstream: change it to `title: "Live"` (or use `title.absolute`).
-- The `/live` telemetry badge shows empty `— ms` / `— tok/s` states and the referral counters show decorative dotted zeros when there is no data. Both live in `app/live`/`components/nebius`, outside landing/onboarding ownership; the owning workstream should render an explicit "no data yet" or hide the badge when empty.
