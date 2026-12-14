@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import {
   formatBadgeReading,
-  mockFeedFromReplies,
   readingFromTelemetry,
   type BadgeReading,
   type BadgeReply
@@ -39,7 +38,11 @@ export function LiveNebiusBadge({ replies }: { replies: BadgeReply[] }) {
     };
   }, [newest]);
 
-  const reading = live ?? mockFeedFromReplies(replies)[0] ?? mockFeedFromReplies([{ id: "waiting", at: "" }])[0]!;
+  const reading = live;
+
+  // Hidden until there is a real, non-MOCK telemetry reading: a permanently fake
+  // "MOCK | — ms" badge reads as invented data, and an empty board should stay quiet.
+  if (!reading) return null;
 
   return (
     <div className={styles.badge} data-nebius-badge="true" data-nebius-source={reading.mock ? "mock" : "telemetry"}>

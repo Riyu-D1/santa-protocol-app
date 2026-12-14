@@ -34,7 +34,7 @@ export default async function LiveIndexPage() {
               ))}
             </div>
           ) : (
-            <p className={styles.muted}>0 open games in the database.</p>
+            <p className={styles.muted}>No open games found.</p>
           )}
         </section>
         <section className={styles.card} aria-label="Referrals">
@@ -49,7 +49,7 @@ export default async function LiveIndexPage() {
               <p>Distinct source games</p>
             </>
           )}
-          {referrals.source === "unavailable" ? <p className={styles.muted}>Database unavailable. Count is 0.</p> : null}
+          {referrals.source === "unavailable" ? <p className={styles.muted}>Database unavailable — referral counts can’t be read.</p> : null}
         </section>
         <section className={styles.card}>
           <h2>Labelled preview</h2>

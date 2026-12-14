@@ -30,7 +30,10 @@ test("elf workshop plays the mock game", async ({ page }, testInfo) => {
   const problems = watchProblems(page);
   await page.goto("/live/MOCK");
   await expect(page.getByTestId("demo-data")).toHaveText("DEMO DATA");
-  await expect(page.locator("[data-nebius-badge='true']")).toBeVisible();
+  // No real telemetry in the mock game: the Nebius badge stays hidden rather than
+  // showing fabricated latency/token numbers.
+  await expect(page.locator("[data-nebius-badge='true']")).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText("tok/s");
   const stage = page.getByTestId("workshop-stage");
   await expect(stage).toBeVisible();
   if (testInfo.project.name === "mobile") {
@@ -81,7 +84,7 @@ test("elf workshop lobby shows the start moment", async ({ page }, testInfo) => 
   const problems = watchProblems(page);
   await page.goto("/live/MOCK?preview=lobby");
   await expect(page.getByTestId("demo-data")).toHaveText("DEMO DATA");
-  await expect(page.locator("[data-nebius-badge='true']")).toBeVisible();
+  await expect(page.locator("[data-nebius-badge='true']")).toHaveCount(0);
   const stage = page.getByTestId("workshop-stage");
   await expect(stage).toHaveAttribute("data-total", "3");
   await expect(stage).toHaveAttribute("data-played", "3", { timeout: 30_000 });
