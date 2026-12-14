@@ -903,8 +903,8 @@ describe("[MOCK] graceful leaver: post-draw receiver departure", () => {
   });
 });
 
-describe("[MOCK] graceful join: joining closes when the poll opens", () => {
-  it("JOIN during POLLING creates no player and gets a polite closed reply", async () => {
+describe("[MOCK] graceful join: POLLING joins need a group and an open deadline", () => {
+  it("JOIN during POLLING without a group creates no player and gets a polite closed reply", async () => {
     const db = new MockMemoryDatabaseClient();
     await games.create({ code: "POLLG1", name: "MOCK polling game", state: "POLLING" }, db);
     const deps = baseDeps(db);
@@ -1180,6 +1180,9 @@ describe("[MOCK] late joiners via group participant management", () => {
     expect(addParticipant).toHaveBeenCalledTimes(1);
     expect(addParticipant).toHaveBeenCalledWith("group-1", leaver.handle);
     expect((await players.getById(leaver.id, db))!.state).toBe("CONSENTED");
+    // Rejoiners get the late-joiner guidance, not a bare already-joined note.
+    const texts = sentTexts(deps.outboundSend as ReturnType<typeof mockOutbound>);
+    expect(texts).toContain(copy.lateJoinNextSteps);
   });
 
   it("an already-active duplicate JOIN never re-adds the participant", async () => {

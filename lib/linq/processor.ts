@@ -232,11 +232,14 @@ async function handleJoin(
     if (isOrganiser) await games.update(game.id, { organiser_player_id: player.id }, db);
     await invokeConductor({ type: "player.joined", game_id: game.id, player_id: player.id }, deps);
   } else {
+    // A rejoining player needs the same guidance as any late joiner: the poll
+    // is already open and they may not see it, so they can vote by text.
+    const returningCopy = rejoining && game.state === "POLLING" ? copy.lateJoinNextSteps : copy.alreadyJoined(game.code);
     await (deps.outboundSend ?? send)(
       {
         gameId: game.id,
         chatId: event.chatId,
-        parts: [{ type: "text", value: copy.alreadyJoined(game.code) }],
+        parts: [{ type: "text", value: returningCopy }],
         idempotencyKey: `game:${game.id}:conductor:already-joined:${player.id}:${inboundMessageKey(event)}`,
         agent: "conductor"
       },
