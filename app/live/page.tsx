@@ -25,7 +25,9 @@ export default async function LiveIndexPage() {
         <section className={styles.card}>
           <h2>Open a game</h2>
           <CodeForm />
-          {open.length > 0 ? (
+          {index.database === "unavailable" ? (
+            <p className={styles.muted}>Database unavailable — open games can’t be read.</p>
+          ) : open.length > 0 ? (
             <div className={styles.links}>
               {open.map((game) => (
                 <Link key={game.code} href={`/live/${encodeURIComponent(game.code)}`}>
