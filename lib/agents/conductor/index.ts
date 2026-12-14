@@ -211,6 +211,11 @@ async function closePollIfEveryoneVoted(gameId: string, pollId: string, deps: Co
   if (!game || game.state !== "POLLING") return;
   const poll = await polls.getById(pollId, deps.db);
   if (!poll || poll.game_id !== gameId || poll.purpose !== "budget" || poll.result_option_id) return;
+  const now = deps.now?.() ?? new Date();
+  if (new Date(poll.closes_at).getTime() <= now.getTime()) {
+    await closePoll(game, poll, deps);
+    return;
+  }
   const joined = await activePlayers(gameId, deps.db);
   if (!everyoneVoted(poll, joined.length)) return;
   await closePoll(game, poll, deps);
@@ -248,7 +253,13 @@ async function handleGameLocked(gameId: string, deps: ConductorDependencies): Pr
   }
 
   const joined = await activePlayers(gameId, db);
-  if (joined.length < 3) return;
+  if (joined.length < 3) {
+    // Too few players left to draw a fair circle (someone left, or a late-join
+    // race): close the game gracefully instead of leaving it stuck in LOCKED.
+    const closed = await updateGameState(game, "CLOSED", deps);
+    if (closed) await sendGroupText(closed, copy.tooFewPlayers, "too-few-players", deps);
+    return;
+  }
   const draw = deps.draw ?? matchmakerDraw;
   let result;
   try {

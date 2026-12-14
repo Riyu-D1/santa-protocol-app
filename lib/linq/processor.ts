@@ -3,7 +3,9 @@ import { createInterviewer, handleDm as interviewerHandleDm } from "../agents/in
 import { onPaymentSucceeded as treasurerOnPaymentSucceeded } from "../agents/treasurer";
 import { games, messages, payments, players, polls, type DatabaseClient } from "../db";
 import type { Game, InternalEvent, Player } from "../types";
-import { copy, dmStageCopy, joinClosedCopy } from "../agents/conductor/copy";
+import { copy, dmStageCopy, joinClosedCopy, statusCopy } from "../agents/conductor/copy";
+import { closeDuePolls } from "../agents/conductor";
+import { parseCasualCommand } from "./commands";
 import type { AiReplyResult, ConductorAiTelemetry } from "../agents/conductor/ai-reply";
 import { send, sendSystemText } from "./outbound";
 import { createLinqClient, type LinqClient } from "./client";
@@ -406,8 +408,34 @@ async function runInterviewerDm(
   return interviewer.handleDm(gameId, playerId, text, media);
 }
 
+async function sendCasualCommandReply(
+  event: NormalisedMessageEvent,
+  context: { game: Game; player: Player },
+  command: "help" | "status",
+  deps: ProcessWebhookDependencies
+): Promise<void> {
+  const db = deps.db;
+  const { game, player } = context;
+  if (!event.isGroup && player.dm_chat_id !== event.chatId) {
+    await players.update(player.id, { dm_chat_id: event.chatId }, db);
+  }
+  await logInbound(game, player, event, db);
+  const text = command === "help" ? copy.help : statusCopy(game.state);
+  await (deps.outboundSend ?? send)(
+    {
+      gameId: game.id,
+      chatId: event.chatId,
+      parts: [{ type: "text", value: text }],
+      idempotencyKey: `game:${game.id}:conductor:${command}:${player.id}:${inboundMessageKey(event)}`,
+      agent: "conductor"
+    },
+    { db }
+  );
+}
+
 async function processInboundMessage(event: NormalisedMessageEvent, deps: ProcessWebhookDependencies): Promise<void> {
   const db = deps.db;
+  const casualCommand = parseCasualCommand(event.text);
   const join = parseJoinText(event.text);
   const codedJoin = join && join.code !== null ? join : null;
   const joinGame = codedJoin ? await games.getByCode(codedJoin.code, db) : null;
@@ -438,8 +466,12 @@ async function processInboundMessage(event: NormalisedMessageEvent, deps: Proces
     const game = groupGame;
     const player = groupPlayer;
     if (!game || !player) return;
-    if (isStopOrLeaveText(event.text)) {
+    if (casualCommand === "stop" || isStopOrLeaveText(event.text)) {
       await handleStop(event, { game, player }, deps);
+      return;
+    }
+    if (casualCommand === "help" || casualCommand === "status") {
+      await sendCasualCommandReply(event, { game, player }, casualCommand, deps);
       return;
     }
     await logInbound(game, player, event, db);
@@ -457,11 +489,20 @@ async function processInboundMessage(event: NormalisedMessageEvent, deps: Proces
   }
 
   if (!existingContext) {
-    if (!isStopOrLeaveText(event.text)) await handleZeroSignupJoin(event, deps);
+    if (casualCommand === "help" || casualCommand === "status") {
+      // A stranger asking for help should get an answer, not a brand-new game.
+      await sendSystemReply(event, copy.helpUnknown, "help-unknown", deps);
+      return;
+    }
+    if (casualCommand !== "stop" && !isStopOrLeaveText(event.text)) await handleZeroSignupJoin(event, deps);
     return;
   }
-  if (isStopOrLeaveText(event.text)) {
+  if (casualCommand === "stop" || isStopOrLeaveText(event.text)) {
     await handleStop(event, existingContext, deps);
+    return;
+  }
+  if (casualCommand === "help" || casualCommand === "status") {
+    await sendCasualCommandReply(event, existingContext, casualCommand, deps);
     return;
   }
 
@@ -511,6 +552,24 @@ async function processPollVote(event: NormalisedPollVoteEvent, deps: ProcessWebh
   if (!poll) return;
   const player = await findPlayerInGame(poll.game_id, event.senderHandle, db);
   if (!player) return;
+
+  // Voting truly closes at closes_at: a vote landing after the deadline never
+  // counts. The conductor still hears about it so the overdue poll closes now.
+  const pollExpired = !poll.result_option_id && new Date(poll.closes_at).getTime() <= Date.now();
+  if (pollExpired) {
+    await invokeConductor(
+      {
+        type: "poll.vote",
+        game_id: poll.game_id,
+        poll_id: poll.id,
+        option_id: event.optionId,
+        player_id: player.id,
+        op: event.op
+      },
+      deps
+    );
+    return;
+  }
 
   let exactTally: Array<{ option_id: string; votes: number }> | null = null;
   try {
@@ -578,5 +637,12 @@ export async function processWebhookPayload(
   if (normalised.kind === "message") await processInboundMessage(normalised, childDeps);
   if (normalised.kind === "poll.vote") await processPollVote(normalised, childDeps);
   if (normalised.kind === "payment") await processPayment(normalised, childDeps);
+  // Any inbound activity is a chance to close an overdue poll on time instead of
+  // waiting for the next cron tick; failure here must never lose the text itself.
+  try {
+    await closeDuePolls({ db: deps.db, outboundSend: deps.outboundSend });
+  } catch (error) {
+    console.error(`linq.closeDuePolls failed reason=${error instanceof Error ? error.name : "unknown"}`);
+  }
   return { ai };
 }
