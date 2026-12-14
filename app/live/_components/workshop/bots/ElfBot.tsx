@@ -296,7 +296,7 @@ export function ElfBot({
 
     const gift = giftRef.current;
     if (gift) {
-      const show = (carryingRef?.current ?? carryGift) || activeState === "handoff";
+      const show = (carryingRef?.current ?? carryGift) || activeState === "handoff" || activeState === "celebrate";
       gift.visible = show;
     }
     if (tagRef.current) tagRef.current.visible = activeState !== "celebrate";

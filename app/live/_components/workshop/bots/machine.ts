@@ -169,12 +169,11 @@ export function workYaw(agent: WorkshopAgentId, kind: BeatKind, at: Point): numb
 /** Gathering ring in front of the tree; bots keep their left-to-right station order. */
 export function gatherSpot(agent: WorkshopAgentId): Point {
   const i = STATION_ORDER.indexOf(agent);
-  const n = STATION_ORDER.length;
-  const angle = -1.08 + (2.16 * i) / (n - 1);
-  // A shallow V rather than a tight arc: the outer elves frame the tree while the centre elf
-  // steps forward, so the lit tree stays visible behind the celebration on portrait screens.
-  const r = TREE_RADIUS + 1.0 + (1 - Math.abs(angle) / 1.08) * 0.55;
-  return clampToBounds({ x: tree.x + Math.sin(angle) * r, z: tree.z + Math.cos(angle) * r });
+  // A shallow V rather than a tight arc: even horizontal spacing keeps the big visors readable,
+  // while the centre elf steps forward so the lit tree stays visible behind the celebration.
+  const xs = [-2.05, -1.02, 0, 1.02, 2.05];
+  const zs = [0.95, 1.85, 2.45, 1.85, 0.95];
+  return clampToBounds({ x: tree.x + xs[i], z: tree.z + zs[i] });
 }
 
 export const GATHER_CENTER: Point = { x: tree.x, z: tree.z + TREE_RADIUS + 0.95 };
