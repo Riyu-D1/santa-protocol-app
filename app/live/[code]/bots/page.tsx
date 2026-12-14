@@ -13,7 +13,8 @@ export default async function BotsDevPage({ params }: { params: Promise<{ code: 
   const { code } = await params;
   // Private folders (`_dev`) are not routable, so the dev preview hangs off the
   // dynamic [code] segment instead: only the exact code "_dev" resolves.
-  if (decodeURIComponent(code) !== "_dev") notFound();
+  const enabled = process.env.NODE_ENV !== "production" || process.env.LIVE_DEV_PREVIEWS === "true";
+  if (!enabled || decodeURIComponent(code) !== "_dev") notFound();
 
   return (
     <main className={liveStyles.wrap}>

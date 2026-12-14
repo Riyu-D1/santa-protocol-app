@@ -13,12 +13,6 @@ export interface CameraRigProps {
   traumaRef: { current: number };
 }
 
-/** How far the look target leans toward runtime.focus. */
-const LOOK_LEAN = 0.2;
-/** How far the camera slides sideways with the focus. */
-const SLIDE = 0.1;
-/** Small push-in while following. */
-const DOLLY = 0.6;
 const LAMBDA = 1.5;
 const TRAUMA_DECAY = 1.6;
 const SHAKE_OFFSET = 0.09;
@@ -44,21 +38,23 @@ export function CameraRig({ followRef, traumaRef }: CameraRigProps) {
     const want = scratch.current;
     const focus = runtime.focus;
 
-    // Portrait/narrow framing: dolly out so the stations stay in frame, and lean harder
-    // toward the focus so the acting bot stays visible even when edges crop.
+    // Composed shots. Active beats use a close theatre shot so a 1.72m elf fills roughly
+    // 35–40% of the frame height; reveal/gather shots stay wide enough for the whole cast,
+    // with extra distance in portrait where horizontal field of view is scarce.
     const aspect = state.viewport.aspect;
     const narrowZoom = aspect >= 1.3 ? 1 : Math.min(1.15, (1.3 / aspect) * 0.58);
-    const slide = aspect >= 1.3 ? SLIDE : 0.8;
-    const lean = aspect >= 1.3 ? LOOK_LEAN : 0.9;
 
-    if (follow) {
-      want.target.copy(homeTarget).lerp(focus, lean);
-      want.target.y = MathUtils.lerp(homeTarget.y, focus.y, 0.2);
-      want.pos.set(
-        home.x + (focus.x - homeTarget.x) * slide,
-        (home.y - DOLLY * 0.3) * (1 + (narrowZoom - 1) * 0.2),
-        (home.z - DOLLY) * narrowZoom
-      );
+    if (follow && runtime.focusMode === "actor") {
+      const narrow = aspect < 1.3;
+      const distance = narrow ? 8.1 : 5.35;
+      want.target.set(focus.x, narrow ? 0.88 : 1.02, focus.z + 0.04);
+      want.pos.set(focus.x + (narrow ? 0.04 : 0.48), narrow ? 2.85 : 2.38, focus.z + distance);
+    } else if (follow && runtime.focusMode === "gather") {
+      // The finale is a composed wide shot, not a chase shot: centre the tree and gathering ring
+      // with enough surrounding workshop that the elves read as a cast rather than a cropped crowd.
+      const narrow = aspect < 1.3;
+      want.target.set(focus.x, narrow ? 1.02 : 1.1, focus.z - 0.1);
+      want.pos.set(focus.x + 0.15, narrow ? 3.05 : 2.7, narrow ? 11.2 : 7.4);
     } else {
       want.target.copy(homeTarget);
       want.target.y += (narrowZoom - 1) * 1.6;
@@ -81,7 +77,7 @@ export function CameraRig({ followRef, traumaRef }: CameraRigProps) {
     // Gentle drift: the frame breathes even between beats. Reduced motion freezes it. Amplitude
     // scales with aspect: ±0.6 world units is gentle on wide screens but huge in a narrow
     // portrait crop, where it would push the active group out of frame.
-    const driftAmp = aspect >= 1.3 ? 1 : 0.3;
+    const driftAmp = aspect >= 1.3 ? 0.22 : 0.08;
     const driftX = runtime.reducedMotion ? 0 : (Math.sin(t * 0.1) * 0.42 + Math.sin(t * 0.043 + 1.7) * 0.18) * driftAmp;
     const driftY = runtime.reducedMotion ? 0 : Math.sin(t * 0.083 + 0.6) * 0.16 * driftAmp;
 

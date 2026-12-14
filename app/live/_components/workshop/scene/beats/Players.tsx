@@ -225,9 +225,9 @@ function FlyingGlobe({ from }: { from: Vec3 }) {
   );
 }
 
-const SCREEN_W = 1.22;
-const SCREEN_H = 2.36;
-const BODY_H = 2.7;
+const SCREEN_W = 0.84;
+const SCREEN_H = 1.62;
+const BODY_H = 1.86;
 const BODY_D = 0.18;
 const SCREEN_OFF = new Color(PALETTE.ink);
 const SCREEN_ON = new Color(PALETTE.snow);
@@ -261,9 +261,9 @@ function Phone({ on, chat, freshIds }: PhoneProps) {
   return (
     <group>
       {/* Low stand so the phone reads as propped up on the floor. */}
-      <mesh geometry={GEO.box} material={MAT.line} position={[PHONE_POSITION[0], 0.25, PHONE_POSITION[2] - 0.05]} scale={[1.1, 0.5, 0.6]} />
+      <mesh geometry={GEO.box} material={MAT.line} position={[PHONE_POSITION[0], 0.25, PHONE_POSITION[2] - 0.05]} scale={[0.78, 0.36, 0.44]} />
       <RoundedBox
-        args={[1.5, BODY_H, BODY_D]}
+        args={[1.04, BODY_H, BODY_D]}
         radius={0.08}
         smoothness={4}
         position={[PHONE_POSITION[0], bodyY, PHONE_POSITION[2]]}

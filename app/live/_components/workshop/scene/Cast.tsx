@@ -11,7 +11,7 @@ import { ElfBot } from "../bots/ElfBot";
 import { createSample, GATHER_CENTER, homeOf, planBeat, sampleTrack, wrapAngle, type BotSample, type Plan, type Point } from "../bots/machine";
 import styles from "../bots/bots.module.css";
 import { CAMERA_TARGET, STATION_ORDER, type BotState } from "./layout";
-import { useSceneRuntime, type SceneRuntime } from "./runtime";
+import { setFocusMode, useSceneRuntime, type SceneRuntime } from "./runtime";
 
 export interface CastProps {
   beat: SceneBeat | null;
@@ -95,10 +95,13 @@ export function Cast({ beat, snapshot, onHandoff }: CastProps) {
     if (plan.actor) {
       const p = runtime.bots[plan.actor];
       runtime.focus.set(p.x, 1, p.z);
+      setFocusMode(runtime, "actor");
     } else if (plan.beatId !== null || revealed) {
       runtime.focus.set(GATHER_CENTER.x, 1, GATHER_CENTER.z);
+      setFocusMode(runtime, "gather");
     } else {
       runtime.focus.set(...CAMERA_TARGET);
+      setFocusMode(runtime, "home");
     }
 
     // Speech bubble follows the acting bot. The readable card is clamped into the viewport

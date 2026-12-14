@@ -94,7 +94,18 @@ export function Reveal({ beat, snapshot }: RevealProps) {
 
   return (
     <group>
-      <Tag priority position={[TREE_POSITION[0], 3.2, TREE_POSITION[2] + 0.8]}>
+      {/* Warm practicals switch on with the completion moment: the tree becomes the stage light. */}
+      <pointLight position={[TREE_POSITION[0], 2.2, TREE_POSITION[2] + 0.35]} intensity={2.8} distance={7} color="#ffdca8" />
+      <spotLight
+        position={[TREE_POSITION[0], 4.8, TREE_POSITION[2] + 2.2]}
+        target-position={[TREE_POSITION[0], 0.7, TREE_POSITION[2]]}
+        intensity={2.2}
+        angle={0.55}
+        penumbra={0.85}
+        distance={9}
+        color="#fff0c9"
+      />
+      <Tag priority position={[TREE_POSITION[0], 3.0, TREE_POSITION[2] + 1.0]}>
         <div className={styles.giftTag}>
           <span className={styles.tagTitle}>Gift exchange complete</span>
           <span className={styles.tagSub}>Matches were sent privately.</span>

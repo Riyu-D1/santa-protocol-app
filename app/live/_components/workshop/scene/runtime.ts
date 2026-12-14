@@ -18,6 +18,8 @@ export interface SceneRuntime {
   pointer: { world: Vector3; active: boolean };
   /** World point the camera should look at. CameraRig eases toward it. */
   focus: Vector3;
+  /** Composition for the current focus: a close actor shot, the wide gathering, or the home stage. */
+  focusMode: "actor" | "gather" | "home";
   /** DOM element laid over the canvas. drei Html must use portal={runtime.overlay}. */
   overlay: RefObject<HTMLDivElement | null>;
   reducedMotion: boolean;
@@ -37,6 +39,7 @@ export function createRuntime(reducedMotion = false): SceneRuntime {
     gust: { value: 0, dir: new Vector3(1, 0, 0.2).normalize() },
     pointer: { world: new Vector3(0, 0, 0), active: false },
     focus: new Vector3(0, 1, -0.6),
+    focusMode: "home",
     overlay,
     reducedMotion
   };
@@ -48,6 +51,11 @@ export function useSceneRuntime(): SceneRuntime {
   const runtime = useContext(SceneRuntimeContext);
   if (!runtime) throw new Error("useSceneRuntime must be used inside WorkshopScene");
   return runtime;
+}
+
+/** Runtime is deliberately mutable per-frame scene state; this tiny writer keeps mutations explicit. */
+export function setFocusMode(runtime: SceneRuntime, mode: SceneRuntime["focusMode"]): void {
+  runtime.focusMode = mode;
 }
 
 /** Sends a gust through the snow for a new beat. Snow decays it. */

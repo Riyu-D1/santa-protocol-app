@@ -170,7 +170,7 @@ export function workYaw(agent: WorkshopAgentId, kind: BeatKind, at: Point): numb
 export function gatherSpot(agent: WorkshopAgentId): Point {
   const i = STATION_ORDER.indexOf(agent);
   const n = STATION_ORDER.length;
-  const angle = -1.05 + (2.1 * i) / (n - 1);
+  const angle = -0.82 + (1.64 * i) / (n - 1);
   const r = TREE_RADIUS + 0.95;
   return clampToBounds({ x: tree.x + Math.sin(angle) * r, z: tree.z + Math.cos(angle) * r });
 }

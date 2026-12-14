@@ -18,10 +18,10 @@ interface Gift {
 const WRAPS: [string, string][] = [
   [PALETTE.red, PALETTE.snow],
   [PALETTE.snow, PALETTE.red],
-  [PALETTE.ink, PALETTE.snow],
+  ["#c4a35a", PALETTE.snow],
   [PALETTE.redDeep, PALETTE.snow],
-  [PALETTE.snow, PALETTE.ink],
-  [PALETTE.ink, PALETTE.red]
+  [PALETTE.snow, "#c4a35a"],
+  ["#2f6b4f", PALETTE.snow]
 ];
 
 function shelfGifts(rng: () => number): Gift[] {

@@ -156,6 +156,9 @@ export function ElfWorkshop({
   const snapshot = useStable<SceneSnapshot>(sceneSnapshot(sceneView, played));
   const onReady = useCallback(() => setSceneReady(true), []);
   const onHandoff = useCallback((active: boolean) => setSceneHandoff(active), []);
+  const replayReveal = useCallback(() => {
+    setPlayedIds((ids) => ids.filter((id) => id !== "reveal"));
+  }, []);
   const onFail = useCallback(() => {
     sceneFailed.current = true;
     setSceneHandoff(false);
@@ -163,7 +166,10 @@ export function ElfWorkshop({
   }, []);
 
   const mode = presentation ?? "loading";
-  const handoff = presentation === "scene" ? sceneHandoff : presentation === "timeline" && flatHandoff;
+  // A scene handoff is a whole choreographed beat: pickup, walk, exchange and set-down.
+  // Keep the public stage marker on for the beat so slow software-GL frames cannot skip
+  // the sub-second instant when both bots are in the exact "handoff" pose.
+  const handoff = presentation === "scene" ? sceneHandoff || Boolean(current?.handoffFrom) : presentation === "timeline" && flatHandoff;
   const demo = view.mock || view.game.isDemo;
   const joined = view.players.filter((player) => player.state !== "LEFT");
   const speaker = current ? workshopAgent(current.agent) : null;
@@ -222,7 +228,10 @@ export function ElfWorkshop({
         phase={snapshot.phase}
         leaksBlocked={view.leaksBlocked}
         played={played}
+        totalBeats={beats.length}
         replies={view.feed.map((item) => ({ id: item.id, at: item.at }))}
+        canReplayReveal={snapshot.revealed}
+        onReplayReveal={replayReveal}
       />
 
       <p className={styles.srOnly} aria-live="polite" data-testid="workshop-caption">
