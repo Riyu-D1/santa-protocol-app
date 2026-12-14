@@ -3,7 +3,7 @@ import { fontVariables } from "../live/_lib/fonts";
 import styles from "../live/live.module.css";
 
 export const metadata = {
-  title: "Dashboard · Santa Protocol",
+  title: "Dashboard",
   description: "Read-only game counts from the database. Mock previews are labelled MOCK."
 };
 
