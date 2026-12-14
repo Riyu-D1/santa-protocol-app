@@ -41,7 +41,9 @@ export function Tag({ position, children, transform = false, distanceFactor, cen
   // card inward by exactly the overflow, never farther.
   useFrame((state) => {
     const el = card.current;
-    if (!el) return;
+    // Transform-mode tags are world-aligned surfaces (the phone screen): sliding their DOM
+    // content sideways would detach it from the mesh, so only floating cards clamp.
+    if (!el || transform) return;
     const rect = el.getBoundingClientRect();
     if (rect.width === 0 || rect.width >= state.size.width) return;
     const pad = 12;
@@ -65,7 +67,7 @@ export function Tag({ position, children, transform = false, distanceFactor, cen
       zIndexRange={[20, 0]}
       style={{ pointerEvents: "none" }}
     >
-      <div ref={card}>{children}</div>
+      <div ref={card} style={{ width: "max-content" }}>{children}</div>
     </Html>
   );
 }
