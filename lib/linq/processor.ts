@@ -34,7 +34,7 @@ export interface ProcessWebhookDependencies {
   demoMode?: boolean;
   appUrl?: string | null;
   onAiTelemetry?: (telemetry: ConductorAiTelemetry) => void;
-  linq?: Partial<Pick<LinqClient, "getPoll" | "sendMessage">>;
+  linq?: Partial<Pick<LinqClient, "getPoll" | "sendMessage" | "addParticipant" | "removeParticipant">>;
   reply?: (input: {
     system: string;
     messages: Array<{ role: "user" | "assistant" | "system"; content: string }>;
@@ -133,17 +133,35 @@ async function handleJoin(
 
   let player = await players.getByGameAndHandle(game.id, event.senderHandle, db);
   const created = !player;
-  // Joining closes when the budget poll opens: a player joining after the group
-  // exists is not a participant in the existing Linq group and may never see
-  // the poll, so counting them as active would stall or distort the draw.
-  const joinOpen = game.state === "OPEN";
-  // The closed rule covers rejoins too: a LEFT player reactivating after the
-  // poll opened would be active without group membership or poll visibility.
+  // Joining stays open while the poll is open — but only when the player can
+  // actually be added to the existing Linq group, so nobody becomes active
+  // without group membership. From LOCKED onward joining is closed for good.
   const rejoining = !created && player?.state === "LEFT";
-  if ((created || rejoining) && !joinOpen) {
+  const needsActivation = created || rejoining;
+  // POLLING alone is not sufficient: the budget poll must still be logically
+  // open. Once the deadline has passed the newcomer could never vote, yet
+  // would raise the everyone-voted bar and deadlock the draw.
+  let pollingJoinable = false;
+  if (game.state === "POLLING" && game.group_chat_id) {
+    const budgetPoll = (await polls.listByGame(game.id, db)).find((row) => row.purpose === "budget");
+    pollingJoinable = Boolean(budgetPoll && pollIsOpen(budgetPoll, new Date()));
+  }
+  const joinOpen = game.state === "OPEN" || pollingJoinable;
+  if (needsActivation && !joinOpen) {
     await logInbound(game, player ?? null, event, db);
     await sendSystemReply(event, joinClosedCopy(game.state), "join-closed", deps);
     return;
+  }
+  // POLLING joins are only real once the provider accepts the participant add;
+  // try before creating or reactivating anyone so a failure leaves no active
+  // player who cannot participate. Already-active duplicate JOINs never re-add.
+  if (needsActivation && pollingJoinable && game.group_chat_id) {
+    const added = await tryAddParticipant(game.group_chat_id, event.senderHandle, deps);
+    if (!added) {
+      await logInbound(game, player ?? null, event, db);
+      await sendSystemReply(event, copy.joinAddFailed, "join-add-failed", deps);
+      return;
+    }
   }
   if (!player) {
     player = await players.create(
@@ -189,7 +207,12 @@ async function handleJoin(
       {
         gameId: game.id,
         chatId: event.chatId,
-        parts: [{ type: "text", value: isOrganiser ? copy.zeroSignupNextSteps : copy.joinNextSteps }],
+        parts: [
+          {
+            type: "text",
+            value: isOrganiser ? copy.zeroSignupNextSteps : game.state === "POLLING" ? copy.lateJoinNextSteps : copy.joinNextSteps
+          }
+        ],
         idempotencyKey: `game:${game.id}:conductor:join-next:${player.id}`,
         agent: "conductor"
       },
@@ -426,9 +449,9 @@ async function handleStop(
         await polls.update(poll.id, { options_json: withdrawn }, db);
       }
     }
-    // Post-draw, a receiver who leaves must never strand their giver: the giver
-    // already knows the pairing privately, so a name-free DM leaks nothing.
-    await notifyGiverOfReceiverLeft(context.game, context.player, deps);
+    // Group removal plus the post-draw giver notice; skipped on duplicate STOP
+    // because this whole block only runs on the active-to-LEFT transition.
+    await handleDepartureSideEffects(context.game, context.player, deps);
     await (deps.outboundSend ?? send)(
       {
         gameId: context.game.id,
@@ -480,6 +503,36 @@ async function sendCasualCommandReply(
     },
     { db }
   );
+}
+
+/** Best-effort group participant add; returns false when the provider rejects it. */
+async function tryAddParticipant(chatId: string, handle: string, deps: ProcessWebhookDependencies): Promise<boolean> {
+  try {
+    const linq = deps.linq?.addParticipant ? (deps.linq as Pick<LinqClient, "addParticipant">) : createLinqClient();
+    await linq.addParticipant(chatId, handle);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Best-effort group participant removal; never fails the leave itself. */
+async function tryRemoveParticipant(chatId: string, handle: string, deps: ProcessWebhookDependencies): Promise<void> {
+  try {
+    const linq = deps.linq?.removeParticipant ? (deps.linq as Pick<LinqClient, "removeParticipant">) : createLinqClient();
+    await linq.removeParticipant(chatId, handle);
+  } catch (error) {
+    // Departure must not fail on a provider error, and the log must never
+    // carry phone digits even if the provider echoes the handle back.
+    const message = error instanceof Error ? error.message : "unknown";
+    console.warn("linq participant removal failed", message.replace(/\+?\d[\d\s()-]{6,}\d/g, "[redacted]"));
+  }
+}
+
+/** Shared leaver side effects: group removal plus the post-draw giver notice. */
+async function handleDepartureSideEffects(game: Game, player: Player, deps: ProcessWebhookDependencies): Promise<void> {
+  if (game.group_chat_id) await tryRemoveParticipant(game.group_chat_id, player.handle, deps);
+  await notifyGiverOfReceiverLeft(game, player, deps);
 }
 
 /**
@@ -658,7 +711,7 @@ async function processInboundMessage(event: NormalisedMessageEvent, deps: Proces
       // the giver notice must still fire when that path marks the player LEFT.
       const after = await players.getById(player.id, db);
       if (after && after.state === "LEFT" && player.state !== "LEFT") {
-        await notifyGiverOfReceiverLeft(game, after, deps);
+        await handleDepartureSideEffects(game, after, deps);
       }
     } catch (error) {
       if (!isNotImplemented(error)) throw error;

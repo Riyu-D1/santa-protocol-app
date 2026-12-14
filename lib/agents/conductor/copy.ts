@@ -7,6 +7,10 @@ export const copy = {
     `Santa Protocol · Conductor\nYou're in Secret Santa ${code}. I'll guide you one step at a time here; text STOP any time to leave. 🎅`,
   joinNextSteps:
     "Nothing to reply yet. Vote once when the budget poll appears; the draw happens as soon as everyone has voted.",
+  lateJoinNextSteps:
+    "Voting is already open in the group. You may not see the poll itself, so just reply 10, 20 or 30 there; the draw happens as soon as everyone votes.",
+  joinAddFailed:
+    "I couldn't add you to the group just now, sorry. Text JOIN again in a few minutes and I'll retry. 🎄",
   alreadyJoined: (code: string) =>
     `Santa Protocol · Conductor\nYou're already in Secret Santa ${code}. I'll send the next step here when it's time; text STOP to leave.`,
   joinUnknown: "I couldn't find that game. Check the code and text JOIN CODE, or text JOIN to start your own.",
@@ -87,6 +91,8 @@ export function dmStageCopy(state: GameState): string | null {
 export const fixedCopyValues = [
   copy.welcome("ABCD"),
   copy.joinNextSteps,
+  copy.lateJoinNextSteps,
+  copy.joinAddFailed,
   copy.alreadyJoined("ABCD"),
   copy.joinUnknown,
   copy.zeroSignupWelcome("ABCD"),

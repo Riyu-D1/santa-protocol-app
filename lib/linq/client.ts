@@ -25,6 +25,8 @@ export interface LinqClient {
     idempotencyKey: string
   ): Promise<{ messageId: string; optionIds: string[] }>;
   getPoll(messageId: string): Promise<Array<{ option_id: string; votes: number }>>;
+  addParticipant(chatId: string, handle: string): Promise<void>;
+  removeParticipant(chatId: string, handle: string): Promise<void>;
   createWebhookSubscription(input: {
     target_url: string;
     subscribed_events: string[];
@@ -112,6 +114,14 @@ function createRehearsalLinqClient(): LinqClient {
         messageId,
         optionIds: options.map((_, index) => `${messageId}-option-${index + 1}`)
       };
+    },
+
+    async addParticipant() {
+      // Rehearsal no-op: participant management succeeds silently.
+    },
+
+    async removeParticipant() {
+      // Rehearsal no-op: participant management succeeds silently.
     },
 
     async getPoll() {
@@ -212,6 +222,23 @@ export function createLinqClient(input?: {
         messageId: String(envelope.message_id ?? ""),
         optionIds: rawOptions.map((option) => String(asRecord(option).option_id ?? ""))
       };
+    },
+
+    async addParticipant(chatId, handle) {
+      // Participant management is iMessage-group-only and the addition is
+      // queued (202); a cross-service participant can still fail downstream,
+      // which Linq reports asynchronously.
+      await request<unknown>(`/v3/chats/${encodeURIComponent(chatId)}/participants`, {
+        method: "POST",
+        body: JSON.stringify({ handle })
+      });
+    },
+
+    async removeParticipant(chatId, handle) {
+      await request<unknown>(`/v3/chats/${encodeURIComponent(chatId)}/participants`, {
+        method: "DELETE",
+        body: JSON.stringify({ handle })
+      });
     },
 
     async getPoll(messageId) {

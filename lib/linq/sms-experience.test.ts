@@ -1037,3 +1037,159 @@ describe("[MOCK] leaver physical-ballot reconciliation", () => {
     expect(ten.linq_voter_player_ids).toEqual(expect.arrayContaining([leaver.id, active.id]));
   });
 });
+
+describe("[MOCK] late joiners via group participant management", () => {
+  async function seedPollingGameWithGroup(db: MockMemoryDatabaseClient, closesAt?: string) {
+    const game = await games.create(
+      { code: "LATE1", name: "MOCK late join", state: "POLLING", group_chat_id: "group-1", budget_poll_message_id: "poll-1" },
+      db
+    );
+    for (let index = 0; index < 3; index += 1) {
+      const member = await seedPlayer(db, game.id, `+1555000060${index}`, `dm-late-${index}`);
+      if (index === 0) await games.update(game.id, { organiser_player_id: member.id }, db);
+    }
+    await polls.create(
+      {
+        game_id: game.id,
+        purpose: "budget",
+        linq_message_id: "poll-1",
+        options_json: [
+          { option_id: "opt-10", text: "$10", votes: 0 },
+          { option_id: "opt-20", text: "$20", votes: 0 }
+        ],
+        closes_at: closesAt ?? new Date(Date.now() + 10 * 60 * 1000).toISOString()
+      },
+      db
+    );
+    return game;
+  }
+
+  function participantDeps(db: MockMemoryDatabaseClient) {
+    const addParticipant = vi.fn(async () => {});
+    const removeParticipant = vi.fn(async () => {});
+    const deps = baseDeps(db);
+    deps.linq = { addParticipant, removeParticipant };
+    deps.conductor = async () => {};
+    return { deps, addParticipant, removeParticipant };
+  }
+
+  it("a fourth player can join after POLLING opens and then vote", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await seedPollingGameWithGroup(db);
+    const { deps, addParticipant } = participantDeps(db);
+
+    await processWebhookPayload(dmPayload(`JOIN ${game.code}`, "evt-late-join", "+15550000099"), deps);
+
+    expect(addParticipant).toHaveBeenCalledTimes(1);
+    expect(addParticipant).toHaveBeenCalledWith("group-1", "+15550000099");
+    const roster = await players.listByGame(game.id, db);
+    expect(roster).toHaveLength(4);
+    const joiner = roster.find((row) => row.handle === "+15550000099")!;
+    expect(joiner.state).toBe("CONSENTED");
+    // The late joiner is told they can reply 10, 20 or 30 in the group.
+    const texts = sentTexts(deps.outboundSend as ReturnType<typeof mockOutbound>);
+    expect(texts).toContain(copy.lateJoinNextSteps);
+
+    // And their text vote counts.
+    await processWebhookPayload(groupPayload("20", "evt-late-vote", joiner.handle), deps);
+    const poll = (await polls.listByGame(game.id, db))[0];
+    expect(poll.options_json.find((o) => o.option_id === "opt-20")!.votes).toBe(1);
+  });
+
+  it("a failed participant add leaves no active player and gets a polite retry reply", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await seedPollingGameWithGroup(db);
+    const { deps, addParticipant } = participantDeps(db);
+    addParticipant.mockRejectedValue(new Error("cross-service participant unsupported"));
+
+    await processWebhookPayload(dmPayload(`JOIN ${game.code}`, "evt-add-fail", "+15550000098"), deps);
+
+    const roster = await players.listByGame(game.id, db);
+    expect(roster.find((row) => row.handle === "+15550000098")).toBeUndefined();
+    const systemSend = deps.systemTextSend as ReturnType<typeof vi.fn>;
+    const replies = systemSend.mock.calls.map((call) => String((call[0] as { text?: string }).text ?? ""));
+    expect(replies).toContain(copy.joinAddFailed);
+  });
+
+  it("joining stays closed from LOCKED onward even with a group", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await seedPollingGameWithGroup(db);
+    await games.update(game.id, { state: "LOCKED" }, db);
+    const { deps, addParticipant } = participantDeps(db);
+
+    await processWebhookPayload(dmPayload(`JOIN ${game.code}`, "evt-join-locked", "+15550000097"), deps);
+
+    expect(addParticipant).not.toHaveBeenCalled();
+    expect((await players.listByGame(game.id, db)).find((row) => row.handle === "+15550000097")).toBeUndefined();
+    const systemSend = deps.systemTextSend as ReturnType<typeof vi.fn>;
+    const replies = systemSend.mock.calls.map((call) => String((call[0] as { text?: string }).text ?? ""));
+    expect(replies).toContain(joinClosedCopy("LOCKED"));
+  });
+
+  it("an expired poll deadline makes joining closed even while state is POLLING", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await seedPollingGameWithGroup(db, "2020-01-01T00:00:00.000Z");
+    const { deps, addParticipant } = participantDeps(db);
+
+    await processWebhookPayload(dmPayload(`JOIN ${game.code}`, "evt-join-expired", "+15550000096"), deps);
+
+    expect(addParticipant).not.toHaveBeenCalled();
+    expect((await players.listByGame(game.id, db)).find((row) => row.handle === "+15550000096")).toBeUndefined();
+    const systemSend = deps.systemTextSend as ReturnType<typeof vi.fn>;
+    const replies = systemSend.mock.calls.map((call) => String((call[0] as { text?: string }).text ?? ""));
+    expect(replies).toContain(joinClosedCopy("POLLING"));
+  });
+
+  it("STOP removes the player from the group exactly once, and duplicate STOP does not repeat it", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await seedPollingGameWithGroup(db);
+    const { deps, removeParticipant } = participantDeps(db);
+    const roster = await players.listByGame(game.id, db);
+    const leaver = roster[0];
+
+    await processWebhookPayload(groupPayload("STOP", "evt-stop-once", leaver.handle), deps);
+    expect(removeParticipant).toHaveBeenCalledTimes(1);
+    expect(removeParticipant).toHaveBeenCalledWith("group-1", leaver.handle);
+
+    await processWebhookPayload(groupPayload("STOP", "evt-stop-twice", leaver.handle), deps);
+    expect(removeParticipant).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failed participant removal never fails the leave itself", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await seedPollingGameWithGroup(db);
+    const { deps, removeParticipant } = participantDeps(db);
+    removeParticipant.mockRejectedValue(new Error("provider down"));
+    const roster = await players.listByGame(game.id, db);
+
+    await processWebhookPayload(groupPayload("STOP", "evt-stop-resilient", roster[0].handle), deps);
+    expect((await players.getById(roster[0].id, db))!.state).toBe("LEFT");
+  });
+
+  it("rejoining after STOP re-adds the player to the group during POLLING", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await seedPollingGameWithGroup(db);
+    const { deps, addParticipant, removeParticipant } = participantDeps(db);
+    const roster = await players.listByGame(game.id, db);
+    const leaver = roster[0];
+
+    await processWebhookPayload(groupPayload("STOP", "evt-stop-rejoin", leaver.handle), deps);
+    expect(removeParticipant).toHaveBeenCalledTimes(1);
+    await processWebhookPayload(dmPayload(`JOIN ${game.code}`, "evt-rejoin-add", leaver.handle), deps);
+
+    expect(addParticipant).toHaveBeenCalledTimes(1);
+    expect(addParticipant).toHaveBeenCalledWith("group-1", leaver.handle);
+    expect((await players.getById(leaver.id, db))!.state).toBe("CONSENTED");
+  });
+
+  it("an already-active duplicate JOIN never re-adds the participant", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await seedPollingGameWithGroup(db);
+    const { deps, addParticipant } = participantDeps(db);
+    const roster = await players.listByGame(game.id, db);
+
+    await processWebhookPayload(dmPayload(`JOIN ${game.code}`, "evt-dup-join", roster[0].handle), deps);
+    expect(addParticipant).not.toHaveBeenCalled();
+    expect((await players.listByGame(game.id, db))).toHaveLength(3);
+  });
+});
