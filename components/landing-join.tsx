@@ -40,15 +40,19 @@ export function LandingJoin({ smsHref, qrDataUrl, maskedNumber, referralName }: 
               <span className="whitespace-nowrap font-mono" translate="no">
                 JOIN
               </span>{" "}
-              — you get back a game code and an invite link to share.
+              — Santa texts back your game code. Friends join by texting{" "}
+              <span className="whitespace-nowrap font-mono" translate="no">
+                JOIN
+              </span>{" "}
+              with that code.
             </p>
             <p>
-              <span className="font-medium">Joining a friend?</span> Open their invite link and scan its QR code. It
-              pre-fills{" "}
+              <span className="font-medium">Joining a friend?</span> Text{" "}
               <span className="whitespace-nowrap font-mono" translate="no">
                 JOIN ABCD
               </span>{" "}
-              with their game code, so there is nothing to type.
+              with their game code. If they share the invite link, its QR code pre-fills the message, so there is
+              nothing to type.
             </p>
           </div>
         </div>
