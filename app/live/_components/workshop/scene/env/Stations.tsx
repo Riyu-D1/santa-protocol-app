@@ -1,8 +1,7 @@
 "use client";
 
 import { RoundedBox } from "@react-three/drei";
-import type { Material } from "three";
-import { PALETTE, STATIONS, type Vec3 } from "../layout";
+import { PALETTE, STATIONS } from "../layout";
 import { Prop } from "../../models/WorkshopProps";
 import type { EnvAssets } from "./assets";
 import { InstancedParts, type Part } from "./InstancedParts";
