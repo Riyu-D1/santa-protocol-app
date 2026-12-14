@@ -159,7 +159,17 @@ async function handleJoin(
     const added = await tryAddParticipant(game.group_chat_id, event.senderHandle, deps);
     if (!added) {
       await logInbound(game, player ?? null, event, db);
-      await sendSystemReply(event, copy.joinAddFailed, "join-add-failed", deps);
+      await sendSystemReply(event, copy.joinAddFailed(game.code), "join-add-failed", deps);
+      return;
+    }
+    // The add round-trip takes time: the final vote may have closed the poll
+    // and triggered the draw meanwhile. Activating now would produce an active
+    // player the draw omitted, making the Guardian fail closed for everyone.
+    const fresh = await games.getById(game.id, db);
+    const stillOpen = fresh?.state === "POLLING" && Boolean(fresh.group_chat_id);
+    if (!stillOpen) {
+      await logInbound(game, player ?? null, event, db);
+      await sendSystemReply(event, joinClosedCopy(fresh?.state ?? game.state), "join-closed", deps);
       return;
     }
   }

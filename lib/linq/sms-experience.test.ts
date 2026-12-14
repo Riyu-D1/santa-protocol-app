@@ -1108,7 +1108,7 @@ describe("[MOCK] late joiners via group participant management", () => {
     expect(roster.find((row) => row.handle === "+15550000098")).toBeUndefined();
     const systemSend = deps.systemTextSend as ReturnType<typeof vi.fn>;
     const replies = systemSend.mock.calls.map((call) => String((call[0] as { text?: string }).text ?? ""));
-    expect(replies).toContain(copy.joinAddFailed);
+    expect(replies).toContain(copy.joinAddFailed(game.code));
   });
 
   it("joining stays closed from LOCKED onward even with a group", async () => {
@@ -1191,5 +1191,44 @@ describe("[MOCK] late joiners via group participant management", () => {
     await processWebhookPayload(dmPayload(`JOIN ${game.code}`, "evt-dup-join", roster[0].handle), deps);
     expect(addParticipant).not.toHaveBeenCalled();
     expect((await players.listByGame(game.id, db))).toHaveLength(3);
+  });
+});
+
+describe("[MOCK] late join race with the draw", () => {
+  it("does not activate a joiner when the game leaves POLLING during the participant add", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create(
+      { code: "RACE1", name: "MOCK race", state: "POLLING", group_chat_id: "group-1", budget_poll_message_id: "poll-1" },
+      db
+    );
+    for (let index = 0; index < 3; index += 1) {
+      await seedPlayer(db, game.id, `+1555000070${index}`, `dm-race-${index}`);
+    }
+    await polls.create(
+      {
+        game_id: game.id,
+        purpose: "budget",
+        linq_message_id: "poll-1",
+        options_json: [{ option_id: "opt-10", text: "$10", votes: 0 }],
+        closes_at: new Date(Date.now() + 10 * 60 * 1000).toISOString()
+      },
+      db
+    );
+    const deps = baseDeps(db);
+    deps.conductor = async () => {};
+    // The draw completes while the provider add is in flight.
+    deps.linq = {
+      addParticipant: async () => {
+        await games.update(game.id, { state: "LOCKED" }, db);
+      },
+      removeParticipant: async () => {}
+    };
+
+    await processWebhookPayload(dmPayload(`JOIN ${game.code}`, "evt-race-join", "+15550000095"), deps);
+
+    expect((await players.listByGame(game.id, db)).find((row) => row.handle === "+15550000095")).toBeUndefined();
+    const systemSend = deps.systemTextSend as ReturnType<typeof vi.fn>;
+    const replies = systemSend.mock.calls.map((call) => String((call[0] as { text?: string }).text ?? ""));
+    expect(replies).toContain(joinClosedCopy("LOCKED"));
   });
 });
