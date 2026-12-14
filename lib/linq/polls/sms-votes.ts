@@ -34,6 +34,9 @@ function amountOfOptionText(text: string): number | null {
 }
 
 export function parseBudgetVoteText(text: string, options: readonly Pick<PollOption, "option_id" | "text">[]): string | null {
+  // A question is never a vote: "$30?" is someone asking about the budget, not
+  // choosing it. Exclamations still count ("20!" is a choice said loudly).
+  if (text.includes("?")) return null;
   const normalised = normaliseVoteText(text);
   if (!normalised || normalised.length > 20) return null;
 

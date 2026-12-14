@@ -518,6 +518,9 @@ describe("[MOCK] sms voting fallback", () => {
     expect(parseBudgetVoteText("option 2", voteOptions)).toBe("opt-20");
     expect(parseBudgetVoteText("option one", voteOptions)).toBe("opt-10");
     expect(parseBudgetVoteText("maybe 20?", voteOptions)).toBeNull();
+    expect(parseBudgetVoteText("$30?", voteOptions)).toBeNull();
+    expect(parseBudgetVoteText("20?", voteOptions)).toBeNull();
+    expect(parseBudgetVoteText("ten?", voteOptions)).toBeNull();
     expect(parseBudgetVoteText("15", voteOptions)).toBeNull();
     expect(parseBudgetVoteText("hello", voteOptions)).toBeNull();
     expect(parseBudgetVoteText("20 20", voteOptions)).toBeNull();
@@ -639,6 +642,66 @@ describe("[MOCK] sms voting fallback", () => {
     expect(updated.options_json.every((option) => option.votes === 0)).toBe(true);
     const outboundSend = deps.outboundSend as ReturnType<typeof mockOutbound>;
     expect(sentTexts(outboundSend).some((text) => text.startsWith("Vote noted"))).toBe(false);
+  });
+
+
+  it("a question about the budget is never counted as a vote", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { roster, poll } = await seedVoteGame(db);
+    const deps = baseDeps(db);
+    deps.conductor = async () => {};
+
+    await processWebhookPayload(groupPayload("$30?", "evt-budget-question", roster[0].handle), deps);
+
+    const updated = (await polls.getById(poll.id, db))!;
+    expect(updated.options_json.every((option) => option.votes === 0)).toBe(true);
+  });
+
+  it("a player who left the game cannot vote by text", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { roster, poll } = await seedVoteGame(db);
+    await players.update(roster[0].id, { state: "LEFT" }, db);
+    const deps = baseDeps(db);
+    deps.conductor = async () => {};
+
+    await processWebhookPayload(groupPayload("20", "evt-leaver-vote", roster[0].handle), deps);
+
+    const updated = (await polls.getById(poll.id, db))!;
+    expect(updated.options_json.every((option) => (option.sms_voter_player_ids ?? []).length === 0)).toBe(true);
+  });
+
+  it("an iMessage tap supersedes the same player's earlier text vote instead of double-counting", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { roster, poll } = await seedVoteGame(db);
+    const deps = baseDeps(db);
+    deps.conductor = async () => {};
+
+    await processWebhookPayload(groupPayload("20", "evt-text-first", roster[0].handle), deps);
+    await processWebhookPayload(
+      votePayload({ eventId: "evt-tap-after", pollMessageId: "poll-1", optionId: "opt-10", handle: roster[0].handle }),
+      deps
+    );
+
+    const updated = (await polls.getById(poll.id, db))!;
+    expect(optionById(updated, "opt-20").votes).toBe(0);
+    expect(optionById(updated, "opt-20").sms_voter_player_ids ?? []).toEqual([]);
+    expect(optionById(updated, "opt-10").votes).toBe(1);
+    const total = updated.options_json.reduce((sum, option) => sum + option.votes, 0);
+    expect(total).toBe(1);
+  });
+
+  it("leaving the game withdraws that player's text votes", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { roster, poll } = await seedVoteGame(db);
+    const deps = baseDeps(db);
+    deps.conductor = async () => {};
+
+    await processWebhookPayload(groupPayload("20", "evt-vote-then-leave", roster[0].handle), deps);
+    await processWebhookPayload(groupPayload("STOP", "evt-stop-after-vote", roster[0].handle), deps);
+
+    const updated = (await polls.getById(poll.id, db))!;
+    expect(optionById(updated, "opt-20").votes).toBe(0);
+    expect(optionById(updated, "opt-20").sms_voter_player_ids ?? []).toEqual([]);
   });
 
   it("copy tells players they can tap the poll or reply 10, 20 or 30", () => {
