@@ -1,4 +1,4 @@
-const CACHE = "santa-static-v1";
+const CACHE = "santa-static-v2";
 const STATIC_ASSETS = ["/offline.html", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png", "/workshop-preview.webp"];
 
 self.addEventListener("install", (event) => {
@@ -12,7 +12,8 @@ self.addEventListener("activate", (event) => {
 });
 
 function staticAsset(url) {
-  return url.origin === self.location.origin && /\.(png|webp|jpg|jpeg|svg|css|js|woff2?|glb|hdr|wasm)$/.test(url.pathname);
+  // Keep the shell tiny and predictable: do not proxy or retain large versioned Next.js/3D chunks.
+  return url.origin === self.location.origin && STATIC_ASSETS.includes(url.pathname);
 }
 
 self.addEventListener("fetch", (event) => {
