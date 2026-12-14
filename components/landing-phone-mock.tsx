@@ -46,7 +46,7 @@ export function LandingPhoneMock() {
         <div className="landing-phone-screen flex flex-col">
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
             <span className="font-doto text-sm font-medium leading-none">Santa</span>
-            <span className="rounded-full border border-line px-2 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.05em] text-grey">
+            <span className="rounded-full border border-line px-2 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.05em] text-[#444444]">
               Mock
             </span>
           </div>
@@ -70,7 +70,7 @@ export function LandingPhoneMock() {
           </div>
         </div>
       </div>
-      <figcaption className="mt-3 text-center text-sm leading-5 text-grey">Illustration</figcaption>
+      <figcaption className="mt-3 text-center text-sm leading-5 text-[#595959]">Illustration</figcaption>
     </figure>
   );
 }
@@ -78,7 +78,7 @@ export function LandingPhoneMock() {
 function Beat({ beat }: { beat: (typeof beats)[number] }) {
   if (beat.kind === "note") {
     return (
-      <p className="text-center font-mono text-xs font-medium uppercase tracking-[0.04em] text-grey">{beat.text}</p>
+      <p className="text-center font-mono text-xs font-medium uppercase tracking-[0.04em] text-[#444444]">{beat.text}</p>
     );
   }
 
@@ -90,7 +90,7 @@ function Beat({ beat }: { beat: (typeof beats)[number] }) {
 
   return (
     <div className="max-w-[92%]">
-      <p className="mb-1 font-mono text-[11px] font-medium uppercase tracking-[0.05em] text-grey">{beat.from}</p>
+      <p className="mb-1 font-mono text-[11px] font-medium uppercase tracking-[0.05em] text-[#444444]">{beat.from}</p>
       <p className="landing-bubble-in px-4 py-3 text-base leading-6">{beat.text}</p>
     </div>
   );
