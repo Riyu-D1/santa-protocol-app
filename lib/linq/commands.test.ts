@@ -20,9 +20,10 @@ describe("parseCasualCommand", () => {
     expect(parseCasualCommand("opt out")).toBe("stop");
   });
 
-  it("tolerates a one-letter typo in help and status but never in stop or leave", () => {
-    expect(parseCasualCommand("hlep")).toBe("help");
-    expect(parseCasualCommand("statsu")).toBe("status");
+  it("never typo-corrects ordinary words into commands, because wishes must win", () => {
+    expect(parseCasualCommand("statue")).toBeNull();
+    expect(parseCasualCommand("hlep")).toBeNull();
+    expect(parseCasualCommand("statsu")).toBeNull();
     expect(parseCasualCommand("stpo")).toBeNull();
     expect(parseCasualCommand("leeave")).toBeNull();
   });
