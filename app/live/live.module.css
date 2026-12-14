@@ -12,7 +12,7 @@
   --line: #e4e1dd;
   --ok: #1f7a4d;
   --font-sans: var(--font-geist), "Geist", sans-serif;
-  --font-matrix: var(--font-doto), "Doto", sans-serif;
+  --font-matrix: var(--font-display), Georgia, serif;
   --font-mono: var(--font-geist-mono), "Geist Mono", ui-monospace, monospace;
   /* Semantic colours. Dark by default (the /dashboard shell); .light switches /live to the landing palette. */
   --bg: var(--night);
@@ -88,10 +88,11 @@
 
 .pageTitle {
   margin: 8px 0 0;
-  font-size: 28px;
+  font-family: var(--font-matrix);
+  font-size: 30px;
   font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
 }
 
 .kicker {

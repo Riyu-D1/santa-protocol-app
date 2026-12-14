@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Doto, Geist, Geist_Mono } from "next/font/google";
+import { Fraunces, Geist, Geist_Mono } from "next/font/google";
 import type { ReactNode } from "react";
+import { ServiceWorkerRegister } from "@/components/service-worker-register";
+import { publicAppUrl } from "@/lib/config/app-url";
 import "./globals.css";
 
 const geist = Geist({
@@ -15,44 +17,46 @@ const geistMono = Geist_Mono({
   display: "swap"
 });
 
-const doto = Doto({
+const display = Fraunces({
   subsets: ["latin"],
-  weight: "variable",
-  variable: "--font-doto",
+  variable: "--font-display",
   display: "swap",
-  fallback: ["ui-monospace", "monospace"]
+  fallback: ["Georgia", "serif"]
 });
-
-function metadataBase(): URL | undefined {
-  const configured = process.env.NEXT_PUBLIC_APP_URL;
-  if (configured) {
-    try {
-      const url = new URL(configured);
-      if (url.protocol === "http:" || url.protocol === "https:") return url;
-    } catch {
-      return undefined;
-    }
-  }
-
-  const vercel = process.env.VERCEL_URL;
-  if (!vercel) return undefined;
-  try {
-    return new URL(`https://${vercel}`);
-  } catch {
-    return undefined;
-  }
-}
 
 const description = "Secret Santa run entirely by AI elves over text message. No app, no sign-up: just text JOIN.";
 
 export const metadata: Metadata = {
-  metadataBase: metadataBase(),
+  metadataBase: new URL(publicAppUrl()),
   title: {
     default: "Santa Protocol",
     template: "%s · Santa Protocol"
   },
   description,
   applicationName: "Santa Protocol",
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" }
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }]
+  },
+  appleWebApp: {
+    capable: true,
+    title: "Santa Protocol",
+    statusBarStyle: "default",
+    startupImage: [
+      {
+        url: "/apple-splash-1170x2532.png",
+        media: "(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)"
+      },
+      {
+        url: "/apple-splash-2048x2732.png",
+        media: "(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2)"
+      }
+    ]
+  },
   openGraph: {
     title: "Santa Protocol",
     description,
@@ -68,7 +72,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
+  themeColor: "#c8102e",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -77,8 +81,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en-GB" className={`${geist.variable} ${geistMono.variable} ${doto.variable}`}>
-      <body className="bg-snow font-sans text-base text-ink antialiased">{children}</body>
+    <html lang="en-GB" className={`${geist.variable} ${geistMono.variable} ${display.variable}`}>
+      <body className="bg-paper font-sans text-base text-ink antialiased">
+        <ServiceWorkerRegister />
+        {children}
+      </body>
     </html>
   );
 }

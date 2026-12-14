@@ -10,8 +10,8 @@ export const dynamic = "force-dynamic";
 
 let fontPromise: Promise<ArrayBuffer> | null = null;
 
-function readDotoFont(): Promise<ArrayBuffer> {
-  fontPromise ??= readFile(join(process.cwd(), "app/(site)/fonts/Doto-500.ttf")).then((file) =>
+function readDisplayFont(): Promise<ArrayBuffer> {
+  fontPromise ??= readFile(join(process.cwd(), "app/(site)/fonts/Fraunces-600.woff")).then((file) =>
     file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer
   );
   return fontPromise;
@@ -30,7 +30,7 @@ export default async function InviteOpenGraphImage({
     else if (result.game.state === "DRAFT") command = "GAME NOT OPEN";
     else command = "JOINING CLOSED";
   }
-  const font = await readDotoFont();
+  const font = await readDisplayFont();
 
   return new ImageResponse(
     (
@@ -48,7 +48,7 @@ export default async function InviteOpenGraphImage({
       >
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
           <div style={{ width: 16, height: 16, borderRadius: 999, backgroundColor: "#C8102E" }} />
-          <div style={{ fontFamily: "Doto", fontSize: 30, color: "#6B6B6B" }}>SANTA PROTOCOL</div>
+          <div style={{ fontFamily: "Fraunces", fontSize: 30, color: "#6B6B6B" }}>SANTA PROTOCOL</div>
         </div>
         <div
           style={{
@@ -60,20 +60,20 @@ export default async function InviteOpenGraphImage({
             padding: "48px 56px"
           }}
         >
-          <div style={{ fontFamily: "Doto", fontSize: 34, color: "#6B6B6B" }}>YOU ARE INVITED</div>
-          <div style={{ display: "flex", fontFamily: "Doto", fontSize: 106, lineHeight: 0.95, marginTop: 20 }}>
+          <div style={{ fontFamily: "Fraunces", fontSize: 34, color: "#6B6B6B" }}>YOU ARE INVITED</div>
+          <div style={{ display: "flex", fontFamily: "Fraunces", fontSize: 106, lineHeight: 0.95, marginTop: 20 }}>
             {command}
           </div>
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ fontFamily: "Doto", fontSize: 32, color: "#6B6B6B" }}>TEXT SANTA TO PLAY</div>
+          <div style={{ fontFamily: "Fraunces", fontSize: 32, color: "#6B6B6B" }}>TEXT SANTA TO PLAY</div>
           <div style={{ width: 20, height: 20, borderRadius: 999, backgroundColor: "#C8102E" }} />
         </div>
       </div>
     ),
     {
       ...size,
-      fonts: [{ name: "Doto", data: font, weight: 500, style: "normal" }]
+      fonts: [{ name: "Fraunces", data: font, weight: 600, style: "normal" }]
     }
   );
 }

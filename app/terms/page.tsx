@@ -3,6 +3,7 @@ import { LegalSection, LegalShell } from "../(site)/legal-shell";
 
 export const metadata: Metadata = {
   title: "Terms",
+  alternates: { canonical: "/terms" },
   description: "The terms for using Santa Protocol, a hackathon Secret Santa service over text message."
 };
 

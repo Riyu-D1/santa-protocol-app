@@ -24,31 +24,31 @@ export const elves = [
   {
     name: "Santa",
     job: "Reveals the pairs when the round is ready.",
-    image: "/agents/santa.jpg",
+    image: "/agents/santa-3d.webp",
     accent: "#c8102e"
   },
   {
     name: "Interviewer",
     job: "Asks what would make you smile, in private.",
-    image: "/agents/interviewer.jpg",
+    image: "/agents/interviewer-3d.webp",
     accent: "#1b7a45"
   },
   {
     name: "Gift Scout",
     job: "Finds ideas that fit the budget.",
-    image: "/agents/giftscout.jpg",
+    image: "/agents/giftscout-3d.webp",
     accent: "#14998f"
   },
   {
     name: "Matchmaker",
     job: "Draws the names. Nobody sees the pairs.",
-    image: "/agents/matchmaker.jpg",
+    image: "/agents/matchmaker-3d.webp",
     accent: "#6a3d9a"
   },
   {
     name: "Treasurer",
     job: "Collects each share. One reminder at most.",
-    image: "/agents/treasurer.jpg",
+    image: "/agents/treasurer-3d.webp",
     accent: "#a6843c"
   }
 ] as const;

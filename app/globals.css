@@ -30,7 +30,7 @@ html {
 }
 
 body {
-  background: var(--snow);
+  background: var(--paper);
   color: var(--ink);
   text-rendering: optimizeLegibility;
   -webkit-tap-highlight-color: transparent;

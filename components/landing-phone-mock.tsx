@@ -27,7 +27,7 @@ const beats = [
     id: "reveal",
     kind: "in" as const,
     from: "Santa",
-    text: "Ho ho ho. The truth is out. 🎅"
+    text: "Ho ho ho. Matches are out — privately."
   }
 ];
 

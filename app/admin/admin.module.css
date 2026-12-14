@@ -4,20 +4,20 @@
   --snow: #ffffff;
   --paper: #f4f2ef;
   --ink: #111111;
-  --night: #0a0a0a;
-  --night-card: #161616;
-  --night-line: #2a2a2a;
+  --night: var(--paper);
+  --night-card: var(--snow);
+  --night-line: var(--line);
   --grey: #6b6b6b;
-  --grey-light: #a3a3a3;
+  --grey-light: var(--grey);
   --line: #e4e1dd;
   --ok: #1f7a4d;
   min-height: 100vh;
   box-sizing: border-box;
   padding: 20px;
   padding-bottom: calc(20px + env(safe-area-inset-bottom));
-  background: var(--night);
-  color: var(--snow);
-  color-scheme: dark;
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: light;
   font-family: var(--font-geist), "Geist", sans-serif;
   font-size: 16px;
   line-height: 1.5;
@@ -41,7 +41,7 @@
   gap: 16px;
   margin-bottom: 24px;
   padding-bottom: 24px;
-  background-image: radial-gradient(circle, rgb(255 255 255 / 0.14) 1px, transparent 1px);
+  background-image: radial-gradient(circle, rgb(17 17 17 / 0.14) 1px, transparent 1px);
   background-size: 16px 16px;
   background-position: 0 8px;
 }
@@ -52,7 +52,7 @@
 .state,
 .flashTitle,
 .mode {
-  font-family: var(--font-doto), "Doto", sans-serif;
+  font-family: var(--font-display), Georgia, serif;
   font-weight: 500;
   letter-spacing: 0;
   line-height: 0.95;
@@ -61,17 +61,17 @@
 
 .wordmark {
   margin: 0;
-  color: var(--snow);
+  color: var(--red-deep);
   font-size: 20px;
 }
 
 .title {
   margin: 12px 0 0;
-  font-family: var(--font-geist), "Geist", sans-serif;
-  font-size: 32px;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 34px;
   font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
 }
 
 .lede,
@@ -86,7 +86,7 @@
 .lede {
   max-width: 62ch;
   margin-bottom: 24px;
-  color: var(--snow);
+  color: var(--ink);
 }
 
 .headerActions,
@@ -202,7 +202,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  color: var(--snow);
+  color: var(--ink);
   font-weight: 500;
 }
 
@@ -212,8 +212,8 @@
   padding: 8px 12px;
   border: 1px solid var(--night-line);
   border-radius: 8px;
-  background: var(--night);
-  color: var(--snow);
+  background: var(--snow);
+  color: var(--ink);
   font: 400 16px/1.5 var(--font-geist), "Geist", sans-serif;
 }
 
@@ -228,7 +228,7 @@
 
 .control:focus-visible,
 .input:focus-visible {
-  outline: 2px solid var(--snow);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 
@@ -257,20 +257,20 @@
 }
 
 .button {
-  border: 1px solid var(--snow);
-  background: var(--snow);
-  color: var(--ink);
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: var(--snow);
 }
 
 .button:hover {
   background: transparent;
-  color: var(--snow);
+  color: var(--ink);
 }
 
 .ghost {
   border: 1px solid var(--night-line);
   background: transparent;
-  color: var(--snow);
+  color: var(--ink);
 }
 
 .ghost:hover {
@@ -279,9 +279,9 @@
 }
 
 .pressed {
-  border-color: var(--snow);
-  background: var(--snow);
-  color: var(--ink);
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--snow);
 }
 
 .game {
@@ -344,7 +344,7 @@
 
 .agentName {
   margin: 0;
-  color: var(--snow);
+  color: var(--ink);
   font-size: 16px;
   font-weight: 500;
   text-transform: uppercase;

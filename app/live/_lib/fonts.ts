@@ -1,9 +1,8 @@
-import { Doto, Geist, Geist_Mono } from "next/font/google";
+import { Fraunces, Geist, Geist_Mono } from "next/font/google";
 
-export const doto = Doto({
+export const display = Fraunces({
   subsets: ["latin"],
-  weight: "variable",
-  variable: "--font-doto",
+  variable: "--font-display",
   display: "swap"
 });
 
@@ -19,4 +18,4 @@ export const geistMono = Geist_Mono({
   display: "swap"
 });
 
-export const fontVariables = `${doto.variable} ${geist.variable} ${geistMono.variable}`;
+export const fontVariables = `${display.variable} ${geist.variable} ${geistMono.variable}`;

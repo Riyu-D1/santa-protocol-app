@@ -52,6 +52,7 @@ export async function generateMetadata({
   return {
     title,
     description,
+    alternates: { canonical: `/j/${result.game.code}` },
     openGraph: {
       title,
       description,

@@ -3,6 +3,7 @@ import { LegalSection, LegalShell } from "../(site)/legal-shell";
 
 export const metadata: Metadata = {
   title: "Privacy",
+  alternates: { canonical: "/privacy" },
   description: "How Santa Protocol handles your phone number, messages and wishlist answers."
 };
 

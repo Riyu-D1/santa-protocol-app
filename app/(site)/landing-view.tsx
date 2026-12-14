@@ -116,7 +116,7 @@ export function LandingView({ smsHref, qrDataUrl, joinNumber, referralName }: La
 
         <section className="bg-paper" aria-labelledby="elves-heading">
           <div className="mx-auto max-w-page px-5 py-16 md:px-10 md:py-24">
-            <h2 id="elves-heading" className="text-2xl font-medium tracking-[-0.02em] text-ink md:text-3xl">
+            <h2 id="elves-heading" className="font-doto text-3xl font-semibold tracking-[-0.03em] text-ink md:text-4xl">
               Meet the elves
             </h2>
             <ul className="mt-10 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
@@ -128,7 +128,7 @@ export function LandingView({ smsHref, qrDataUrl, joinNumber, referralName }: La
                 >
                   <Image
                     src={elf.image}
-                    alt=""
+                    alt={`${elf.name} elf robot in the Santa workshop`}
                     width={640}
                     height={640}
                     sizes="(min-width: 1280px) 200px, (min-width: 640px) 45vw, 100vw"
@@ -146,7 +146,7 @@ export function LandingView({ smsHref, qrDataUrl, joinNumber, referralName }: La
 
         <section className="bg-snow" aria-labelledby="how-heading">
           <div className="mx-auto max-w-page px-5 py-16 md:px-10 md:py-24">
-            <h2 id="how-heading" className="text-2xl font-medium tracking-[-0.02em] text-ink md:text-3xl">
+            <h2 id="how-heading" className="font-doto text-3xl font-semibold tracking-[-0.03em] text-ink md:text-4xl">
               How it works
             </h2>
             <ol className="mt-10 grid gap-10 md:grid-cols-3 md:gap-8">
@@ -172,7 +172,7 @@ export function LandingView({ smsHref, qrDataUrl, joinNumber, referralName }: La
 
         <section className="bg-snow" aria-labelledby="demo-heading">
           <div className="mx-auto max-w-page px-5 py-16 md:px-10 md:py-20">
-            <h2 id="demo-heading" className="text-2xl font-medium tracking-[-0.02em] text-ink md:text-3xl">
+            <h2 id="demo-heading" className="font-doto text-3xl font-semibold tracking-[-0.03em] text-ink md:text-4xl">
               Watch the elves work
             </h2>
             <p className="mt-4 max-w-xl text-base leading-7 text-grey">
@@ -194,7 +194,7 @@ export function LandingView({ smsHref, qrDataUrl, joinNumber, referralName }: La
 
         <section className="bg-paper" aria-labelledby="faq-heading">
           <div className="mx-auto max-w-page px-5 py-16 md:px-10 md:py-20">
-            <h2 id="faq-heading" className="text-2xl font-medium tracking-[-0.02em] text-ink md:text-3xl">
+            <h2 id="faq-heading" className="font-doto text-3xl font-semibold tracking-[-0.03em] text-ink md:text-4xl">
               Questions, answered
             </h2>
             <dl className="mt-10 grid gap-10 md:grid-cols-2 md:gap-8">
