@@ -10,7 +10,7 @@ import { CameraRig } from "../bots/CameraRig";
 import { ElfBot } from "../bots/ElfBot";
 import { createSample, GATHER_CENTER, homeOf, planBeat, sampleTrack, wrapAngle, type BotSample, type Plan, type Point } from "../bots/machine";
 import styles from "../bots/bots.module.css";
-import { CAMERA_TARGET, STATION_ORDER, type BotState } from "./layout";
+import { CAMERA_TARGET, LOBBY_CENTER, STATION_ORDER, type BotState } from "./layout";
 import { setFocusMode, useSceneRuntime, type SceneRuntime } from "./runtime";
 
 export interface CastProps {
@@ -95,7 +95,9 @@ export function Cast({ beat, snapshot, onHandoff }: CastProps) {
     if (plan.actor) {
       const p = runtime.bots[plan.actor];
       runtime.focus.set(p.x, 1, p.z);
-      setFocusMode(runtime, "actor");
+      const lobbyBeat = beat?.kind === "join" || beat?.kind === "group_created" || beat?.kind === "player_added";
+      if (lobbyBeat) runtime.focus.set((p.x + LOBBY_CENTER[0]) / 2, 1, (p.z + LOBBY_CENTER[2]) / 2);
+      setFocusMode(runtime, lobbyBeat ? "lobby" : "actor");
     } else if (plan.beatId !== null || revealed) {
       runtime.focus.set(GATHER_CENTER.x, 1, GATHER_CENTER.z);
       setFocusMode(runtime, "gather");

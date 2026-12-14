@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { MathUtils, Vector3 } from "three";
-import { CAMERA_HOME, CAMERA_TARGET } from "../scene/layout";
+import { CAMERA_HOME, CAMERA_TARGET, LOBBY_CENTER } from "../scene/layout";
 import { useSceneRuntime } from "../scene/runtime";
 
 export interface CameraRigProps {
@@ -49,6 +49,15 @@ export function CameraRig({ followRef, traumaRef }: CameraRigProps) {
       const distance = narrow ? 8.1 : 5.35;
       want.target.set(focus.x, narrow ? 0.88 : 1.02, focus.z + 0.04);
       want.pos.set(focus.x + (narrow ? 0.04 : 0.48), narrow ? 2.85 : 2.38, focus.z + distance);
+    } else if (follow && runtime.focusMode === "lobby") {
+      // Joins are a two-part composition: Santa/the phone on the left and the player globes in the
+      // lobby. Wide screens can hold both; portrait prioritises the joining players because they
+      // are the changing subject, while the speech card still names Santa's action.
+      const narrow = aspect < 1.3;
+      const targetX = narrow ? LOBBY_CENTER[0] : focus.x;
+      const targetZ = narrow ? LOBBY_CENTER[2] : focus.z;
+      want.target.set(targetX, narrow ? 1.02 : 1.08, targetZ);
+      want.pos.set(targetX + (narrow ? 0.05 : 0.25), narrow ? 3.35 : 3.05, targetZ + (narrow ? 9.8 : 8.2));
     } else if (follow && runtime.focusMode === "gather") {
       // The finale is a composed wide shot, not a chase shot: centre the tree and gathering ring
       // with enough surrounding workshop that the elves read as a cast rather than a cropped crowd.
