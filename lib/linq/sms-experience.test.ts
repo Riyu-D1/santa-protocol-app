@@ -1137,7 +1137,8 @@ describe("[MOCK] late joiners via group participant management", () => {
     expect((await players.listByGame(game.id, db)).find((row) => row.handle === "+15550000096")).toBeUndefined();
     const systemSend = deps.systemTextSend as ReturnType<typeof vi.fn>;
     const replies = systemSend.mock.calls.map((call) => String((call[0] as { text?: string }).text ?? ""));
-    expect(replies).toContain(joinClosedCopy("POLLING"));
+    expect(replies).toContain(copy.pollExpiredJoin);
+    expect(replies).not.toContain(joinClosedCopy("POLLING"));
   });
 
   it("STOP removes the player from the group exactly once, and duplicate STOP does not repeat it", async () => {

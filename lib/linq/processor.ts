@@ -142,14 +142,16 @@ async function handleJoin(
   // open. Once the deadline has passed the newcomer could never vote, yet
   // would raise the everyone-voted bar and deadlock the draw.
   let pollingJoinable = false;
+  let pollingExpired = false;
   if (game.state === "POLLING" && game.group_chat_id) {
     const budgetPoll = (await polls.listByGame(game.id, db)).find((row) => row.purpose === "budget");
     pollingJoinable = Boolean(budgetPoll && pollIsOpen(budgetPoll, new Date()));
+    pollingExpired = Boolean(budgetPoll && !pollingJoinable);
   }
   const joinOpen = game.state === "OPEN" || pollingJoinable;
   if (needsActivation && !joinOpen) {
     await logInbound(game, player ?? null, event, db);
-    await sendSystemReply(event, joinClosedCopy(game.state), "join-closed", deps);
+    await sendSystemReply(event, pollingExpired ? copy.pollExpiredJoin : joinClosedCopy(game.state), "join-closed", deps);
     return;
   }
   // POLLING joins are only real once the provider accepts the participant add;
@@ -174,9 +176,10 @@ async function handleJoin(
       : undefined;
     const stillOpen = Boolean(fresh?.state === "POLLING" && fresh.group_chat_id && freshPoll && pollIsOpen(freshPoll, new Date()));
     if (!stillOpen) {
+      const expiredDuringAdd = Boolean(fresh?.state === "POLLING" && freshPoll);
       await tryRemoveParticipant(game.group_chat_id, event.senderHandle, deps);
       await logInbound(game, player ?? null, event, db);
-      await sendSystemReply(event, joinClosedCopy(fresh?.state ?? game.state), "join-closed", deps);
+      await sendSystemReply(event, expiredDuringAdd ? copy.pollExpiredJoin : joinClosedCopy(fresh?.state ?? game.state), "join-closed", deps);
       return;
     }
   }

@@ -644,6 +644,44 @@ describe("[MOCK] Conductor instant budget poll", () => {
     }
   });
 
+  it("reuses a partially created group instead of creating a duplicate during recovery", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create({ code: "PARTIAL", name: "MOCK partial group", state: "OPEN" }, db);
+    const joined = await seedPlayers(db, game.id);
+    const createPoll = vi.fn(async () => ({ messageId: "poll-message-1", optionIds: ["opt-10", "opt-20", "opt-30"] }));
+    const outboundSend = mockOutboundSend();
+    const createGameChat = vi.fn(async () => {
+      // Simulate a crash after the provider create and local group id write, but before
+      // the caller continued to the budget poll. The group id is the recovery anchor.
+      await games.update(game.id, { group_chat_id: "group-partial" }, db);
+      throw new Error("MOCK crashed after group creation");
+    });
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    try {
+      await handleEvent(
+        { type: "player.joined", game_id: game.id, player_id: joined[2].id },
+        { db, createGameChat, createPoll, outboundSend }
+      );
+      expect(db.rows("games")[0]).toMatchObject({ state: "OPEN", group_chat_id: "group-partial" });
+      expect(db.rows("polls")).toHaveLength(0);
+
+      const recovered = await recoverOpenGames({ db, createGameChat, createPoll, outboundSend });
+
+      expect(recovered).toBe(1);
+      expect(createGameChat).toHaveBeenCalledTimes(1);
+      expect(createPoll).toHaveBeenCalledWith("group-partial", copy.pollIntro, ["$10", "$20", "$30"], { skipQuestion: true });
+      expect(sentTexts(outboundSend)).toContain(copy.groupOpening);
+      expect(db.rows("games")[0]).toMatchObject({
+        state: "POLLING",
+        group_chat_id: "group-partial",
+        budget_poll_message_id: "poll-message-1"
+      });
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
   it("everyoneVoted needs at least one vote per active player", () => {
     const poll = (votes: number[]) => ({
       options_json: votes.map((count, index) => ({ option_id: `opt-${index}`, text: `$${(index + 1) * 10}`, votes: count }))
