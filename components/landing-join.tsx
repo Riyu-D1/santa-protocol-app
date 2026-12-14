@@ -63,7 +63,7 @@ export function LandingJoin({ smsHref, qrDataUrl, joinNumber, referralName }: La
 }
 
 function NumberLine({ value }: { value: string }) {
-  return <span className="whitespace-nowrap font-mono text-ink">{value}</span>;
+  return <span className="whitespace-nowrap font-mono text-xl font-semibold tracking-tight text-ink sm:text-2xl">{value}</span>;
 }
 
 function JoinDetail({ joinNumber }: { joinNumber: string | null }) {
