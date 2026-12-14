@@ -137,8 +137,11 @@ async function handleJoin(
   // exists is not a participant in the existing Linq group and may never see
   // the poll, so counting them as active would stall or distort the draw.
   const joinOpen = game.state === "OPEN";
-  if (created && !joinOpen) {
-    await logInbound(game, null, event, db);
+  // The closed rule covers rejoins too: a LEFT player reactivating after the
+  // poll opened would be active without group membership or poll visibility.
+  const rejoining = !created && player?.state === "LEFT";
+  if ((created || rejoining) && !joinOpen) {
+    await logInbound(game, player ?? null, event, db);
     await sendSystemReply(event, joinClosedCopy(game.state), "join-closed", deps);
     return;
   }
@@ -651,6 +654,12 @@ async function processInboundMessage(event: NormalisedMessageEvent, deps: Proces
   } else {
     try {
       wishUpdated = Boolean(await runInterviewerDm(game.id, player.id, event.text, event.media, deps));
+      // The Interviewer has its own opt-out path that bypasses handleStop;
+      // the giver notice must still fire when that path marks the player LEFT.
+      const after = await players.getById(player.id, db);
+      if (after && after.state === "LEFT" && player.state !== "LEFT") {
+        await notifyGiverOfReceiverLeft(game, after, deps);
+      }
     } catch (error) {
       if (!isNotImplemented(error)) throw error;
     }
@@ -680,6 +689,11 @@ async function processPollVote(event: NormalisedPollVoteEvent, deps: ProcessWebh
   // A finalized poll is history: late taps must not rewrite recorded totals
   // (the locked budget can no longer change, so editing them only corrupts it).
   if (poll.result_option_id) return;
+  // A player who left must not affect the poll: their logical votes were
+  // withdrawn when they left, and a later tap must neither count nor
+  // resurrect the excluded ballot. The physical Linq tally is untouched —
+  // exact reconciliation continues to reflect it as anonymous remote votes.
+  if (player.state === "LEFT") return;
 
   // Voting truly closes at closes_at: a vote landing after the deadline never
   // counts. The conductor still hears about it so the overdue poll closes now.

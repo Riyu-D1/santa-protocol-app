@@ -175,6 +175,11 @@ export function applySmsVote(options: readonly PollOption[], optionId: string, p
 export function applyLinqVote(options: readonly PollOption[], optionId: string, playerId: string, op: "add" | "remove"): PollOption[] {
   return mapOptions(options, (option) => {
     if (op === "remove") {
+      // A removal applies only to the option it names: vote moves emit an add
+      // for the new option and a remove for the old one, and the remove can
+      // arrive after the add (at-least-once delivery). Stripping every option
+      // here would forget the replacement tap and double-count the player.
+      if (option.option_id !== optionId) return option;
       return { ...option, linq_voter_player_ids: withoutPlayer(linqVotersOf(option), playerId) };
     }
     return {

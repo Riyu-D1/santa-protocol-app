@@ -917,3 +917,74 @@ describe("[MOCK] graceful join: joining closes when the poll opens", () => {
     expect(replies).toContain(joinClosedCopy("POLLING"));
   });
 });
+
+describe("[MOCK] graceful leaver: poll and rejoin immunity", () => {
+  it("a tap after leaving never counts nor resurrects the withdrawn ballot", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create(
+      { code: "VOTES", name: "MOCK votes", state: "POLLING", group_chat_id: "group-1", budget_poll_message_id: "poll-1" },
+      db
+    );
+    const leaver = await seedPlayer(db, game.id, "+15550000060", "dm-leaver");
+    await seedPlayer(db, game.id, "+15550000061", "dm-other1");
+    await seedPlayer(db, game.id, "+15550000062", "dm-other2");
+    const poll = await polls.create(
+      {
+        game_id: game.id,
+        purpose: "budget",
+        linq_message_id: "poll-1",
+        options_json: [
+          { option_id: "opt-10", text: "$10", votes: 0 },
+          { option_id: "opt-20", text: "$20", votes: 0 }
+        ],
+        closes_at: new Date(Date.now() + 10 * 60 * 1000).toISOString()
+      },
+      db
+    );
+    const deps = baseDeps(db);
+    deps.conductor = async () => {};
+
+    // Vote by tap, leave, then tap again: the ballot stays withdrawn.
+    await processWebhookPayload(
+      votePayload({ eventId: "evt-tap-before", pollMessageId: "poll-1", optionId: "opt-10", handle: leaver.handle }),
+      deps
+    );
+    await processWebhookPayload(groupPayload("STOP", "evt-stop-mid", leaver.handle), deps);
+    expect((await polls.getById(poll.id, db))!.options_json.find((o) => o.option_id === "opt-10")!.votes).toBe(0);
+    await processWebhookPayload(
+      votePayload({ eventId: "evt-tap-after", pollMessageId: "poll-1", optionId: "opt-10", handle: leaver.handle }),
+      deps
+    );
+    const updated = (await polls.getById(poll.id, db))!;
+    expect(updated.options_json.find((o) => o.option_id === "opt-10")!.votes).toBe(0);
+  });
+
+  it("a LEFT player cannot rejoin once the game is POLLING but can rejoin while OPEN", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const pollingGame = await games.create({ code: "REJ1", name: "MOCK rejoin", state: "POLLING" }, db);
+    const leaver = await players.create(
+      {
+        game_id: pollingGame.id,
+        handle: "+15550000070",
+        display_name: "Leaver",
+        dm_chat_id: "dm-rejoin",
+        state: "LEFT",
+        joined_via: "manual"
+      },
+      db
+    );
+    const deps = baseDeps(db);
+
+    await processWebhookPayload(dmPayload(`JOIN ${pollingGame.code}`, "evt-rejoin-polling", leaver.handle), deps);
+    expect((await players.getById(leaver.id, db))!.state).toBe("LEFT");
+    const systemSend = deps.systemTextSend as ReturnType<typeof vi.fn>;
+    const replies = systemSend.mock.calls.map((call) => String((call[0] as { text?: string }).text ?? ""));
+    expect(replies).toContain(joinClosedCopy("POLLING"));
+
+    // While OPEN, rejoining still works.
+    const openGame = await games.create({ code: "REJ2", name: "MOCK rejoin open", state: "OPEN" }, db);
+    await players.update(leaver.id, { game_id: openGame.id }, db);
+    await processWebhookPayload(dmPayload(`JOIN ${openGame.code}`, "evt-rejoin-open", leaver.handle), deps);
+    expect((await players.getById(leaver.id, db))!.state).toBe("CONSENTED");
+  });
+});
