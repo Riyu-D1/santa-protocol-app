@@ -170,8 +170,10 @@ export function workYaw(agent: WorkshopAgentId, kind: BeatKind, at: Point): numb
 export function gatherSpot(agent: WorkshopAgentId): Point {
   const i = STATION_ORDER.indexOf(agent);
   const n = STATION_ORDER.length;
-  const angle = -0.82 + (1.64 * i) / (n - 1);
-  const r = TREE_RADIUS + 0.95;
+  const angle = -1.08 + (2.16 * i) / (n - 1);
+  // A shallow V rather than a tight arc: the outer elves frame the tree while the centre elf
+  // steps forward, so the lit tree stays visible behind the celebration on portrait screens.
+  const r = TREE_RADIUS + 1.0 + (1 - Math.abs(angle) / 1.08) * 0.55;
   return clampToBounds({ x: tree.x + Math.sin(angle) * r, z: tree.z + Math.cos(angle) * r });
 }
 

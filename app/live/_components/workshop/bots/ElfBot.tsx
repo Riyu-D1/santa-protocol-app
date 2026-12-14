@@ -226,6 +226,7 @@ export function ElfBot({
   const actionsRef = useRef<Actions>({});
   const currentClipRef = useRef<RobotAction | null>(null);
   const giftRef = useRef<Group>(null);
+  const tagRef = useRef<Group>(null);
   const bodyRef = useRef<Group>(null);
   const [headBone, setHeadBone] = useState<Object3D | null>(null);
   const [handBone, setHandBone] = useState<Object3D | null>(null);
@@ -298,6 +299,7 @@ export function ElfBot({
       const show = (carryingRef?.current ?? carryGift) || activeState === "handoff";
       gift.visible = show;
     }
+    if (tagRef.current) tagRef.current.visible = activeState !== "celebrate";
   });
 
   return (
@@ -305,7 +307,7 @@ export function ElfBot({
       <group ref={bodyRef}>
         <Robot tint={config.tint} onActions={onActions} scale={BOT_SCALE}>
           {tagTexture ? (
-            <Billboard position={[0, ROBOT_HEIGHT + 0.75, 0]}>
+            <Billboard ref={tagRef} position={[0, ROBOT_HEIGHT + 0.75, 0]}>
               <mesh>
                 <planeGeometry args={[2.5, 0.69]} />
                 <meshBasicMaterial map={tagTexture} transparent toneMapped={false} depthWrite={false} />
