@@ -91,7 +91,7 @@ This section is updated as PRs are opened and verified.
 
 | Workstream | PR | Verification status | Remaining notes |
 | --- | --- | --- | --- |
-| Audit | pending | Baseline audit documented; branch not yet opened as PR at initial write. | Include this file and baseline screenshots. |
+| Audit | [#43](https://github.com/Riyu-D1/santa-protocol-app/pull/43) | Baseline audit documented; verify/Vercel/Devin Review green at initial publication. | Update this file as implementation PRs land. |
 | Live board + memorability | pending | Implementation in progress. | Needs independent GUI/code inspection. |
 | SMS experience | pending | Implementation in progress. | Needs copy/state test inspection. |
 | Landing/onboarding | pending | Implementation in progress. | Needs GUI/accessibility inspection. |
