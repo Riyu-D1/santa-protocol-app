@@ -112,7 +112,8 @@ export function Cast({ beat, snapshot, onHandoff }: CastProps) {
         const overflow = Math.abs(bubbleVec.current.x) - safe;
         if (overflow > 0) {
           const shiftPx = -Math.sign(bubbleVec.current.x) * overflow * (state.size.width / 2);
-          bubbleCard.current.style.transform = `translateX(${shiftPx.toFixed(1)}px)`;
+          // Keep the CSS vertical lift; overriding transform would drop it.
+          bubbleCard.current.style.transform = `translateY(-50%) translateX(${shiftPx.toFixed(1)}px)`;
         } else {
           bubbleCard.current.style.transform = "";
         }
