@@ -9,7 +9,7 @@ import {
   type SceneBeat
 } from "./beats";
 import { mockPublicView } from "./mock-fixture";
-import { emptyReferrals, type PublicLiveView } from "./public-view";
+import { emptyReferrals, publicKey, type PublicLiveView } from "./public-view";
 
 const referrals = { ...emptyReferrals, source: "database" as const };
 
@@ -163,9 +163,9 @@ describe("sceneSnapshot", () => {
     expect(budget.phase).toBe("Choosing the budget");
     expect(budget.poll?.purpose).toBe("budget");
     expect(budget.poll?.options).toEqual([
-      { id: "a", text: "$15", votes: 2 },
-      { id: "b", text: "$20", votes: 1 },
-      { id: "c", text: "$25", votes: 0 }
+      { id: publicKey("opt", "a"), text: "$15", votes: 2 },
+      { id: publicKey("opt", "b"), text: "$20", votes: 1 },
+      { id: publicKey("opt", "c"), text: "$25", votes: 0 }
     ]);
     expect(budget.payments.map((payment) => [payment.label, payment.stamped, payment.mock])).toEqual([
       ["Ada", true, true],

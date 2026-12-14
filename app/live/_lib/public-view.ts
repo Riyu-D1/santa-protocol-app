@@ -166,13 +166,27 @@ function clip(text: string): string {
   return `${masked.slice(0, 177)}…`;
 }
 
+/**
+ * Synthetic public key for one operational id. The public board JSON never carries UUID-shaped
+ * database ids; this FNV-1a hash is stable for the same id, so keys survive SSE refreshes,
+ * without exposing the shape or ordering of the underlying rows.
+ */
+export function publicKey(prefix: string, id: string): string {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < id.length; index += 1) {
+    hash ^= id.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return `${prefix}_${(hash >>> 0).toString(36)}`;
+}
+
 export function toPublicView(records: LiveRecords): PublicLiveView {
   const revealed = records.game.state === "REVEALED" || records.game.state === "CLOSED";
   const byId = new Map(records.players.map((player) => [player.id, player]));
   const mockPayments = records.demoMode || records.game.is_demo;
 
   const players = records.players.map((player) => ({
-    id: player.id,
+    id: publicKey("p", player.id),
     label: playerLabel(player),
     handleMasked: maskHandle(player.handle),
     state: player.state
@@ -180,14 +194,14 @@ export function toPublicView(records: LiveRecords): PublicLiveView {
 
   const feed: PublicFeedItem[] = [
     ...records.messages.map((message) => ({
-      id: message.id,
+      id: publicKey("m", message.id),
       at: message.created_at,
       agent: message.agent,
       action: clip(message.body_redacted),
       outcome: message.guardian_verdict
     })),
     ...records.runs.map((run) => ({
-      id: run.id,
+      id: publicKey("r", run.id),
       at: run.created_at,
       agent: run.agent,
       action: clip(run.error ?? run.output_summary ?? "Run recorded"),
@@ -200,7 +214,7 @@ export function toPublicView(records: LiveRecords): PublicLiveView {
   const blocks = records.guardianEvents
     .filter((event) => event.verdict === "blocked")
     .map((event) => ({
-      id: event.id,
+      id: publicKey("g", event.id),
       at: event.created_at,
       ruleId: event.rule_id,
       redactedText: clip(event.intended_text_redacted),
@@ -222,15 +236,15 @@ export function toPublicView(records: LiveRecords): PublicLiveView {
     },
     players,
     polls: records.polls.map((poll) => ({
-      id: poll.id,
+      id: publicKey("poll", poll.id),
       purpose: poll.purpose,
       options: poll.options_json.map((option) => ({
-        optionId: option.option_id,
+        optionId: publicKey("opt", option.option_id),
         text: option.text,
         votes: option.votes
       })),
       closesAt: poll.closes_at,
-      resultOptionId: poll.result_option_id
+      resultOptionId: poll.result_option_id ? publicKey("opt", poll.result_option_id) : null
     })),
     feed,
     blocks,
@@ -238,7 +252,7 @@ export function toPublicView(records: LiveRecords): PublicLiveView {
     payments: records.payments.map((payment) => {
       const mock = mockPayments || isMockPayment(payment);
       return {
-        id: payment.id,
+        id: publicKey("pay", payment.id),
         playerLabel: playerLabel(byId.get(payment.player_id)),
         amountMinor: mock ? 0 : payment.amount_minor,
         currency: payment.currency,
@@ -265,7 +279,7 @@ function workshopFrom(records: LiveRecords): WorkshopEvent[] {
     return stored
       .flatMap((row) => {
         const event = toWorkshopEvent({
-          id: row.id,
+          id: publicKey("w", row.id),
           at: row.created_at,
           agent: row.agent,
           kind: row.kind,

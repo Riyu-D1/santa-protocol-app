@@ -30,10 +30,38 @@ export interface TagProps {
   distanceFactor?: number;
   center?: boolean;
   rotation?: Vec3;
+  /** Priority overlays (the reveal completion tag) clamp into the safe area instead of hiding. */
+  priority?: boolean;
 }
 
-export function Tag({ position, children, transform = false, distanceFactor, center = true, rotation }: TagProps) {
+export function Tag({ position, children, transform = false, distanceFactor, center = true, rotation, priority = false }: TagProps) {
   const runtime = useSceneRuntime();
+  const card = useRef<HTMLDivElement>(null);
+  const shiftPx = useRef(0);
+  // Clamp the readable card into the viewport safe area, measured from its own rendered rect so
+  // nesting inside scaled/positioned groups (poll board, reveal) cannot fool the math: shift the
+  // card inward by exactly the overflow, never farther.
+  useFrame((state) => {
+    const el = card.current;
+    // Transform-mode tags are world-aligned surfaces (the phone screen): never clamp, shift or hide.
+    if (!el || transform) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.width === 0) return;
+    const pad = 12;
+    const left0 = rect.left - shiftPx.current;
+    const overflows = left0 < pad || left0 + rect.width > state.size.width - pad;
+    if (!priority) {
+      // Auxiliary tags: better missing than pinned/overlapping — hide when naturally offscreen.
+      el.style.visibility = overflows ? "hidden" : "visible";
+      return;
+    }
+    if (rect.width >= state.size.width) return;
+    let shift = 0;
+    if (left0 < pad) shift = pad - left0;
+    else if (left0 + rect.width > state.size.width - pad) shift = state.size.width - pad - (left0 + rect.width);
+    shiftPx.current = shift;
+    el.style.transform = shift === 0 ? "" : `translateX(${shift.toFixed(1)}px)`;
+  });
   return (
     <Html
       // drei types portal as RefObject<HTMLElement>; the overlay ref is null only before mount.
@@ -47,7 +75,7 @@ export function Tag({ position, children, transform = false, distanceFactor, cen
       zIndexRange={[20, 0]}
       style={{ pointerEvents: "none" }}
     >
-      {children}
+      <div ref={card} style={{ width: "max-content" }}>{children}</div>
     </Html>
   );
 }

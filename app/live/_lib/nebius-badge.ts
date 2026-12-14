@@ -72,7 +72,9 @@ export function mockFeedFromReplies(replies: BadgeReply[]): BadgeReading[] {
 }
 
 export function formatBadgeReading(reading: BadgeReading): string {
-  const latency = reading.latencyMs === null ? "— ms" : `${reading.latencyMs} ms`;
-  const rate = reading.tokensPerSec === null ? "— tok/s" : `${reading.tokensPerSec} tok/s`;
-  return `${reading.model} | ${latency} | ${rate}`;
+  // No reading yet: say so instead of showing decorative dashes.
+  if (reading.latencyMs === null && reading.tokensPerSec === null) return `${reading.model} · no data yet`;
+  const latency = reading.latencyMs === null ? "no data yet" : `${reading.latencyMs} ms`;
+  const rate = reading.tokensPerSec === null ? "" : ` | ${reading.tokensPerSec} tok/s`;
+  return `${reading.model} | ${latency}${rate}`;
 }

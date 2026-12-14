@@ -9,14 +9,6 @@
   color: var(--ink);
 }
 
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
 
 .toggle {
   display: flex;
@@ -31,17 +23,12 @@
   color: inherit;
   font: inherit;
   text-align: left;
-  cursor: pointer;
   transition: scale 100ms ease-out;
 }
 
 .toggle:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
-}
-
-.toggle:active {
-  scale: 0.98;
 }
 
 .code {
@@ -68,138 +55,64 @@
   line-height: 0.95;
 }
 
-.chevron {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  margin: 0 4px 4px 0;
-  border-right: 1.5px solid var(--ink);
-  border-bottom: 1.5px solid var(--ink);
-  transform: rotate(45deg);
-  transition: transform 150ms ease-out;
-}
 
-.toggle[aria-expanded="true"] .chevron {
-  margin: 4px 4px 0 0;
-  transform: rotate(-135deg);
-}
 
-.panel {
-  padding: 0 16px 8px;
-}
 
-.panel[hidden] {
-  display: none;
-}
 
-.facts {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 4px 12px;
-  margin: 0;
-  padding: 8px 0;
-  border-top: 1px solid var(--line);
-  font-size: 14px;
-}
 
-.facts div {
-  display: contents;
-}
 
-.facts dt {
-  color: var(--grey);
-}
 
-.facts dd {
-  margin: 0;
-  text-align: right;
-}
 
-.players {
+
+
+
+
+
+
+
+
+
+/* Reserve four rows so the card does not jump as events arrive. */
+
+.status {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: 8px 0;
-  border-top: 1px solid var(--line);
-  list-style: none;
-  font-size: 14px;
-}
-
-.players li {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.playerName {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.handle,
-.time {
-  color: var(--grey);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.more {
-  color: var(--grey);
-}
-
-.feed {
-  padding: 8px 0 0;
-  border-top: 1px solid var(--line);
-}
-
-.feedTitle {
-  margin: 0 0 4px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 2px 16px 6px;
   font-size: 13px;
+}
+
+.phase {
+  color: var(--ink);
   font-weight: 600;
 }
 
-.empty {
-  margin: 0 0 8px;
+.leaks {
   color: var(--grey);
-  font-size: 14px;
 }
 
-.events {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.now {
   margin: 0;
-  padding: 0;
-  list-style: none;
+  padding: 0 16px 8px;
+  color: var(--grey);
+  font-size: 13px;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 
-/* Reserve four rows so the card does not jump as events arrive. */
-.events li {
-  min-height: 40px;
+.now .agent {
+  color: var(--ink);
 }
 
-.eventHead {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0;
-}
 
 .agent {
   font-size: 13px;
   font-weight: 600;
 }
 
-.summary {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
 
 .badgeSlot {
   padding: 0 8px 8px;
@@ -232,16 +145,10 @@
 }
 
 @media (max-width: 767px) {
-  .card[data-open="auto"] .panel {
-    display: none;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .toggle,
-  .chevron {
-    transition: none;
-  }
 
   .toggle:active {
     scale: 1;

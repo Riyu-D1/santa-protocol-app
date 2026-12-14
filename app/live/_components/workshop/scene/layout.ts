@@ -75,8 +75,10 @@ export const STATIONS: Record<WorkshopAgentId, Station> = {
 export const STATION_ORDER: WorkshopAgentId[] = ["santa", "interviewer", "giftscout", "matchmaker", "treasurer"];
 
 /** The Christmas tree. Bots route around a circle of TREE_RADIUS at this point. */
-export const TREE_POSITION: Vec3 = [-1.0, 0, -0.6];
-export const TREE_RADIUS = 1.3;
+export const TREE_POSITION: Vec3 = [-0.55, 0, -1.8];
+// Logical footprint radius: the Tree group renders at scale 0.68, so the
+// collision/routing radius is the authored 1.3 scaled down to match.
+export const TREE_RADIUS = 1.3 * 0.68;
 
 /** The giant phone Santa uses to open the group chat. */
 export const PHONE_POSITION: Vec3 = [-5.6, 0, 2.2];
@@ -105,16 +107,16 @@ export interface Surface {
 }
 
 export const SURFACES: Surface[] = [
-  // Santa's desk, right half (lamp and papers sit on the left).
-  { center: [-4.55, 0.85, -1.2], size: [1.0, 0.9] },
-  // Interview booth roof.
-  { center: [-2.6, 2.3, -3.1], size: [1.8, 1.2] },
+  // Santa's desk, right half (lamp and books sit on the left).
+  { center: [-4.7, 1.02, -1.2], size: [1.0, 0.6] },
+  // Interview counter top.
+  { center: [-2.6, 1.0, -2.65], size: [1.6, 0.5] },
   // Gift shelf top.
-  { center: [0.6, 2.6, -3.7], size: [2.6, 0.7] },
-  // Hat pedestal (round top, r 0.6).
-  { center: [3.4, 1.0, -2.7], size: [1.16, 1.16] },
-  // Treasurer's till, left of the register.
-  { center: [5.08, 1.0, -0.8], size: [0.76, 0.86] },
+  { center: [0.6, 2.32, -3.7], size: [3.0, 0.6] },
+  // Matchmaker's draw table (the hat sits in the middle).
+  { center: [3.4, 0.9, -2.7], size: [1.1, 0.6] },
+  // Treasurer's counter, left of the register.
+  { center: [5.1, 1.0, -0.45], size: [0.8, 0.5] },
   { center: [-5.6, 3.2, 2.2], size: [1.3, 0.3] }
 ];
 
@@ -122,8 +124,8 @@ export const SURFACES: Surface[] = [
  * Default camera framing. CameraRig eases around this. Both sit 1.8 to the right of the scene
  * centre so the workshop clears the floating side card on the right of wide screens.
  */
-export const CAMERA_HOME: Vec3 = [1.8, 6.8, 13.4];
-export const CAMERA_TARGET: Vec3 = [1.8, 0.8, -0.6];
+export const CAMERA_HOME: Vec3 = [0.9, 3.4, 8.4];
+export const CAMERA_TARGET: Vec3 = [0.9, 1.45, -1.6];
 export const CAMERA_FOV = 40;
 
 export function toVec(value: Vec3): { x: number; y: number; z: number } {

@@ -4,7 +4,7 @@ import { BotGallery } from "../../_components/workshop/bots/BotGallery";
 import liveStyles from "../../live.module.css";
 
 export const metadata: Metadata = {
-  title: "Bot gallery · Dev · Santa Protocol",
+  title: "Bot gallery · Dev",
   description: "Developer preview of the ElfBot workshop agents in every state. No game data.",
   robots: { index: false, follow: false }
 };

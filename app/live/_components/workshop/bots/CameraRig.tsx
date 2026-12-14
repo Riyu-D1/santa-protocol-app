@@ -44,13 +44,25 @@ export function CameraRig({ followRef, traumaRef }: CameraRigProps) {
     const want = scratch.current;
     const focus = runtime.focus;
 
+    // Portrait/narrow framing: dolly out so the stations stay in frame, and lean harder
+    // toward the focus so the acting bot stays visible even when edges crop.
+    const aspect = state.viewport.aspect;
+    const narrowZoom = aspect >= 1.3 ? 1 : Math.min(1.15, (1.3 / aspect) * 0.58);
+    const slide = aspect >= 1.3 ? SLIDE : 0.8;
+    const lean = aspect >= 1.3 ? LOOK_LEAN : 0.9;
+
     if (follow) {
-      want.target.copy(homeTarget).lerp(focus, LOOK_LEAN);
+      want.target.copy(homeTarget).lerp(focus, lean);
       want.target.y = MathUtils.lerp(homeTarget.y, focus.y, 0.2);
-      want.pos.set(home.x + (focus.x - homeTarget.x) * SLIDE, home.y - DOLLY * 0.3, home.z - DOLLY);
+      want.pos.set(
+        home.x + (focus.x - homeTarget.x) * slide,
+        (home.y - DOLLY * 0.3) * (1 + (narrowZoom - 1) * 0.2),
+        (home.z - DOLLY) * narrowZoom
+      );
     } else {
       want.target.copy(homeTarget);
-      want.pos.copy(home);
+      want.target.y += (narrowZoom - 1) * 1.6;
+      want.pos.set(home.x, home.y * (1 + (narrowZoom - 1) * 0.2), home.z * narrowZoom);
     }
 
     const p = pos.current;
@@ -66,8 +78,15 @@ export function CameraRig({ followRef, traumaRef }: CameraRigProps) {
     const sx = shake * SHAKE_OFFSET * (Math.sin(t * 31.7) + 0.5 * Math.sin(t * 57.1 + 1.3)) * 0.67;
     const sy = shake * SHAKE_OFFSET * (Math.sin(t * 27.3 + 2.1) + 0.5 * Math.sin(t * 49.9)) * 0.67;
 
+    // Gentle drift: the frame breathes even between beats. Reduced motion freezes it. Amplitude
+    // scales with aspect: ±0.6 world units is gentle on wide screens but huge in a narrow
+    // portrait crop, where it would push the active group out of frame.
+    const driftAmp = aspect >= 1.3 ? 1 : 0.3;
+    const driftX = runtime.reducedMotion ? 0 : (Math.sin(t * 0.1) * 0.42 + Math.sin(t * 0.043 + 1.7) * 0.18) * driftAmp;
+    const driftY = runtime.reducedMotion ? 0 : Math.sin(t * 0.083 + 0.6) * 0.16 * driftAmp;
+
     const camera = state.camera;
-    camera.position.set(p.x + sx, p.y + sy, p.z);
+    camera.position.set(p.x + sx + driftX, p.y + sy + driftY, p.z);
     camera.lookAt(tg.x + sx * 0.3, tg.y + sy * 0.3, tg.z);
     camera.rotation.z += shake * SHAKE_ROLL * Math.sin(t * 23.3 + 0.7);
   });

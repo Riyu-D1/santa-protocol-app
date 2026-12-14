@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Group } from "three";
-import type { SceneBeat, SceneSnapshot } from "../../../../_lib/beats";
+import { SCENE_BEAT_MS, type SceneBeat, type SceneSnapshot } from "../../../../_lib/beats";
 import { STATIONS, type Vec3 } from "../layout";
+import { TILL_TOP } from "../env/Stations";
 import { useSceneRuntime } from "../runtime";
 import { clampDelta, damp, easeOutCubic, squash, stampPress, STAMP_DOWN_S, STAMP_TOTAL_S } from "./motion";
 import { GEO, MAT, Tag, useBeatTimer } from "./shared";
@@ -20,7 +21,8 @@ import styles from "./beats.module.css";
 
 const MAX_TICKETS = 4;
 const till = STATIONS.treasurer.position;
-const TOP = 1.0;
+// Tickets rest on the red countertop slab (TILL_TOP plus half its 0.07 thickness).
+const TOP = TILL_TOP + 0.04;
 /** Clear left part of the till top (the register sits back-right). */
 const ROW_X = till[0] - 0.32;
 const ROW_Z = till[2] + 0.2;
@@ -60,6 +62,18 @@ export function Payments({ beat, snapshot }: PaymentsProps) {
   // Set once per beat by the stamp at contact (not per frame).
   const [contact, setContact] = useState<string | null>(null);
 
+  // While a payment beat is actively speaking, the bubble carries the same sentence and the two
+  // overlays overlap, so the card steps aside for the beat's duration plus a short tail. Once the
+  // moment passes — including when the queue empties and the last beat is retained — the ticket
+  // details come back: they are the persistent state viewers need.
+  const [speechDone, setSpeechDone] = useState<string | null>(null);
+  useEffect(() => {
+    if (beat?.kind !== "payment" || speechDone === beat.id) return;
+    const t = setTimeout(() => setSpeechDone(beat.id), SCENE_BEAT_MS.payment + 800);
+    return () => clearTimeout(t);
+  }, [beat?.id, beat?.kind, speechDone]);
+  const speechHidesCard = beat?.kind === "payment" && speechDone !== beat.id;
+
   const pressing =
     !runtime.reducedMotion &&
     beat?.kind === "payment" &&
@@ -79,8 +93,10 @@ export function Payments({ beat, snapshot }: PaymentsProps) {
           stamped={payment.stamped && payment.id !== pendingId}
         />
       ))}
-      {shown.length > 0 && (
-        <Tag position={[ROW_X, TOP + 0.62, ROW_Z]}>
+      {/* While a payment beat is speaking, the card hides: the speech bubble carries the
+          same sentence and the two overlays would overlap. Otherwise it sits clear-left of the till. */}
+      {shown.length > 0 && !speechHidesCard && (
+        <Tag position={[ROW_X - 1.15, TOP + 0.5, ROW_Z + 0.55]}>
           <div className={styles.poll}>
             {shown.map((payment) => {
               const paid = payment.stamped && payment.id !== pendingId;

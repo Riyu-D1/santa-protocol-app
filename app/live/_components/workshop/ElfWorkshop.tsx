@@ -219,7 +219,6 @@ export function ElfWorkshop({
       <SideCard
         code={view.game.code}
         playerCount={joined.length}
-        players={view.players}
         phase={snapshot.phase}
         leaksBlocked={view.leaksBlocked}
         played={played}

@@ -26,7 +26,7 @@ export default async function LiveGamePage({
       <main className={styles.wrap}>
         <p className={styles.wordmark}>Santa Protocol</p>
         <h1>Live board unavailable</h1>
-        <p>The database is not configured. Counts stay at 0. The labelled MOCK preview is at /live/MOCK.</p>
+        <p>The database is not configured, so live counts can’t be read. The labelled MOCK preview is at /live/MOCK.</p>
       </main>
     );
   }

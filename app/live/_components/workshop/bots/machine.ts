@@ -442,6 +442,8 @@ export function planBeat(input: PlanInput): Plan {
     for (const b of builders) {
       const face = yawToCamera(b.pos);
       b.until("idle", arriveBy, face);
+      // Each elf carries a gift to the tree and sets it down as the celebration starts.
+      b.carry = { from: 0, to: arriveBy };
       tracks[b.agent] = b.finish("celebrate", face);
     }
     return {

@@ -25,7 +25,9 @@ export default async function LiveIndexPage() {
         <section className={styles.card}>
           <h2>Open a game</h2>
           <CodeForm />
-          {open.length > 0 ? (
+          {index.database === "unavailable" ? (
+            <p className={styles.muted}>Database unavailable — open games can’t be read.</p>
+          ) : open.length > 0 ? (
             <div className={styles.links}>
               {open.map((game) => (
                 <Link key={game.code} href={`/live/${encodeURIComponent(game.code)}`}>
@@ -34,16 +36,22 @@ export default async function LiveIndexPage() {
               ))}
             </div>
           ) : (
-            <p className={styles.muted}>0 open games in the database.</p>
+            <p className={styles.muted}>No open games found.</p>
           )}
         </section>
         <section className={styles.card} aria-label="Referrals">
           <h2>Referrals</h2>
-          <p className={styles.stat}>{referrals.referredGames}</p>
-          <p>Games started from a share link</p>
-          <p className={styles.stat}>{referrals.distinctSources}</p>
-          <p>Distinct source games</p>
-          {referrals.source === "unavailable" ? <p className={styles.muted}>Database unavailable. Count is 0.</p> : null}
+          {referrals.referredGames === 0 && referrals.distinctSources === 0 ? (
+            <p className={styles.muted}>No referral data yet.</p>
+          ) : (
+            <>
+              <p className={styles.stat}>{referrals.referredGames}</p>
+              <p>Games started from a share link</p>
+              <p className={styles.stat}>{referrals.distinctSources}</p>
+              <p>Distinct source games</p>
+            </>
+          )}
+          {referrals.source === "unavailable" ? <p className={styles.muted}>Database unavailable — referral counts can’t be read.</p> : null}
         </section>
         <section className={styles.card}>
           <h2>Labelled preview</h2>

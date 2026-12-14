@@ -3,7 +3,7 @@
 /*
  * public/models/robot.glb: RobotExpressive by Tomás Laulhé (Quaternius), CC0, modified by Don McCurdy.
  * Generated with: npx gltfjsx robot.glb --types --transform --keepnames --keepmeshes --keepmaterials --shadows --draco /draco/
- * then adapted for this app: per-instance tint, typed actions, no three-stdlib import.
+ * then adapted for this app: per-instance tint, typed actions, bone slots for hats/props, no three-stdlib import.
  */
 import { useEffect, useMemo, useRef } from "react";
 import { useGraph, type ThreeElements } from "@react-three/fiber";
@@ -73,9 +73,16 @@ export function Robot({ tint, onActions, children, ...group }: RobotProps) {
       if (material?.name === "Main") {
         const tinted = material.clone();
         tinted.color = new Color(tint);
-        tinted.roughness = 0.5;
+        tinted.roughness = 0.72;
+        tinted.metalness = 0;
         mesh.material = tinted;
         owned.push(tinted);
+      } else if (material?.name === "Grey") {
+        const matte = material.clone();
+        matte.roughness = 0.85;
+        matte.metalness = 0;
+        mesh.material = matte;
+        owned.push(matte);
       }
     });
     return () => owned.forEach((material) => material.dispose());
