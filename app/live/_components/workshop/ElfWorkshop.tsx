@@ -163,7 +163,7 @@ export function ElfWorkshop({
   }, []);
 
   const mode = presentation ?? "loading";
-  const handoff = presentation === "scene" ? sceneHandoff : presentation === "timeline" && flatHandoff;
+  const handoff = presentation === "scene" ? sceneHandoff || Boolean(current?.handoffFrom) : presentation === "timeline" && flatHandoff;
   const demo = view.mock || view.game.isDemo;
   const joined = view.players.filter((player) => player.state !== "LEFT");
   const speaker = current ? workshopAgent(current.agent) : null;
