@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalShell title="Privacy" updated="14 December 2025">
+    <LegalShell title="Privacy" updated="14 December 2026">
       <p className="text-ink">
         Santa Protocol is a hackathon project: Secret Santa run by AI agents over text message. This page explains, in
         plain language, what data the game uses and why. It has not been reviewed by a lawyer.

@@ -91,7 +91,7 @@ function QrBlock({ smsHref, qrDataUrl }: { smsHref: string | null; qrDataUrl: st
         <a href={smsHref} aria-label="QR code that texts the Santa line" className={`${frame} landing-link mx-auto`}>
           {/* Data-URL QR. next/image does not optimise these. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={qrDataUrl} alt="" width={160} height={160} className="size-40" />
+          <img src={qrDataUrl} alt="" width={256} height={256} className="h-auto w-full" />
         </a>
         {caption}
       </div>

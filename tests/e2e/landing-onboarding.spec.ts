@@ -35,6 +35,8 @@ test("landing explains host vs guest join, shows a big QR, the demo board link, 
   await expect(demoBoard).toBeVisible();
   await expect(demoBoard).toHaveAttribute("href", "/live/MOCK");
   await expect(page.getByText("MOCK data, not a real game")).toBeVisible();
+  await expect(page.getByTestId("demo-embed-load")).toBeVisible();
+  await expect(page.locator("iframe")).toHaveCount(0);
 
   await expect(page.getByRole("heading", { name: "Questions, answered" })).toBeVisible();
   await expect(page.getByText("Do I need an iPhone?")).toBeVisible();

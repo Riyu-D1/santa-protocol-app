@@ -61,7 +61,7 @@ export function LandingPhoneMock() {
                 transition={
                   reduce
                     ? { duration: 0 }
-                    : { delay: 0.2 + index * 0.48, duration: 0.4, ease }
+                    : { delay: 0.1 + index * 0.18, duration: 0.28, ease }
                 }
               >
                 <Beat beat={beat} />

@@ -1,3 +1,4 @@
+import { LandingDemoEmbed } from "@/components/landing-demo-embed";
 import { LandingJoin } from "@/components/landing-join";
 import { LandingPhoneMock } from "@/components/landing-phone-mock";
 import Image from "next/image";
@@ -40,7 +41,7 @@ const faq = [
   {
     question: "Who sees my wishlist answers?",
     answer:
-      "Only Santa. The Interviewer asks its questions in your private chat, the answers never reach the group, and nobody ever sees who drew whom."
+      "They stay out of the group chat and are only processed so Santa can coordinate your gift. Nobody ever sees who drew whom, including the host."
   },
   {
     question: "What does it cost?",
@@ -178,17 +179,15 @@ export function LandingView({ smsHref, qrDataUrl, maskedNumber, referralName }: 
               Every game has a live board where the elves scurry around the workshop while they interview, draw and
               reveal. Phone numbers are masked and the pairs are never shown.
             </p>
-            <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-3">
+            <LandingDemoEmbed />
+            <div className="mt-4">
               <Link
                 href="/live/MOCK"
                 data-testid="demo-board-link"
                 className="landing-link inline-flex min-h-11 items-center text-base font-medium text-ink underline decoration-line underline-offset-4"
               >
-                Watch a demo game
+                Open the demo board full screen
               </Link>
-              <span className="font-mono text-xs font-medium uppercase tracking-[0.05em] text-red-deep">
-                MOCK data, not a real game
-              </span>
             </div>
           </div>
         </section>

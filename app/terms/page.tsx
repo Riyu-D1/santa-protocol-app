@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <LegalShell title="Terms of use" updated="14 December 2025">
+    <LegalShell title="Terms of use" updated="14 December 2026">
       <p className="text-ink">
         Santa Protocol is a hackathon project that runs Secret Santa games over text message. By texting the Santa
         line you agree to these terms. They are written for a demonstration service and have not been reviewed by a

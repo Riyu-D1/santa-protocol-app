@@ -141,7 +141,7 @@ export function InvitePageView({
             >
               {/* Data-URL QR. next/image does not optimise these. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={qrDataUrl} alt="" width={144} height={144} className="size-36" />
+              <img src={qrDataUrl} alt="" width={320} height={320} className="h-auto w-full" />
             </a>
             <figcaption className="mt-3 text-balance text-sm leading-6 text-grey">
               Joining from another phone? Scan this code — it pre-fills{" "}
