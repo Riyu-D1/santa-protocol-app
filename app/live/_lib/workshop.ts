@@ -167,7 +167,6 @@ export type WorkshopPresentation = "scene" | "timeline" | "still";
 
 export function workshopPresentation(): WorkshopPresentation {
   if (typeof window === "undefined") return "timeline";
-  const narrow = window.matchMedia("(max-width: 767px)").matches;
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
   const lowPower =
@@ -180,7 +179,10 @@ export function workshopPresentation(): WorkshopPresentation {
   } catch {
     webgl = false;
   }
+  // Capable narrow/mobile devices still get the optimised 3D scene: low-detail mode and the
+  // PerformanceMonitor handle slowness, and a runtime failure downgrades to the timeline. The
+  // 2D timeline is for reduced power/data or missing WebGL, not for screen size alone.
   if (reduce) return "still";
-  if (narrow || lowPower || !webgl) return "timeline";
+  if (lowPower || !webgl) return "timeline";
   return "scene";
 }

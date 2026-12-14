@@ -105,16 +105,16 @@ export interface Surface {
 }
 
 export const SURFACES: Surface[] = [
-  // Santa's desk, right half (lamp and papers sit on the left).
-  { center: [-4.55, 0.85, -1.2], size: [1.0, 0.9] },
-  // Interview booth roof.
-  { center: [-2.6, 2.3, -3.1], size: [1.8, 1.2] },
+  // Santa's desk, right half (lamp and books sit on the left).
+  { center: [-4.7, 1.02, -1.2], size: [1.0, 0.6] },
+  // Interview counter top.
+  { center: [-2.6, 1.0, -2.65], size: [1.6, 0.5] },
   // Gift shelf top.
-  { center: [0.6, 2.6, -3.7], size: [2.6, 0.7] },
-  // Hat pedestal (round top, r 0.6).
-  { center: [3.4, 1.0, -2.7], size: [1.16, 1.16] },
-  // Treasurer's till, left of the register.
-  { center: [5.08, 1.0, -0.8], size: [0.76, 0.86] },
+  { center: [0.6, 2.32, -3.7], size: [3.0, 0.6] },
+  // Matchmaker's draw table (the hat sits in the middle).
+  { center: [3.4, 0.9, -2.7], size: [1.1, 0.6] },
+  // Treasurer's counter, left of the register.
+  { center: [5.1, 1.0, -0.45], size: [0.8, 0.5] },
   { center: [-5.6, 3.2, 2.2], size: [1.3, 0.3] }
 ];
 

@@ -36,11 +36,10 @@ test("elf workshop plays the mock game", async ({ page }, testInfo) => {
   await expect(page.locator("body")).not.toContainText("tok/s");
   const stage = page.getByTestId("workshop-stage");
   await expect(stage).toBeVisible();
-  if (testInfo.project.name === "mobile") {
-    await expect(stage).toHaveAttribute("data-mode", "timeline", { timeout: 15_000 });
-  }
+  // Capable mobile devices get the optimised 3D scene too; the timeline is only for
+  // reduced-motion/save-data/no-WebGL or a runtime scene failure.
+  await expect(stage).toHaveAttribute("data-mode", "scene", { timeout: 15_000 });
   if (testInfo.project.name === "desktop") {
-    await expect(stage).toHaveAttribute("data-mode", "scene", { timeout: 15_000 });
     // The canvas runs from under the top bar to the bottom of the viewport: no empty band.
     const box = await stage.boundingBox();
     const viewport = page.viewportSize();
@@ -53,12 +52,10 @@ test("elf workshop plays the mock game", async ({ page }, testInfo) => {
   await expect(stage).toHaveAttribute("data-played", total ?? "0", { timeout: FULL_PLAY_MS });
   await expect(stage).toHaveAttribute("data-kind", "payment");
 
-  const feed = page.getByTestId("workshop-feed");
-  await expect(feed).toContainText("Treasurer confirmed 1 payment.");
-  await expect(feed).toContainText("Treasurer confirmed the budget.");
-  await expect(feed).toContainText("Names stay hidden");
-  await expect(feed).toContainText("Gift Scout found 3 candidates.");
-  await expect(feed).not.toContainText("gives to");
+  // One small status card: a single latest-action line, and no roster/log/feed at all.
+  await expect(page.getByTestId("workshop-feed")).toHaveCount(0);
+  await expect(page.getByTestId("workshop-now")).toContainText("Treasurer confirmed 1 payment.");
+  await expect(page.getByTestId("workshop-now")).not.toContainText("gives to");
   await expect(page.getByTestId("workshop-caption")).toHaveText("Treasurer: Treasurer confirmed 1 payment.");
   await expect(page.locator("body")).not.toContainText("gives to");
   await expect(page.locator("body")).not.toContainText("+447700900111");
@@ -66,14 +63,9 @@ test("elf workshop plays the mock game", async ({ page }, testInfo) => {
   await expect(page.locator("body")).not.toContainText("+447700900333");
 
   if (testInfo.project.name === "mobile") {
-    // The 2D stage draws the speech bubble; in scene mode the 3D cast does.
     await expect(page.getByTestId("workshop-speech")).toBeVisible();
     await expect(page.getByTestId("workshop-speech")).toContainText("Treasurer confirmed 1 payment.");
-    const toggle = page.getByRole("button", { name: /game details/i });
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await expect(feed).toBeVisible();
+    await expect(page.getByTestId("status-card")).toBeVisible();
   }
   await saveShot(page, testInfo, "workshop");
   expect(problems).toEqual([]);
@@ -93,8 +85,9 @@ test("elf workshop lobby shows the start moment", async ({ page }, testInfo) => 
   if ((await stage.getAttribute("data-mode")) !== "scene") {
     await expect(page.getByTestId("player-bubble")).toHaveCount(3);
   }
-  await expect(page.getByTestId("workshop-feed")).toContainText("A player joined. 3 in the workshop.");
-  await expect(page.getByTestId("workshop-feed")).not.toContainText("Matchmaker");
+  await expect(page.getByTestId("workshop-feed")).toHaveCount(0);
+  await expect(page.getByTestId("workshop-now")).toContainText("A player joined. 3 in the workshop.");
+  await expect(page.getByTestId("workshop-now")).not.toContainText("Matchmaker");
   await expect(page.locator("body")).not.toContainText("gives to");
   await expect(page.locator("body")).not.toContainText("+447700900111");
   await saveShot(page, testInfo, "workshop-lobby");
