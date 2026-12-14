@@ -49,12 +49,17 @@ export function Cast({ beat, snapshot, onHandoff }: CastProps) {
   const bubbleCard = useRef<HTMLDivElement>(null);
   const bubbleVec = useRef(new Vector3());
   const onHandoffRef = useRef(onHandoff);
+  const beatKindRef = useRef<string | null>(beat?.kind ?? null);
   const revealed = snapshot.revealed;
   const bubbleHeight = beat?.agent === "santa" ? SANTA_BUBBLE_HEIGHT : BUBBLE_HEIGHT;
 
   useEffect(() => {
     onHandoffRef.current = onHandoff;
   }, [onHandoff]);
+
+  useEffect(() => {
+    beatKindRef.current = beat?.kind ?? null;
+  }, [beat?.kind]);
 
   // New beat (or reveal flag): plan from where the bots stand right now.
   useEffect(() => {
@@ -95,9 +100,10 @@ export function Cast({ beat, snapshot, onHandoff }: CastProps) {
     if (plan.actor) {
       const p = runtime.bots[plan.actor];
       runtime.focus.set(p.x, 1, p.z);
-      const lobbyBeat = beat?.kind === "join" || beat?.kind === "group_created" || beat?.kind === "player_added";
-      if (lobbyBeat) runtime.focus.set((p.x + LOBBY_CENTER[0]) / 2, 1, (p.z + LOBBY_CENTER[2]) / 2);
-      setFocusMode(runtime, lobbyBeat ? "lobby" : "actor");
+      const joinBeat = beatKindRef.current === "join";
+      const phoneBeat = beatKindRef.current === "group_created" || beatKindRef.current === "player_added";
+      if (joinBeat || phoneBeat) runtime.focus.set((p.x + LOBBY_CENTER[0]) / 2, 1, (p.z + LOBBY_CENTER[2]) / 2);
+      setFocusMode(runtime, phoneBeat ? "phone" : joinBeat ? "lobby" : "actor");
     } else if (plan.beatId !== null || revealed) {
       runtime.focus.set(GATHER_CENTER.x, 1, GATHER_CENTER.z);
       setFocusMode(runtime, "gather");

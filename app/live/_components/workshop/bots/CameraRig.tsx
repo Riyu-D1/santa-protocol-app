@@ -58,6 +58,18 @@ export function CameraRig({ followRef, traumaRef }: CameraRigProps) {
       const targetZ = narrow ? LOBBY_CENTER[2] : focus.z;
       want.target.set(targetX, narrow ? 1.02 : 1.08, targetZ);
       want.pos.set(targetX + (narrow ? 0.05 : 0.25), narrow ? 3.35 : 3.05, targetZ + (narrow ? 9.8 : 8.2));
+    } else if (follow && runtime.focusMode === "phone") {
+      // Group creation is split between the giant phone at far left and the lobby globes at centre.
+      // Portrait cannot honestly fit that six-metre horizontal spread, so it prioritises the phone:
+      // the chat opening and the globes landing inside it are the irreversible part of the moment.
+      const narrow = aspect < 1.3;
+      if (narrow) {
+        want.target.set(-5.15, 1.35, 2.3);
+        want.pos.set(-5.0, 2.8, 9.3);
+      } else {
+        want.target.set(focus.x, 1.08, focus.z);
+        want.pos.set(focus.x + 0.25, 3.05, focus.z + 8.2);
+      }
     } else if (follow && runtime.focusMode === "gather") {
       // The finale is a composed wide shot, not a chase shot: centre the tree and gathering ring
       // with enough surrounding workshop that the elves read as a cast rather than a cropped crowd.

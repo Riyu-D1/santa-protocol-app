@@ -18,8 +18,8 @@ export interface SceneRuntime {
   pointer: { world: Vector3; active: boolean };
   /** World point the camera should look at. CameraRig eases toward it. */
   focus: Vector3;
-  /** Composition for the current focus: a close actor shot, lobby+actor wide shot, gathering, or home stage. */
-  focusMode: "actor" | "lobby" | "gather" | "home";
+  /** Composition for the current focus: close actor, lobby, phone+lobby, gathering, or home stage. */
+  focusMode: "actor" | "lobby" | "phone" | "gather" | "home";
   /** DOM element laid over the canvas. drei Html must use portal={runtime.overlay}. */
   overlay: RefObject<HTMLDivElement | null>;
   reducedMotion: boolean;
