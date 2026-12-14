@@ -207,6 +207,35 @@ export function applyVoteWithdrawal(options: readonly PollOption[], playerId: st
   }));
 }
 
+/**
+ * Tracks a LEFT player's physical tap without giving it logical weight: the
+ * position is recorded in `linq_voter_player_ids` so exact-tally reconciliation
+ * subtracts it from the anonymous count, but the player is kept in
+ * `excluded_player_ids` so their effective vote is zero. SMS positions are
+ * never touched — leaving already stripped them, and a tap must not revive
+ * or remove them.
+ */
+export function applyLinqVoteForExcluded(options: readonly PollOption[], optionId: string, playerId: string, op: "add" | "remove"): PollOption[] {
+  return mapOptions(options, (option) => {
+    if (op === "add") {
+      return {
+        ...option,
+        linq_voter_player_ids:
+          option.option_id === optionId
+            ? withPlayer(withoutPlayer(linqVotersOf(option), playerId), playerId)
+            : withoutPlayer(linqVotersOf(option), playerId),
+        excluded_player_ids: withPlayer(excludedVotersOf(option), playerId)
+      };
+    }
+    if (option.option_id !== optionId) return option;
+    return {
+      ...option,
+      linq_voter_player_ids: withoutPlayer(linqVotersOf(option), playerId),
+      excluded_player_ids: withPlayer(excludedVotersOf(option), playerId)
+    };
+  });
+}
+
 /** Sets the physical iMessage tally from an exact Linq reconciliation. */
 export function withExactRemoteVotes(options: readonly PollOption[], tally: ReadonlyMap<string, number>): PollOption[] {
   return mapOptions(options, (option) => {

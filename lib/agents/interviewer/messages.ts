@@ -19,9 +19,24 @@ const QUESTIONS: Record<Topic, string> = {
   nogos: "Any hard no-gos, for example gift cards or edible treats?"
 };
 
+const OPT_OUT_PHRASES = new Set([
+  "stop",
+  "leave",
+  "quit",
+  "unsubscribe",
+  "opt out",
+  "opt-out",
+  "stop please",
+  "please stop",
+  "leave the interview",
+  "stop the interview"
+]);
+
 export function isOptOut(text: string): boolean {
-  const first = text.trim().toLowerCase().replace(/[!?.]+$/g, "").split(/\s+/)[0] ?? "";
-  return first === "stop" || first === "leave";
+  // Whole-text match only: the first word of a wishlist reply ("Stop motion
+  // animation kits") must never end the interview or leave the game.
+  const normalised = text.trim().toLowerCase().replace(/[!?.]+$/g, "").replace(/\s+/g, " ");
+  return OPT_OUT_PHRASES.has(normalised);
 }
 
 export function openingCopy(alreadyComplete: boolean): string[] {

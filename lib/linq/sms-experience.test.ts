@@ -988,3 +988,52 @@ describe("[MOCK] graceful leaver: poll and rejoin immunity", () => {
     expect((await players.getById(leaver.id, db))!.state).toBe("CONSENTED");
   });
 });
+
+describe("[MOCK] leaver physical-ballot reconciliation", () => {
+  it("a post-leave tap is tracked physically but stays logically zero under exact-tally reconciliation", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await games.create(
+      { code: "VOTES", name: "MOCK votes", state: "POLLING", group_chat_id: "group-1", budget_poll_message_id: "poll-1" },
+      db
+    );
+    const leaver = await seedPlayer(db, game.id, "+15550000080", "dm-leaver");
+    const active = await seedPlayer(db, game.id, "+15550000081", "dm-active");
+    await seedPlayer(db, game.id, "+15550000082", "dm-third");
+    const poll = await polls.create(
+      {
+        game_id: game.id,
+        purpose: "budget",
+        linq_message_id: "poll-1",
+        options_json: [
+          { option_id: "opt-10", text: "$10", votes: 0 },
+          { option_id: "opt-20", text: "$20", votes: 0 }
+        ],
+        closes_at: new Date(Date.now() + 10 * 60 * 1000).toISOString()
+      },
+      db
+    );
+    const deps = baseDeps(db);
+    deps.conductor = async () => {};
+
+    await processWebhookPayload(groupPayload("STOP", "evt-leave-first", leaver.handle), deps);
+    // The leaver taps after leaving; the physical ballot exists in Linq.
+    await processWebhookPayload(
+      votePayload({ eventId: "evt-post-leave-tap", pollMessageId: "poll-1", optionId: "opt-10", handle: leaver.handle }),
+      deps
+    );
+    // An active player then taps, and the exact tally (2 physical on opt-10)
+    // is imported with it.
+    deps.linq = { getPoll: async () => [{ option_id: "opt-10", votes: 2 }] };
+    await processWebhookPayload(
+      votePayload({ eventId: "evt-active-tap", pollMessageId: "poll-1", optionId: "opt-10", handle: active.handle }),
+      deps
+    );
+
+    const updated = (await polls.getById(poll.id, db))!;
+    const ten = updated.options_json.find((o) => o.option_id === "opt-10")!;
+    // Physical 2 = leaver + active. Effective: anonymous (2 - 2 tracked) = 0
+    // + non-excluded tracked (1 active) = 1. The leaver's ballot never counts.
+    expect(ten.votes).toBe(1);
+    expect(ten.linq_voter_player_ids).toEqual(expect.arrayContaining([leaver.id, active.id]));
+  });
+});

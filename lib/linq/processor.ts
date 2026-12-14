@@ -6,7 +6,7 @@ import type { Game, InternalEvent, Player } from "../types";
 import { copy, dmStageCopy, joinClosedCopy, statusCopy } from "../agents/conductor/copy";
 import { closeDuePolls } from "../agents/conductor";
 import { parseCasualCommand } from "./commands";
-import { applyLinqVote, applySmsVote, applyVoteWithdrawal, adjustRemoteVotes, parseBudgetVoteText, pollIsOpen, withExactRemoteVotes } from "./polls/sms-votes";
+import { applyLinqVote, applyLinqVoteForExcluded, applySmsVote, applyVoteWithdrawal, adjustRemoteVotes, linqVotersOf, parseBudgetVoteText, pollIsOpen, withExactRemoteVotes } from "./polls/sms-votes";
 import type { AiReplyResult, ConductorAiTelemetry } from "../agents/conductor/ai-reply";
 import { send, sendSystemText } from "./outbound";
 import { createLinqClient, type LinqClient } from "./client";
@@ -689,11 +689,6 @@ async function processPollVote(event: NormalisedPollVoteEvent, deps: ProcessWebh
   // A finalized poll is history: late taps must not rewrite recorded totals
   // (the locked budget can no longer change, so editing them only corrupts it).
   if (poll.result_option_id) return;
-  // A player who left must not affect the poll: their logical votes were
-  // withdrawn when they left, and a later tap must neither count nor
-  // resurrect the excluded ballot. The physical Linq tally is untouched —
-  // exact reconciliation continues to reflect it as anonymous remote votes.
-  if (player.state === "LEFT") return;
 
   // Voting truly closes at closes_at: a vote landing after the deadline never
   // counts. The conductor still hears about it so the overdue poll closes now.
@@ -725,13 +720,27 @@ async function processPollVote(event: NormalisedPollVoteEvent, deps: ProcessWebh
   // position and consumes any earlier text vote; then the physical tally is
   // refreshed from the exact reconciliation or the delta fallback. Effective
   // votes are recounted per option inside the vote-model helpers.
-  let options = applyLinqVote(poll.options_json, event.optionId, player.id, event.op);
+  // A player who left still gets their physical position tracked — exact
+  // reconciliation must subtract it from the anonymous count — but they stay
+  // excluded, so the ballot has zero logical weight and cannot resurrect.
+  const departed = player.state === "LEFT";
+  let options = departed
+    ? applyLinqVoteForExcluded(poll.options_json, event.optionId, player.id, event.op)
+    : applyLinqVote(poll.options_json, event.optionId, player.id, event.op);
   if (exactTally) {
     options = withExactRemoteVotes(options, new Map(exactTally.map((option) => [option.option_id, option.votes])));
   } else {
-    options = adjustRemoteVotes(options, event.optionId, event.op === "add" ? 1 : -1);
+    // Delta fallback: an add only changes the physical tally when the player
+    // was not already tracked on this option (re-tapping the same option is
+    // not a second ballot); exact reconciliation corrects any residual drift.
+    const target = poll.options_json.find((option) => option.option_id === event.optionId);
+    const alreadyTracked = target ? linqVotersOf(target).includes(player.id) : false;
+    const physicalChange = event.op === "add" && alreadyTracked ? 0 : event.op === "add" ? 1 : -1;
+    if (physicalChange !== 0) options = adjustRemoteVotes(options, event.optionId, physicalChange);
   }
   await polls.update(poll.id, { options_json: options }, db);
+  // A departed player's tap is bookkeeping only: it must not drive closure.
+  if (departed) return;
   await invokeConductor(
     {
       type: "poll.vote",
