@@ -75,7 +75,7 @@ export const STATIONS: Record<WorkshopAgentId, Station> = {
 export const STATION_ORDER: WorkshopAgentId[] = ["santa", "interviewer", "giftscout", "matchmaker", "treasurer"];
 
 /** The Christmas tree. Bots route around a circle of TREE_RADIUS at this point. */
-export const TREE_POSITION: Vec3 = [-1.55, 0, 1.5];
+export const TREE_POSITION: Vec3 = [-0.55, 0, -1.8];
 export const TREE_RADIUS = 1.3;
 
 /** The giant phone Santa uses to open the group chat. */
@@ -123,7 +123,7 @@ export const SURFACES: Surface[] = [
  * centre so the workshop clears the floating side card on the right of wide screens.
  */
 export const CAMERA_HOME: Vec3 = [0.9, 3.4, 8.4];
-export const CAMERA_TARGET: Vec3 = [1.2, 1.3, -1.1];
+export const CAMERA_TARGET: Vec3 = [0.9, 1.45, -1.6];
 export const CAMERA_FOV = 40;
 
 export function toVec(value: Vec3): { x: number; y: number; z: number } {
