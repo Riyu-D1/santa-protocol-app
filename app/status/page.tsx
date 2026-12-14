@@ -5,7 +5,7 @@ import styles from "./status.module.css";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Status · Santa Protocol"
+  title: "Status"
 };
 
 interface CountRow {
