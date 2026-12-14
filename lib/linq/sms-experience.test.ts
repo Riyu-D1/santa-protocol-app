@@ -1235,3 +1235,67 @@ describe("[MOCK] late join race with the draw", () => {
     expect(replies).toContain(joinClosedCopy("LOCKED"));
   });
 });
+
+describe("[MOCK] late join rollback", () => {
+  async function seedRaceGame(db: MockMemoryDatabaseClient) {
+    const game = await games.create(
+      { code: "RACE1", name: "MOCK race", state: "POLLING", group_chat_id: "group-1", budget_poll_message_id: "poll-1" },
+      db
+    );
+    for (let index = 0; index < 3; index += 1) {
+      await seedPlayer(db, game.id, `+1555000070${index}`, `dm-race-${index}`);
+    }
+    await polls.create(
+      {
+        game_id: game.id,
+        purpose: "budget",
+        linq_message_id: "poll-1",
+        options_json: [{ option_id: "opt-10", text: "$10", votes: 0 }],
+        closes_at: new Date(Date.now() + 10 * 60 * 1000).toISOString()
+      },
+      db
+    );
+    return game;
+  }
+
+  it("rolls back the participant add when the game locks during the round-trip", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await seedRaceGame(db);
+    const deps = baseDeps(db);
+    deps.conductor = async () => {};
+    const removeParticipant = vi.fn(async () => {});
+    deps.linq = {
+      addParticipant: async () => {
+        await games.update(game.id, { state: "LOCKED" }, db);
+      },
+      removeParticipant
+    };
+
+    await processWebhookPayload(dmPayload(`JOIN ${game.code}`, "evt-race-lock", "+15550000095"), deps);
+
+    expect((await players.listByGame(game.id, db)).find((row) => row.handle === "+15550000095")).toBeUndefined();
+    expect(removeParticipant).toHaveBeenCalledTimes(1);
+    expect(removeParticipant).toHaveBeenCalledWith("group-1", "+15550000095");
+  });
+
+  it("rejects the join when the deadline expires during the round-trip even if the state is still POLLING", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const game = await seedRaceGame(db);
+    const deps = baseDeps(db);
+    deps.conductor = async () => {};
+    const removeParticipant = vi.fn(async () => {});
+    deps.linq = {
+      addParticipant: async () => {
+        // Deadline passes while the add is in flight; close job has not run.
+        const poll = (await polls.listByGame(game.id, db))[0];
+        await polls.update(poll.id, { closes_at: "2020-01-01T00:00:00.000Z" }, db);
+      },
+      removeParticipant
+    };
+
+    await processWebhookPayload(dmPayload(`JOIN ${game.code}`, "evt-race-expire", "+15550000094"), deps);
+
+    expect((await players.listByGame(game.id, db)).find((row) => row.handle === "+15550000094")).toBeUndefined();
+    expect(removeParticipant).toHaveBeenCalledTimes(1);
+  });
+});

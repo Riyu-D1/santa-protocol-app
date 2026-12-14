@@ -163,11 +163,18 @@ async function handleJoin(
       return;
     }
     // The add round-trip takes time: the final vote may have closed the poll
-    // and triggered the draw meanwhile. Activating now would produce an active
-    // player the draw omitted, making the Guardian fail closed for everyone.
+    // and triggered the draw meanwhile, or the deadline may have expired even
+    // if the close job has not run yet. Activating now would produce an active
+    // player the draw omitted, making the Guardian fail closed for everyone —
+    // or a voter who can never vote, deadlocking the early close. Roll the
+    // participant add back so they are not left inside a group they never joined.
     const fresh = await games.getById(game.id, db);
-    const stillOpen = fresh?.state === "POLLING" && Boolean(fresh.group_chat_id);
+    const freshPoll = fresh?.state === "POLLING"
+      ? (await polls.listByGame(game.id, db)).find((row) => row.purpose === "budget")
+      : undefined;
+    const stillOpen = Boolean(fresh?.state === "POLLING" && fresh.group_chat_id && freshPoll && pollIsOpen(freshPoll, new Date()));
     if (!stillOpen) {
+      await tryRemoveParticipant(game.group_chat_id, event.senderHandle, deps);
       await logInbound(game, player ?? null, event, db);
       await sendSystemReply(event, joinClosedCopy(fresh?.state ?? game.state), "join-closed", deps);
       return;
