@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { applySmsVote, parseBudgetVoteText } from "./polls/sms-votes";
 import { copy, statusCopy } from "../agents/conductor/copy";
 import { closeDuePolls, handleEvent } from "../agents/conductor";
 import { games, players, polls } from "../db";
@@ -473,5 +474,191 @@ describe("[MOCK] sms experience: closeDuePolls backstop", () => {
     expect(await closeDuePolls(deps)).toBe(1);
     expect(await closeDuePolls(deps)).toBe(0);
     expect(sentTexts(outboundSend).filter((text) => text === copy.pollClosed)).toHaveLength(1);
+  });
+});
+
+describe("[MOCK] sms voting fallback", () => {
+  const voteOptions = [
+    { option_id: "opt-10", text: "$10", votes: 0 },
+    { option_id: "opt-20", text: "$20", votes: 0 },
+    { option_id: "opt-30", text: "$30", votes: 0 }
+  ];
+
+  async function seedVoteGame(db: MockMemoryDatabaseClient, playerCount = 3, closesAt?: string) {
+    const game = await games.create(
+      { code: "VOTES", name: "MOCK votes", state: "POLLING", group_chat_id: "group-1", budget_poll_message_id: "poll-1" },
+      db
+    );
+    const roster = [];
+    for (let index = 0; index < playerCount; index += 1) {
+      roster.push(await seedPlayer(db, game.id, `+1555000050${index}`, `dm-vote-${index}`));
+    }
+    const poll = await polls.create(
+      {
+        game_id: game.id,
+        purpose: "budget",
+        linq_message_id: "poll-1",
+        options_json: voteOptions.map((option) => ({ ...option })),
+        closes_at: closesAt ?? new Date(Date.now() + 10 * 60 * 1000).toISOString()
+      },
+      db
+    );
+    return { game, roster, poll };
+  }
+
+  function optionById(pollRow: { options_json: import("../types").PollOption[] }, id: string) {
+    return pollRow.options_json.find((option) => option.option_id === id)!;
+  }
+
+  it("parses exactly one clear budget choice and nothing casual or ambiguous", () => {
+    expect(parseBudgetVoteText("20", voteOptions)).toBe("opt-20");
+    expect(parseBudgetVoteText("$10", voteOptions)).toBe("opt-10");
+    expect(parseBudgetVoteText("ten", voteOptions)).toBe("opt-10");
+    expect(parseBudgetVoteText("Thirty!", voteOptions)).toBe("opt-30");
+    expect(parseBudgetVoteText("option 2", voteOptions)).toBe("opt-20");
+    expect(parseBudgetVoteText("option one", voteOptions)).toBe("opt-10");
+    expect(parseBudgetVoteText("maybe 20?", voteOptions)).toBeNull();
+    expect(parseBudgetVoteText("15", voteOptions)).toBeNull();
+    expect(parseBudgetVoteText("hello", voteOptions)).toBeNull();
+    expect(parseBudgetVoteText("20 20", voteOptions)).toBeNull();
+    expect(parseBudgetVoteText("option 9", voteOptions)).toBeNull();
+    expect(parseBudgetVoteText("", voteOptions)).toBeNull();
+  });
+
+  it("counts a group text that is exactly one budget choice as that player's vote with a friendly ack", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { roster, poll } = await seedVoteGame(db);
+    const deps = baseDeps(db);
+    deps.conductor = async () => {};
+
+    await processWebhookPayload(groupPayload("$20", "evt-vote-1", roster[0].handle), deps);
+
+    const updated = (await polls.getById(poll.id, db))!;
+    const twenty = optionById(updated, "opt-20");
+    expect(twenty.sms_voter_player_ids).toEqual([roster[0].id]);
+    expect(twenty.votes).toBe(1);
+    const outboundSend = deps.outboundSend as ReturnType<typeof mockOutbound>;
+    expect(sentTexts(outboundSend)).toEqual([copy.voteAck("$20")]);
+  });
+
+  it("is idempotent across duplicate webhook delivery of the same vote", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { roster, poll } = await seedVoteGame(db);
+    const deps = baseDeps(db);
+    deps.conductor = async () => {};
+
+    const payload = groupPayload("20", "evt-vote-dup", roster[0].handle);
+    await processWebhookPayload(payload, deps);
+    await processWebhookPayload(payload, deps);
+
+    const updated = (await polls.getById(poll.id, db))!;
+    expect(optionById(updated, "opt-20").sms_voter_player_ids).toEqual([roster[0].id]);
+    expect(optionById(updated, "opt-20").votes).toBe(1);
+  });
+
+  it("lets a player change their vote before the poll closes, never counting them twice", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { roster, poll } = await seedVoteGame(db);
+    const deps = baseDeps(db);
+    deps.conductor = async () => {};
+
+    await processWebhookPayload(groupPayload("20", "evt-vote-a", roster[0].handle), deps);
+    await processWebhookPayload(groupPayload("thirty", "evt-vote-b", roster[0].handle), deps);
+
+    const updated = (await polls.getById(poll.id, db))!;
+    expect(optionById(updated, "opt-20").votes).toBe(0);
+    expect(optionById(updated, "opt-20").sms_voter_player_ids ?? []).toEqual([]);
+    expect(optionById(updated, "opt-30").sms_voter_player_ids).toEqual([roster[0].id]);
+    expect(optionById(updated, "opt-30").votes).toBe(1);
+  });
+
+  it("never counts a vote text after closes_at", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { roster, poll } = await seedVoteGame(db, 3, "2020-01-01T00:00:00.000Z");
+    const deps = baseDeps(db);
+    deps.conductor = async () => {};
+
+    await processWebhookPayload(groupPayload("20", "evt-vote-late", roster[0].handle), deps);
+
+    const updated = (await polls.getById(poll.id, db))!;
+    expect(updated.options_json.every((option) => (option.sms_voter_player_ids ?? []).length === 0)).toBe(true);
+    const outboundSend = deps.outboundSend as ReturnType<typeof mockOutbound>;
+    expect(sentTexts(outboundSend)).not.toContain(copy.voteAck("$20"));
+  });
+
+  it("closes the poll when every active player has voted across iMessage and SMS together", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { game, roster, poll } = await seedVoteGame(db);
+    const deps = baseDeps(db);
+
+    // One iMessage poll tap, two SMS text votes: three active players in total.
+    await processWebhookPayload(
+      votePayload({ eventId: "evt-im-vote", pollMessageId: "poll-1", optionId: "opt-10", handle: roster[0].handle }),
+      deps
+    );
+    expect((await games.getById(game.id, db))?.state).toBe("POLLING");
+    await processWebhookPayload(groupPayload("20", "evt-sms-vote-1", roster[1].handle), deps);
+    expect((await games.getById(game.id, db))?.state).toBe("POLLING");
+    await processWebhookPayload(groupPayload("twenty", "evt-sms-vote-2", roster[2].handle), deps);
+
+    const updated = (await polls.getById(poll.id, db))!;
+    expect(updated.result_option_id).toBe("opt-20");
+    expect((await games.getById(game.id, db))?.state).not.toBe("POLLING");
+  });
+
+  it("a later exact Linq tally never overwrites SMS votes", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { roster, poll } = await seedVoteGame(db);
+    const deps = baseDeps(db);
+    deps.conductor = async () => {};
+    deps.linq = { getPoll: async () => [{ option_id: "opt-10", votes: 2 }] };
+
+    await processWebhookPayload(groupPayload("twenty", "evt-sms-first", roster[1].handle), deps);
+    await processWebhookPayload(
+      votePayload({ eventId: "evt-im-exact", pollMessageId: "poll-1", optionId: "opt-10", handle: roster[0].handle }),
+      deps
+    );
+
+    const updated = (await polls.getById(poll.id, db))!;
+    expect(optionById(updated, "opt-10").votes).toBe(2);
+    const twenty = optionById(updated, "opt-20");
+    expect(twenty.remote_votes).toBe(0);
+    expect(twenty.sms_voter_player_ids).toEqual([roster[1].id]);
+    expect(twenty.votes).toBe(1);
+  });
+
+  it("casual group conversation during polling never becomes a vote", async () => {
+    const db = new MockMemoryDatabaseClient();
+    const { roster, poll } = await seedVoteGame(db);
+    const deps = baseDeps(db);
+    deps.conductor = async () => {};
+
+    await processWebhookPayload(groupPayload("I think maybe 20 is best, what do you reckon?", "evt-casual", roster[0].handle), deps);
+
+    const updated = (await polls.getById(poll.id, db))!;
+    expect(updated.options_json.every((option) => option.votes === 0)).toBe(true);
+    const outboundSend = deps.outboundSend as ReturnType<typeof mockOutbound>;
+    expect(sentTexts(outboundSend).some((text) => text.startsWith("Vote noted"))).toBe(false);
+  });
+
+  it("copy tells players they can tap the poll or reply 10, 20 or 30", () => {
+    expect(copy.pollIntro).toContain("tap the poll, or reply 10, 20 or 30");
+    expect(copy.voteAck("$20").length).toBeLessThanOrEqual(160);
+    expect(copy.voteAck("$20")).toContain("change it until voting closes");
+  });
+
+  it("legacy rows without metadata recount correctly through applySmsVote", () => {
+    const legacy = [
+      { option_id: "opt-10", text: "$10", votes: 2 },
+      { option_id: "opt-20", text: "$20", votes: 1 },
+      { option_id: "opt-30", text: "$30", votes: 0 }
+    ];
+    const updated = applySmsVote(legacy, "opt-20", "player-x")!;
+    const twenty = updated.find((option) => option.option_id === "opt-20")!;
+    // The pre-existing iMessage tally survives: 1 remote + 1 sms = 2 effective.
+    expect(twenty.votes).toBe(2);
+    expect(twenty.remote_votes).toBe(1);
+    expect(twenty.sms_voter_player_ids).toEqual(["player-x"]);
+    expect(updated.find((option) => option.option_id === "opt-10")!.votes).toBe(2);
   });
 });

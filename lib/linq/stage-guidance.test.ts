@@ -84,7 +84,7 @@ describe("[MOCK] stage-aware DM guidance", () => {
 
   it("tells a polling player exactly what to do and when the draw happens", () => {
     expect(dmStageCopy("POLLING")).toBe(
-      "We're at the budget-vote stage: vote once in the group poll. Voting closes 10 minutes after it opens; the draw happens as soon as everyone has voted."
+      "We're at the budget-vote stage: vote in the group poll or reply 10, 20 or 30 there. Voting closes 10 minutes after it opens."
     );
     expect(copy.joinNextSteps).toContain("Nothing to reply yet");
   });

@@ -243,7 +243,13 @@ export type WebhookEventUpdate = Partial<Pick<WebhookEvent, "message_id" | "type
 export const pollOptionSchema = z.object({
   option_id: z.string().min(1),
   text: z.string().min(1),
-  votes: z.number().int().nonnegative()
+  // votes is always the effective total: remote_votes + sms_voter_player_ids.length.
+  votes: z.number().int().nonnegative(),
+  // Optional additive metadata for the SMS text-vote fallback. Rows written
+  // before this field existed have neither key and stay valid: remote_votes is
+  // then treated as the legacy iMessage tally carried in votes.
+  remote_votes: z.number().int().nonnegative().optional(),
+  sms_voter_player_ids: z.array(z.string().min(1)).optional()
 });
 export type PollOption = z.infer<typeof pollOptionSchema>;
 

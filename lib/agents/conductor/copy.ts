@@ -20,7 +20,8 @@ export const copy = {
   stopped: "You're out, with my thanks. No more Santa Protocol messages. 🎄",
   groupOpening:
     "Santa Protocol · Conductor\nWelcome to your Secret Santa group. Step 1: vote once in the budget poll I'm about to send.",
-  pollIntro: "Vote once now. The draw happens as soon as everyone has voted; voting closes 10 minutes after the poll opens.",
+  pollIntro:
+    "Vote once now: tap the poll, or reply 10, 20 or 30 here. Voting closes 10 minutes after it opens; the draw happens as soon as everyone votes.",
   pollClosed: "Budget locked. Step 2: I'm drawing the Secret Santa names now, quietly. 🤫",
   namesDrawn:
     "The draw is done: everyone has one person, but the names stay secret for now. Next, answer the Interviewer's private questions. 🤫",
@@ -37,7 +38,8 @@ export const copy = {
   helpUnknown:
     "Santa Protocol runs Secret Santa over text. Text JOIN to start a game, or JOIN followed by a game's code to join one.",
   tooFewPlayers:
-    "Too few players are left to draw names fairly, so this game has to close. Text JOIN to start a fresh one any time. 🎄"
+    "Too few players are left to draw names fairly, so this game has to close. Text JOIN to start a fresh one any time. 🎄",
+  voteAck: (optionText: string) => `Vote noted: ${optionText} it is. You can change it until voting closes. ✅`
 } as const;
 
 export function statusCopy(state: GameState): string {
@@ -62,7 +64,7 @@ export function dmStageCopy(state: GameState): string | null {
     case "OPEN":
       return "We're at the joining stage. Nothing to reply yet; once three players are in, I'll open the budget poll.";
     case "POLLING":
-      return "We're at the budget-vote stage: vote once in the group poll. Voting closes 10 minutes after it opens; the draw happens as soon as everyone has voted.";
+      return "We're at the budget-vote stage: vote in the group poll or reply 10, 20 or 30 there. Voting closes 10 minutes after it opens.";
     case "LOCKED":
       return "We're at the draw stage. Names are being drawn quietly; the Interviewer will DM you next.";
     case "DRAWN":
@@ -104,6 +106,7 @@ export const fixedCopyValues = [
   copy.help,
   copy.helpUnknown,
   copy.tooFewPlayers,
+  copy.voteAck("$20"),
   statusCopy("INTERVIEWING"),
   joinClosedCopy("DRAFT"),
   joinClosedCopy("LOCKED"),

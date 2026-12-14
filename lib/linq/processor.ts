@@ -6,6 +6,7 @@ import type { Game, InternalEvent, Player } from "../types";
 import { copy, dmStageCopy, joinClosedCopy, statusCopy } from "../agents/conductor/copy";
 import { closeDuePolls } from "../agents/conductor";
 import { parseCasualCommand } from "./commands";
+import { applySmsVote, parseBudgetVoteText, pollIsOpen, remoteVotesOf, withRemoteVotes } from "./polls/sms-votes";
 import type { AiReplyResult, ConductorAiTelemetry } from "../agents/conductor/ai-reply";
 import { send, sendSystemText } from "./outbound";
 import { createLinqClient, type LinqClient } from "./client";
@@ -433,6 +434,58 @@ async function sendCasualCommandReply(
   );
 }
 
+/**
+ * SMS text voting fallback: while the budget poll is open, a group text that is
+ * clearly exactly one budget choice counts as that player's vote. One vote per
+ * player, changeable until close, never counted after closes_at. Ambiguous or
+ * casual texts fall through to ordinary group-message handling. Returns true
+ * when the text was a vote.
+ */
+async function handleSmsBudgetVote(
+  event: NormalisedMessageEvent,
+  context: { game: Game; player: Player },
+  deps: ProcessWebhookDependencies
+): Promise<boolean> {
+  const db = deps.db;
+  const { game, player } = context;
+  const poll = (await polls.listByGame(game.id, db)).find((row) => row.purpose === "budget" && !row.result_option_id);
+  if (!poll) return false;
+  const optionId = parseBudgetVoteText(event.text, poll.options_json);
+  if (!optionId) return false;
+  if (!pollIsOpen(poll, new Date())) return false;
+
+  const updated = applySmsVote(poll.options_json, optionId, player.id);
+  if (!updated) return false;
+  await logInbound(game, player, event, db);
+  await polls.update(poll.id, { options_json: updated }, db);
+
+  const chosen = updated.find((option) => option.option_id === optionId);
+  await (deps.outboundSend ?? send)(
+    {
+      gameId: game.id,
+      chatId: event.chatId,
+      parts: [{ type: "text", value: copy.voteAck(chosen?.text ?? "your choice") }],
+      idempotencyKey: `game:${game.id}:conductor:vote-ack:${player.id}:${inboundMessageKey(event)}`,
+      agent: "conductor"
+    },
+    { db }
+  );
+  // Reuse the poll.vote conductor path so the poll still closes the moment every
+  // active player has voted, whatever channel they voted on.
+  await invokeConductor(
+    {
+      type: "poll.vote",
+      game_id: game.id,
+      poll_id: poll.id,
+      option_id: optionId,
+      player_id: player.id,
+      op: "add"
+    },
+    deps
+  );
+  return true;
+}
+
 async function processInboundMessage(event: NormalisedMessageEvent, deps: ProcessWebhookDependencies): Promise<void> {
   const db = deps.db;
   const casualCommand = parseCasualCommand(event.text);
@@ -474,6 +527,7 @@ async function processInboundMessage(event: NormalisedMessageEvent, deps: Proces
       await sendCasualCommandReply(event, { game, player }, casualCommand, deps);
       return;
     }
+    if (game.state === "POLLING" && (await handleSmsBudgetVote(event, { game, player }, deps))) return;
     await logInbound(game, player, event, db);
     await invokeConductor(
       {
@@ -579,14 +633,16 @@ async function processPollVote(event: NormalisedPollVoteEvent, deps: ProcessWebh
   } catch {
     exactTally = null;
   }
+  // votes is always the effective total (remote iMessage tally + SMS voters), so
+  // an exact Linq tally refreshes remote_votes only and never erases text votes.
   const tallyByOption = new Map((exactTally ?? []).map((option) => [option.option_id, option.votes]));
   const options = poll.options_json.map((option) => {
     const exactVotes = tallyByOption.get(option.option_id);
-    if (exactVotes !== undefined) return { ...option, votes: exactVotes };
+    if (exactVotes !== undefined) return withRemoteVotes(option, exactVotes);
     if (exactTally) return option;
     if (option.option_id !== event.optionId) return option;
     const delta = event.op === "add" ? 1 : -1;
-    return { ...option, votes: Math.max(0, option.votes + delta) };
+    return withRemoteVotes(option, Math.max(0, remoteVotesOf(option) + delta));
   });
   await polls.update(poll.id, { options_json: options }, db);
   await invokeConductor(

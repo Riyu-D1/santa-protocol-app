@@ -59,8 +59,9 @@ describe("iMessage copy rules", () => {
   });
 
   it("names the draw moment and each following stage in plain words", () => {
-    expect(copy.pollIntro).toContain("draw happens as soon as everyone has voted");
-    expect(copy.pollIntro).toContain("voting closes 10 minutes after the poll opens");
+    expect(copy.pollIntro).toContain("tap the poll, or reply 10, 20 or 30");
+    expect(copy.pollIntro).toContain("the draw happens as soon as everyone votes");
+    expect(copy.pollIntro).toContain("Voting closes 10 minutes after it opens");
     expect(copy.namesDrawn).toContain("The draw is done");
     expect(copy.namesDrawn).toContain("names stay secret");
     expect(copy.interviewsStarted).toContain("Interviewer is messaging you privately");
@@ -81,7 +82,7 @@ describe("iMessage copy rules", () => {
     expect(dmStageCopy("OPEN")).toContain("joining stage");
     expect(dmStageCopy("POLLING")).toContain("budget-vote stage");
     expect(dmStageCopy("POLLING")).toContain("Voting closes 10 minutes after it opens");
-    expect(dmStageCopy("POLLING")).toContain("the draw happens as soon as everyone has voted");
+    expect(dmStageCopy("POLLING")).toContain("reply 10, 20 or 30");
     expect(dmStageCopy("LOCKED")).toContain("draw stage");
     expect(dmStageCopy("COLLECTING")).toContain("gift-ideas and payment stage");
     expect(dmStageCopy("READY")).toContain("final stage");
