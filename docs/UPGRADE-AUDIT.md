@@ -43,21 +43,21 @@ Status legend: `pending` = not yet verified in a PR; `in progress` = assigned wo
 
 | Rank | Fix | Primary win | Workstream | Status |
 | ---: | --- | --- | --- | --- |
-| 1 | Make a full local game runnable without Supabase by adding an explicit local/fake database path, wiring admin demo creation to it, and rehearsing zero-to-finish through real app logic. | Proves “it actually works” to judges and unlocks every other test. | Reliability | in progress |
-| 2 | Replace primitive glossy bot shapes with the rigged CC0 robot model, cloned per agent with state-mapped crossfaded animations. | Largest visual/memorability upgrade. | Live board | in progress |
-| 3 | Add the cinematic gift-wrap/reveal moment with snow/confetti in palette, synced to reveal but never exposing pairs. | Signature moment people remember. | Live board | in progress |
-| 4 | Make poll close timing truthful and actually close on time instead of saying “10 minutes” while waiting for a quarter-hour tick or inbound text. | Removes a visible product lie and stuck-state risk. | SMS | in progress |
-| 5 | Add concise stage-aware HELP and STATUS replies, graceful unknown-text handling, and casual replies where deterministic and safe. | Makes the SMS game usable by non-experts. | SMS | in progress |
-| 6 | Complete QR onboarding: keep generic host JOIN QR, but put a per-game `JOIN <CODE>` QR directly on `/j/<code>` and clarify host vs guest paths. | Reduces friction for real users and demos. | Landing/onboarding | in progress |
-| 7 | Ship concise `/privacy` and `/terms` pages and link them in the footer; they currently 404. | Trust blocker for phone-number messaging. | Landing/onboarding | in progress |
-| 8 | Fix mobile bot-gallery information hierarchy and live-timeline `Matchmaker` clipping. | Makes the most distinctive surface readable on phones. | Live board | in progress |
-| 9 | Detect software WebGL/low FPS and simplify/fall back; preserve mobile performance and desktop readability. | Prevents the demo from feeling broken on ordinary hardware/headless environments. | Live board | in progress |
-| 10 | Replace the dense player list/log side panel with one small status card and reduce overlapping bubbles/pills on the board. | Makes the workshop readable instead of visually noisy. | Live board | in progress |
-| 11 | Re-key UUID-shaped public dashboard identifiers as synthetic public keys while preserving pair/text privacy. | Reduces unnecessary operational identifier exposure. | Live board | in progress |
-| 12 | Rework the landing so a stranger understands the product in five seconds: hero, three steps, big QR/join number, live demo embed/link and FAQ. | Improves first impression, real-user clarity and judge comprehension. | Landing/onboarding | in progress |
-| 13 | Compress/strip agent image metadata and shrink the embedded contact-card image; current assets carry C2PA/JUMBF metadata and the vCard is about 259 KB. | Improves privacy hygiene, load performance and mobile contact-card UX. | Landing/onboarding | in progress |
-| 14 | Prove duplicate texts, late joiners, leavers and odd player counts in the rehearsal path, and add `/status` with real DB-backed counts only. | Reliability evidence rather than hopeful manual testing. | Reliability | in progress |
-| 15 | Polish residual trust/details: browser titles, empty telemetry states, referral zero display, OG/favicon, accessibility/performance measurements, and text-message-first rather than iMessage-only positioning. | Makes the product feel intentionally finished rather than hackathon-scaffolded. | Landing/onboarding | in progress |
+| 1 | Make a full local game runnable without Supabase by adding an explicit local/fake database path, wiring admin demo creation to it, and rehearsing zero-to-finish through real app logic. | Proves “it actually works” to judges and unlocks every other test. | Reliability | done |
+| 2 | Replace primitive glossy bot shapes with the rigged CC0 robot model, cloned per agent with state-mapped crossfaded animations. | Largest visual/memorability upgrade. | Live board | done |
+| 3 | Add the cinematic gift-wrap/reveal moment with snow/confetti in palette, synced to reveal but never exposing pairs. | Signature moment people remember. | Live board | done |
+| 4 | Make poll close timing truthful and actually close on time instead of saying “10 minutes” while waiting for a quarter-hour tick or inbound text. | Removes a visible product lie and stuck-state risk. | SMS | done |
+| 5 | Add concise stage-aware HELP and STATUS replies, graceful unknown-text handling, and casual replies where deterministic and safe. | Makes the SMS game usable by non-experts. | SMS | done |
+| 6 | Complete QR onboarding: keep generic host JOIN QR, but put a per-game `JOIN <CODE>` QR directly on `/j/<code>` and clarify host vs guest paths. | Reduces friction for real users and demos. | Landing/onboarding | done |
+| 7 | Ship concise `/privacy` and `/terms` pages and link them in the footer; they currently 404. | Trust blocker for phone-number messaging. | Landing/onboarding | done |
+| 8 | Fix mobile bot-gallery information hierarchy and live-timeline `Matchmaker` clipping. | Makes the most distinctive surface readable on phones. | Live board | done |
+| 9 | Detect software WebGL/low FPS and simplify/fall back; preserve mobile performance and desktop readability. | Prevents the demo from feeling broken on ordinary hardware/headless environments. | Live board | done |
+| 10 | Replace the dense player list/log side panel with one small status card and reduce overlapping bubbles/pills on the board. | Makes the workshop readable instead of visually noisy. | Live board | done |
+| 11 | Re-key UUID-shaped public dashboard identifiers as synthetic public keys while preserving pair/text privacy. | Reduces unnecessary operational identifier exposure. | Live board | done |
+| 12 | Rework the landing so a stranger understands the product in five seconds: hero, three steps, big QR/join number, live demo embed/link and FAQ. | Improves first impression, real-user clarity and judge comprehension. | Landing/onboarding | done |
+| 13 | Compress/strip agent image metadata and shrink the embedded contact-card image; current assets carry C2PA/JUMBF metadata and the vCard is about 259 KB. | Improves privacy hygiene, load performance and mobile contact-card UX. | Landing/onboarding | done |
+| 14 | Prove duplicate texts, late joiners, leavers and odd player counts in the rehearsal path, and add `/status` with real DB-backed counts only. | Reliability evidence rather than hopeful manual testing. | Reliability | done |
+| 15 | Polish residual trust/details: browser titles, empty telemetry states, referral zero display, OG/favicon, accessibility/performance measurements, and text-message-first rather than iMessage-only positioning. | Makes the product feel intentionally finished rather than hackathon-scaffolded. | Landing/onboarding | done |
 
 ## Baseline defects behind the ranking
 
@@ -92,10 +92,35 @@ This section is updated as PRs are opened and verified.
 | Workstream | PR | Verification status | Remaining notes |
 | --- | --- | --- | --- |
 | Audit | [#43](https://github.com/Riyu-D1/santa-protocol-app/pull/43) | Baseline audit documented; verify/Vercel/Devin Review green at initial publication. | Update this file as implementation PRs land. |
-| Live board + memorability | pending | Implementation in progress. | Needs independent GUI/code inspection. |
-| SMS experience | pending | Implementation in progress. | Needs copy/state test inspection. |
-| Landing/onboarding | pending | Implementation in progress. | Needs GUI/accessibility inspection. |
-| Reliability | pending | Implementation in progress. | Needs actual local rehearsal proof. |
+| Live board + memorability | [#47](https://github.com/Riyu-D1/santa-protocol-app/pull/47) | Open at `2d558da`; verify, Vercel and Devin Review green. Independently inspected desktop/mobile goldens, reveal WebP frames and a 390×844 GUI reveal capture; final cross-workstream integration is recorded below. | Real physical-phone FPS is still unproven because this machine only has software WebGL. Portrait framing keeps the active text readable, but the full five-elf gather can still crop at the edges on very narrow screens. |
+| SMS experience | [#44](https://github.com/Riyu-D1/santa-protocol-app/pull/44) | Open at `951028e`; verify/Vercel/Devin Review green. Independently merged with landing+reliability and ran lint, typecheck, 590/590 unit tests and 10/10 local rehearsal passes. | Poll closure is logically exact (`closes_at` enforced), but in total silence the lock announcement is still best-effort within the 5-minute GitHub scheduler/backstop. Linq participant adds are queued 202 and cross-service rejection can be asynchronous; this limitation is documented in the PR. |
+| Landing/onboarding | [#45](https://github.com/Riyu-D1/santa-protocol-app/pull/45) | Open at `f6b2cd8`; verify, Vercel and Devin Review green after orchestrator copy/prominence/browser-title corrections. | Physical-device carrier behaviour remains unproven; FAQ now avoids claiming full parity on non-iMessage devices. |
+| Reliability | [#46](https://github.com/Riyu-D1/santa-protocol-app/pull/46) | Open at `76f5436`; verify, e2e, Vercel and Devin Review all green. Independently rehearsed 10/10 and integrated with SMS. | Real Supabase, real carrier delivery and physical devices remain outside local proof. |
+
+
+## Final cross-workstream integration check
+
+The four implementation branches were merged together in a local disposable integration worktree (never pushed) through `951028e` + `f6b2cd8` + `76f5436` + `2d558da`. That merge is evidence only; every owner-facing PR remains independent and unmerged.
+
+| check | result |
+|---|---|
+| `pnpm lint` / `pnpm typecheck` | both pass |
+| `pnpm test` | 65 files, 590/590 tests passed |
+| `pnpm rehearse:local` | 10/10 beats passed, including duplicate joins, odd-player draw, late join, post-draw leaver and clean reveal |
+| `E2E_PORT=3106 pnpm test:e2e` | 35 passed, 1 pre-existing skipped across desktop + mobile |
+| GUI inspection | desktop/mobile goldens, genuine reveal WebP frames, payment framing and a live 390×844 reveal capture inspected independently |
+
+## Remaining unproven or unfinished after the upgrade
+
+- **Real-world delivery is still unproven**: no production Supabase migrations, real carrier delivery, real iPhone/iMessage group behaviour, real payment cards, real AI latency or production cron were exercised. Those need the owner-only credentials/devices.
+- **Physical-phone FPS is unproven.** This machine only has software WebGL (roughly 5fps, not representative). The mitigation is real — `PerformanceMonitor` low-detail mode plus timeline/still fallbacks — but a physical iPhone/Android pass is still required.
+- **Poll closure is logically exact, announcement is best-effort in total silence.** Late votes never count after `closes_at`; if nobody texts, the lock announcement waits for activity or the 5-minute GitHub Actions backstop. A truly exact silent announcement needs minute-level scheduling infrastructure.
+- **Linq participant add/remove is asynchronous.** The API returns 202 and is iMessage-group-only; a later cross-service rejection cannot currently be reconciled. SMS fallback keeps the game usable.
+- **Mobile landing performance still needs a real Lighthouse confirmation.** Headless mobile runs hit NO_LCP in this environment; desktop measured 100 performance and the prior mobile run measured 95, but the final mobile number is not proven here.
+- **Very narrow portrait composition is a compromise.** At 390×844 the reveal text and active elves are readable, but the outer edge of the five-elf gather can crop. This is preferable to shrinking the cast below legibility, but deserves a physical-device visual pass.
+- **Rare partial group-creation crash window remains.** If group creation succeeds in Linq but the process crashes before polling starts, a join in that narrow window could theoretically consent without being added to the group. The normal late-join race is handled.
+- **Minor copy mismatch remains.** The expired-poll refusal can use the generic “voting already started” close copy even when the precise issue is expiry.
+- **`/live/_dev/props` is a public noindex development preview.** It exposes no game data, but the owner may still want to production-gate it.
 
 ## What could not be proven on baseline
 
