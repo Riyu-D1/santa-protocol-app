@@ -78,9 +78,12 @@ export function CameraRig({ followRef, traumaRef }: CameraRigProps) {
     const sx = shake * SHAKE_OFFSET * (Math.sin(t * 31.7) + 0.5 * Math.sin(t * 57.1 + 1.3)) * 0.67;
     const sy = shake * SHAKE_OFFSET * (Math.sin(t * 27.3 + 2.1) + 0.5 * Math.sin(t * 49.9)) * 0.67;
 
-    // Gentle drift: the frame breathes even between beats. Reduced motion freezes it.
-    const driftX = runtime.reducedMotion ? 0 : Math.sin(t * 0.1) * 0.42 + Math.sin(t * 0.043 + 1.7) * 0.18;
-    const driftY = runtime.reducedMotion ? 0 : Math.sin(t * 0.083 + 0.6) * 0.16;
+    // Gentle drift: the frame breathes even between beats. Reduced motion freezes it. Amplitude
+    // scales with aspect: ±0.6 world units is gentle on wide screens but huge in a narrow
+    // portrait crop, where it would push the active group out of frame.
+    const driftAmp = aspect >= 1.3 ? 1 : 0.3;
+    const driftX = runtime.reducedMotion ? 0 : (Math.sin(t * 0.1) * 0.42 + Math.sin(t * 0.043 + 1.7) * 0.18) * driftAmp;
+    const driftY = runtime.reducedMotion ? 0 : Math.sin(t * 0.083 + 0.6) * 0.16 * driftAmp;
 
     const camera = state.camera;
     camera.position.set(p.x + sx + driftX, p.y + sy + driftY, p.z);
