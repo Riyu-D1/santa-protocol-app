@@ -2,11 +2,11 @@ import { handleEvent as conductorHandleEvent } from "../agents/conductor";
 import { createInterviewer, handleDm as interviewerHandleDm } from "../agents/interviewer";
 import { onPaymentSucceeded as treasurerOnPaymentSucceeded } from "../agents/treasurer";
 import { games, messages, payments, players, polls, type DatabaseClient } from "../db";
-import type { Game, InternalEvent, Player } from "../types";
+import type { Game, InternalEvent, Player, PollOption } from "../types";
 import { copy, dmStageCopy, joinClosedCopy, statusCopy } from "../agents/conductor/copy";
 import { closeDuePolls } from "../agents/conductor";
 import { parseCasualCommand } from "./commands";
-import { applySmsVote, parseBudgetVoteText, pollIsOpen, remoteVotesOf, withRemoteVotes } from "./polls/sms-votes";
+import { applySmsVote, parseBudgetVoteText, pollIsOpen, remoteVotesOf, smsVotersOf, withRemoteVotes } from "./polls/sms-votes";
 import type { AiReplyResult, ConductorAiTelemetry } from "../agents/conductor/ai-reply";
 import { send, sendSystemText } from "./outbound";
 import { createLinqClient, type LinqClient } from "./client";
@@ -381,6 +381,16 @@ async function handleStop(
   await logInbound(context.game, context.player, event, db);
   if (context.player.state !== "LEFT") {
     await players.update(context.player.id, { state: "LEFT" }, db);
+    // A departed player's text votes leave with them: keeping them would let a
+    // smaller active roster close the poll on ballots cast by players no longer
+    // in the game.
+    for (const poll of await polls.listByGame(context.game.id, db)) {
+      if (poll.result_option_id) continue;
+      const stripped = stripSmsVote(poll.options_json, context.player.id);
+      if (stripped.some((option, index) => option.votes !== poll.options_json[index].votes)) {
+        await polls.update(poll.id, { options_json: stripped }, db);
+      }
+    }
     await (deps.outboundSend ?? send)(
       {
         gameId: context.game.id,
@@ -448,6 +458,7 @@ async function handleSmsBudgetVote(
 ): Promise<boolean> {
   const db = deps.db;
   const { game, player } = context;
+  if (player.state === "LEFT") return false;
   const poll = (await polls.listByGame(game.id, db)).find((row) => row.purpose === "budget" && !row.result_option_id);
   if (!poll) return false;
   const optionId = parseBudgetVoteText(event.text, poll.options_json);
@@ -644,7 +655,11 @@ async function processPollVote(event: NormalisedPollVoteEvent, deps: ProcessWebh
     const delta = event.op === "add" ? 1 : -1;
     return withRemoteVotes(option, Math.max(0, remoteVotesOf(option) + delta));
   });
-  await polls.update(poll.id, { options_json: options }, db);
+  // An iMessage tap supersedes any earlier text vote from the same player, so
+  // nobody is counted twice across the two voting channels. (The reverse order
+  // cannot be deduplicated: the exact Linq tally is anonymous.)
+  const finalOptions = event.op === "add" ? stripSmsVote(options, player.id) : options;
+  await polls.update(poll.id, { options_json: finalOptions }, db);
   await invokeConductor(
     {
       type: "poll.vote",
@@ -656,6 +671,15 @@ async function processPollVote(event: NormalisedPollVoteEvent, deps: ProcessWebh
     },
     deps
   );
+}
+
+/** Removes one player's SMS vote from every option, recounting effective totals. */
+function stripSmsVote(options: PollOption[], playerId: string): PollOption[] {
+  return options.map((option) => {
+    const voters = smsVotersOf(option);
+    if (!voters.includes(playerId)) return option;
+    return withRemoteVotes({ ...option, sms_voter_player_ids: voters.filter((id) => id !== playerId) }, remoteVotesOf(option));
+  });
 }
 
 async function processPayment(event: NormalisedPaymentEvent, deps: ProcessWebhookDependencies): Promise<void> {
