@@ -42,7 +42,7 @@ export const copy = {
 
 export function statusCopy(state: GameState): string {
   if (state === "INTERVIEWING") {
-    return "We're at the wishlist stage: answer the Interviewer's questions here in this chat. Short replies are fine and stay secret.";
+    return "We're at the wishlist stage: answer the Interviewer's questions in your private DM. Short replies are fine and stay secret.";
   }
   return dmStageCopy(state) ?? "We're getting everything ready. Text HELP any time if you're unsure what to do.";
 }
