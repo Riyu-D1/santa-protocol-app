@@ -94,7 +94,7 @@ export function Reveal({ beat, snapshot }: RevealProps) {
 
   return (
     <group>
-      <Tag position={[TREE_POSITION[0], 3.2, TREE_POSITION[2] + 0.8]}>
+      <Tag priority position={[TREE_POSITION[0], 3.2, TREE_POSITION[2] + 0.8]}>
         <div className={styles.giftTag}>
           <span className={styles.tagTitle}>Gift exchange complete</span>
           <span className={styles.tagSub}>Matches were sent privately.</span>
