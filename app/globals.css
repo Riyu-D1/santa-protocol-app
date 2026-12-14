@@ -137,14 +137,13 @@ body {
   color: var(--snow);
 }
 
+/* Transform-only: a composited fade from opacity 0 can prevent Chromium reporting LCP. */
 @keyframes landing-enter {
   from {
-    opacity: 0;
     transform: translateY(12px);
   }
 
   to {
-    opacity: 1;
     transform: none;
   }
 }
