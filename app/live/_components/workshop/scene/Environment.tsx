@@ -23,8 +23,8 @@ function PropsFill({ lowDetail }: { lowDetail: boolean }) {
       {/* Front left: a snowman greeting at the edge of the frame. */}
       <Prop name="snowman" position={[-7.2, 0, 3.6]} rotation={[0, 0.5, 0]} scale={0.85} />
       {/* Front right: bench with a sled leaning nearby. */}
-      <Prop name="bench" position={[7.4, 0, 2.6]} rotation={[0, -0.9, 0]} scale={0.8} />
-      <Prop name="sled" position={[6.6, 0, 3.9]} rotation={[0, 2.4, 0]} scale={0.8} />
+      <Prop name="bench" position={[8.0, 0, -0.6]} rotation={[0, -1.2, 0]} scale={0.8} />
+      <Prop name="sled" position={[-8.2, 0, 1.2]} rotation={[0, 1.9, 0]} scale={0.8} />
       {lowDetail ? null : (
         <>
           {/* Back corners: nutcracker guard and a reindeer watching the workshop. */}
